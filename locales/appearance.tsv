@@ -1,0 +1,62 @@
+zh-CN	en	ja
+请输入 1–36 个字符的配色名称	Use 1–36 characters for the palette name.	配色名は 1～36 文字で入力してください。
+颜色或调色参数无效	Invalid color or palette settings.	色または配色の設定が無効です。
+最多可保存 200 项配色设置	Save up to 200 palettes.	配色は 200 件まで保存できます。
+配色名称重复	Duplicate palette name.	配色名が重複しています。
+找不到当前配色	Current palette not found.	現在の配色が見つかりません。
+配色已移除	This palette was removed.	この配色は削除されました。
+预设配色不能改名	Presets can’t be renamed.	プリセットの名前は変更できません。
+名称已被使用，请更换名称	That name is already taken.	別の名前を入力してください。
+预设配色只能重置	Presets can only be reset.	プリセットはリセットのみ可能です。
+配色文件不能超过 512 KB	Palette files must be 512 KB or smaller.	配色ファイルは 512 KB 以下にしてください。
+请选择墨页配色 JSON 文件	Select a LeafNote palette JSON file.	LeafNote の配色 JSON ファイルを選択してください。
+不支持的配色文件	Unsupported palette file.	この配色ファイルには対応していません。
+配色已不存在	Palette no longer exists.	配色はもう存在しません。
+为配色命名	Name this palette	配色に名前を付ける
+我的配色	My palette	自分の配色
+请检查颜色数值	Check your color values.	色の値を確認してください。
+墨页配色	LeafNote palette	LeafNote の配色
+配色已导出	Palette exported	配色を書き出しました
+已导出全部配色	All palettes exported	すべての配色を書き出しました
+相同配色已存在	That palette already exists	同じ配色がすでにあります
+已导入 {0} 项自定义配色	Imported {0} custom palettes	カスタム配色を {0} 件読み込みました
+新增配色	New palette	配色を追加
+编辑配色	Edit palette	配色を編集
+还原预设	Restore preset	初期設定に戻す
+重置	Reset	リセット
+保存并使用	Save and apply	保存して適用
+配色已保存	Palette saved	配色を保存しました
+已调整	Modified	調整済み
+使用中	Active	使用中
+导出	Export	書き出す
+删除	Delete	削除
+删除「{0}」并切换到默认配色？	Delete “{0}” and switch to the default palette?	「{0}」を削除して標準の配色に戻しますか？
+确认删除「{0}」？	Delete “{0}”?	「{0}」を削除しますか？
+删除配色	Delete palette	配色を削除
+已删除配色	Palette deleted	配色を削除しました
+点击切换配色，再次点击已选配色进行微调。	Select a palette. Click it again to fine-tune it.	配色を選び、もう一度クリックすると調整できます。
+导入配色	Import palette	配色を読み込む
+全部	All	すべて
+创建第一套配色	Create your first palette	最初の配色を作成
+十六进制	Hex value	16 進数
+请检查颜色数值和范围	Check the color values and ranges.	色の値と範囲を確認してください。
+色相 0–360°，饱和度与亮度 0–100%	Hue 0–360°, saturation and brightness 0–100%	色相 0～360°、彩度と明度 0～100%
+各通道范围 0–255	Each channel ranges from 0 to 255	各チャンネル 0～255
+输入六位色值，可包含 #	Enter six hex digits, with or without #	6 桁の色コードを入力（# は任意）
+主要颜色	Primary color	メインカラー
+已复制当前颜色	Color copied	色をコピーしました
+原色	Original	原色
+柔和	Soft	ソフト
+鲜明	Vivid	鮮やか
+单色	Mono	単色
+调色板风格	Palette style	配色スタイル
+反转色相	Invert hue	色相を反転
+对比度	Contrast	コントラスト
+实时预览，保存后应用到主窗口。	Preview changes here. Save to apply to the main window.	変更をプレビューし、保存するとメインウィンドウに適用します。
+实时预览，保存后应用到便签。	Preview changes here. Save to apply to sticky notes.	変更をプレビューし、保存すると付箋に適用します。
+提高对比度	Increase contrast	コントラストを上げる
+降低对比度	Decrease contrast	コントラストを下げる
+外观模式	Appearance	表示モード
+正在导出配色…	Exporting palettes…	配色を書き出しています…
+正在导入配色…	Importing palettes…	配色を読み込んでいます…
+配色已更改，请重新导入	Palettes changed. Import again.	配色が変更されました。もう一度読み込んでください。

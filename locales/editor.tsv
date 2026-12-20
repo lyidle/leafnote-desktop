@@ -1,0 +1,62 @@
+zh-CN	en	ja
+在笔记中查找	Find in note	ノート内を検索
+未找到	No matches	該当なし
+本段{0} · 保存后查全文	{0} here · Save to search all	この区間 {0} · 保存後に全文検索
+查找中…	Searching…	検索中…
+文件已改名	File renamed	ファイル名が変更されました
+查找失败 · {0}	Search failed · {0}	検索に失敗しました · {0}
+查找失败	Search failed	検索に失敗しました
+{0} / {1}	{0} / {1}	{0} / {1}
+{0}%	{0}%	{0}%
+段落格式	Paragraph formatting	段落の書式
+更改提示块类型	Change callout type	コールアウトの種類を変更
+类型	Type	種類
+请先保存本段，再切换长文段落	Save this section before opening another.	区間を切り替える前に、現在の区間を保存してください。
+请先完成输入法组词，再跨段定位	Finish composing text before moving to another section.	入力中の文字を確定してから、別の区間に移動してください。
+请先保存本段，再跨段定位	Save this section before moving to another.	現在の区間を保存してから、別の区間に移動してください。
+图片	Image	画像
+正在载入图片…	Loading image…	画像を読み込み中…
+当前笔记没有图片	This note has no images.	このノートに画像はありません。
+正在查找文中图片…	Finding images in this note…	ノート内の画像を検索中…
+重新载入	Reload	再読み込み
+正在加载…	Loading…	読み込み中…
+打开图片所在位置	Show image in folder	画像の保存先を開く
+本窗口已解码 {0} 张图片，正在加载 {1} 张，等待 {2} 张	Images in this window · {0} decoded, {1} loading, {2} queued	このウィンドウの画像 · デコード済み {0} 枚、読み込み中 {1} 枚、待機中 {2} 枚
+缩略图	Thumbnail	サムネイル
+正文图	Inline image	本文の画像
+查看器	Viewer	ビューアー
+网络图片	Remote image	リモート画像
+{0}  ·  {1}  ·  {2}	{0}  ·  {1}  ·  {2}	{0}  ·  {1}  ·  {2}
+网络图片已关闭，可在设置中开启	Remote images are off. Enable them in Settings.	リモート画像はオフです。設定でオンにできます。
+请求已取消	Request canceled.	リクエストをキャンセルしました。
+系统目录不可用	The system folder is unavailable.	システムフォルダーを使用できません。
+无法读取图片	Couldn’t read the image.	画像を読み取れませんでした。
+网络图片超过 32 MiB	The remote image exceeds 32 MiB.	リモート画像が 32 MiB を超えています。
+无法加载网络图片	Couldn’t load the remote image.	リモート画像を読み込めませんでした。
+SVG 大小超过限制	The SVG file exceeds the size limit.	SVG ファイルのサイズが上限を超えています。
+SVG 文件格式无效	Invalid SVG file.	SVG ファイルの形式が正しくありません。
+不支持带实体声明的 SVG	SVGs with entity declarations aren’t supported.	実体宣言を含む SVG には対応していません。
+SVG 尺寸无效	Invalid SVG dimensions.	SVG の寸法が正しくありません。
+SVG 图像不完整	The SVG image is incomplete.	SVG 画像が不完全です。
+图片文件不可用	The image file is unavailable.	画像ファイルを使用できません。
+图片超过 32 MiB 或不是普通文件	The image exceeds 32 MiB or isn’t a regular file.	画像が 32 MiB を超えているか、通常のファイルではありません。
+不支持的图片地址	Unsupported image location.	この画像の参照先には対応していません。
+无法识别的图片格式	Unrecognized image format.	画像形式を認識できません。
+图片像素数量过大	The image has too many pixels.	画像の画素数が上限を超えています。
+无法解码图片	Couldn’t decode the image.	画像をデコードできませんでした。
+图片像素不可用	Image pixel data is unavailable.	画像のピクセルデータを取得できません。
+图片尺寸无效	Invalid image dimensions.	画像の寸法が正しくありません。
+无需旋转	No rotation needed.	回転は不要です。
+请选择支持的图片文件	Choose a supported image file.	対応している形式の画像ファイルを選択してください。
+无法确定笔记所在目录	Couldn’t determine the note’s folder.	ノートの保存先フォルダーを特定できません。
+图片名称不是有效的 UTF-8	The image filename isn’t valid UTF-8.	画像ファイル名が有効な UTF-8 ではありません。
+图片路径无效	Invalid image path.	画像のパスが正しくありません。
+请使用本地图片路径	Use a local image path.	ローカル画像のパスを指定してください。
+已取消	Canceled	キャンセルしました
+图片超过 32 MiB	The image exceeds 32 MiB.	画像が 32 MiB を超えています。
+未知文档目录	Couldn’t determine the document’s folder.	文書の保存先フォルダーを特定できません。
+不支持的图片格式	Unsupported image format.	この画像形式には対応していません。
+无法创建附件目录	Couldn’t create the attachments folder.	添付ファイル用のフォルダーを作成できませんでした。
+附件目录为链接，已取消保存	Saving was canceled because the attachments folder is a link.	添付ファイル用のフォルダーがリンクのため、保存をキャンセルしました。
+附件名称冲突	An attachment with this name already exists.	同じ名前の添付ファイルがすでにあります。
+无法保存图片附件	Couldn’t save the attached image.	添付画像を保存できませんでした。

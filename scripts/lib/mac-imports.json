@@ -1,0 +1,29 @@
+{
+  "base": "https://raw.githubusercontent.com/phracker/MacOSX-SDKs/041600eda65c6a668f66cb7d56b7d1da3e8bcc93/MacOSX11.3.sdk",
+  "sha256": {
+    "usr/lib/libcharset.1.tbd": "1ee64302f2ff33836c471b92082c188986bae732910423973f124fa515c47a4a",
+    "usr/lib/libiconv.2.tbd": "ad447fbdca51b7d256775dc5d903da0fd19afcf40b1c75d2a7f94da505449f18",
+    "usr/lib/libobjc.A.tbd": "7b0134551001061112a08aeb187c3ecb6c1d1c1d65f0deb2aa2aae0f6431f06e",
+    "System/Library/Frameworks/AppKit.framework/Versions/C/AppKit.tbd": "e3a8f9bd8d8e51446bf7b5164e770fe21d081184e803f7e4b7936083b02084aa",
+    "System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices.tbd": "f063a775cb30d206cec46c78e31b3b63dfe44da0c046e5cabb768ce7098d1b74",
+    "System/Library/Frameworks/Carbon.framework/Versions/A/Carbon.tbd": "21f504dc6eba5fe3e6c55378f0c4aaf3ab24b2479568a9a4c6ca21f947b177b8",
+    "System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork.tbd": "b994ab7642ce14761b746f4ff4cea16ad3eae180c9c730985de71587bb89a12c",
+    "System/Library/Frameworks/CloudKit.framework/Versions/A/CloudKit.tbd": "41dff1307ce79b7b3fc7159d5ad0748020b6ee9bce47a7583752f1987c5ec791",
+    "System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync.tbd": "9c139ab3c7a183e943c70a4eab387fc093e64773e5286c47e01207bfb1f3bcab",
+    "System/Library/Frameworks/CoreData.framework/Versions/A/CoreData.tbd": "253686eaa8637b80a67cd88a3832abf68a45867bcfc6dec4820cd3fc5fe6e019",
+    "System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation.tbd": "6a9a05951a780d96cfea3a9f1b6ca7faf0fc1deee28a09bf8af9972c320b6ce8",
+    "System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics.tbd": "4fc5a429e44577d6ccfcfa3f56f9a3222b3b0e300d6a2478716fd236087158b5",
+    "System/Library/Frameworks/CoreImage.framework/Versions/A/CoreImage.tbd": "4e45db4b890d8545d601e117409b23ce184fbb5437e44ca8f7bbf6f5516864d7",
+    "System/Library/Frameworks/CoreServices.framework/Versions/A/CoreServices.tbd": "074d9f1f557a9b499e36f4dd07307d295b5786563156afdd9f230b2cf9268a93",
+    "System/Library/Frameworks/CoreText.framework/Versions/A/CoreText.tbd": "294b04161eb010ffc2c50f51aac7222c2545da4b7f6ec18a06a0206a69649d12",
+    "System/Library/Frameworks/CoreVideo.framework/Versions/A/CoreVideo.tbd": "4adc910e3c02d133efad3ee8ce565946d81393bc7006d0a8a376a45779977e2c",
+    "System/Library/Frameworks/Foundation.framework/Versions/C/Foundation.tbd": "e37d6ca39bc76413d9614b8db9a6392ff3dc3ef9fe4c9f8b878ef16d9ca5ea05",
+    "System/Library/Frameworks/ImageIO.framework/Versions/A/ImageIO.tbd": "77627b732467c615513657d3c094c21afa13ee5c469e2a3cc6183e4b893279cb",
+    "System/Library/Frameworks/IOKit.framework/Versions/A/IOKit.tbd": "5755cb98aff3609dd72d5c29e9b7021c2f64dd15d3bc27ecfeb89dcb0956e423",
+    "System/Library/Frameworks/Metal.framework/Versions/A/Metal.tbd": "3faadbcd5f3bf75494c6d55ab64a59f0d9dd37de862b7fe190f7082721d73b17",
+    "System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore.tbd": "6737fab354b853000aa97185ad0ca7a66360119f80f6881544633911abe2f360",
+    "System/Library/Frameworks/Security.framework/Versions/A/Security.tbd": "fa7c1ef3f9ce361a57aa559ffbc6ba8943c6eb0049c1b15d2cf3edf7b2e01986",
+    "System/Library/Frameworks/UniformTypeIdentifiers.framework/Versions/A/UniformTypeIdentifiers.tbd": "c2f8c4d4f46bde790ae636b68fa6fae0116f2df9c188558fea1e8b2a29d5f92d",
+    "System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications.tbd": "f590a8734ec1523abd5ff542649a1d0fc4310fdb876a53354c4caed6119e148a"
+  }
+}

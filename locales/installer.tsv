@@ -1,0 +1,114 @@
+zh-CN	en	ja
+安装墨页	Install LeafNote	リーフノートをインストール
+墨页卸载向导	Uninstall LeafNote	リーフノートのアンインストール
+版本 {0}   ·   {1}   ·   程序 {2}	Version {0}   ·   {1}   ·   App size {2}	バージョン {0}   ·   {1}   ·   アプリサイズ {2}
+本地 Markdown 笔记	Local Markdown notes	ローカルの Markdown ノート
+检测到已安装的墨页	LeafNote is already installed	インストール済みのリーフノートが見つかりました
+墨页 {0}	LeafNote {0}	リーフノート {0}
+正在检测已有安装…	Checking for existing installations…	インストール状況を確認中…
+重新检测	Check again	再検出
+升级	Upgrade	アップグレード
+墨页 {0} → {1}	LeafNote {0} → {1}	リーフノート {0} → {1}
+将在原位置升级，保留笔记、附件和设置。	LeafNote will upgrade in place and keep your notes, attachments and settings.	現在の場所でアップグレードします。ノート、添付ファイル、設定は保持されます。
+检测到多个安装，无法确定升级目标。请仅保留一个版本后重新检测。	Multiple copies found. Keep just one copy, then check again to upgrade.	複数のインストールが見つかったため、アップグレード先を特定できません。1 つだけ残して再検出してください。
+无法重复安装或降级。如需卸载，请在安装目录中运行 {0}。	You can’t reinstall or downgrade. To uninstall, run {0} in the installation folder.	再インストールやダウングレードはできません。アンインストールするにはインストール先の {0} を実行してください。
+正在升级墨页…	Upgrading LeafNote…	リーフノートをアップグレード中…
+升级完成	Upgrade complete	アップグレードが完了しました
+可直接打开已有笔记文件夹，文件保留在原处。	Open an existing notes folder. Your files stay where they are.	既存のノートフォルダーをそのまま開けます。ファイルは移動しません。
+桌面便签	Desktop sticky notes	デスクトップ付箋
+把常用笔记单独打开，随时置顶和编辑。	Open a note in its own window, pin it on top and edit it anytime.	よく使うノートを別のウィンドウで開き、最前面に固定していつでも編集できます。
+按需加载	On-demand loading	必要に応じて読み込み
+分段读取长文。启动项默认关闭，可在设置中调整。	Long notes load in sections. Start at login is off by default. Change it in Settings.	長文は分割して読み込みます。自動起動は初期設定でオフです。設定で変更できます。
+程序位置	App location	アプリの場所
+请选择与程序和应用数据分开的笔记文件夹	Choose a notebook separate from the program and app data.	プログラムやアプリデータとは別のノートフォルダーを選択してください。
+恢复默认位置	Restore default location	既定の場所に戻す
+路径已更新，请确认后再点「下一步」。	Review the updated paths, then click Next again.	更新されたパスを確認し、もう一度「次へ」をクリックしてください。
+更改	Change	変更
+选择父文件夹，将创建 LeafNote Data	Choose a parent folder for the new LeafNote Data folder	LeafNote Data フォルダーを作成する場所を選択
+选择父文件夹，将创建 LeafNote	Choose a parent folder for the new LeafNote folder	LeafNote フォルダーを作成する場所を選択
+桌面快捷方式	Desktop shortcut	デスクトップショートカット
+开始菜单	Start menu	スタートメニュー
+只安装当前用户的应用。下一步可选择登录启动和文件关联。	Installs only for you. Choose login and file association options in the next step.	このユーザー専用です。次にログイン時の起動とファイルの関連付けを選べます。
+登录时启动	Start at login	ログイン時に起動
+默认使用墨页打开	Open with LeafNote by default	リーフノートを既定のアプリにする
+选择全部 Markdown	Select all Markdown	Markdown をすべて選択
+取消全部 Markdown	Deselect all Markdown	Markdown の選択をすべて解除
+安装后自动检测所选格式，仅在需要确认时打开 Windows 默认应用设置。	After installation, LeafNote checks the selected file types. Windows opens Default apps only if you need to confirm.	インストール後に選択したファイル形式を確認し、承認が必要な場合のみ Windows の「既定のアプリ」を開きます。
+安装后会按文稿类型向 macOS 申请更改默认应用。请按系统提示确认。	After installation, LeafNote asks macOS to change the default app for each file type. Confirm when prompted.	インストール後にファイル形式ごとに既定のアプリの変更を macOS に要求します。画面の指示に従って承認してください。
+都可留空，稍后在墨页设置中更改。	You can skip these options and change them later in LeafNote settings.	ここでは何も選ばずに進めます。後からリーフノートの設定で変更できます。
+正在复制并核验程序…	Copying and verifying LeafNote…	リーフノートをコピーして検証しています…
+关闭此窗口后完成卸载	Close this window to finish uninstalling	閉じるとアンインストールが完了します
+安装完成	Installation complete	インストールが完了しました
+无法启动 · {0}	Couldn’t start LeafNote · {0}	リーフノートを起動できませんでした · {0}
+上一步	Back	戻る
+稍后启动	Launch later	後で起動
+下一步	Next	次へ
+确认卸载	Uninstall	アンインストール
+完成	Finish	完了
+启动墨页	Launch LeafNote	リーフノートを起動
+已关联 {0}	Associated with LeafNote {0}	関連付け済み {0}
+未关联 {0}	Not associated with LeafNote {0}	関連付けなし {0}
+无法保存安装选项 · {0}	Couldn’t save setup options · {0}	インストール設定を保存できません · {0}
+请在「设置 → 文件关联」重试 · {0}	Try again in Settings → File types · {0}	「設定 → 関連付け」でもう一度お試しください · {0}
+保存设置失败，无法撤回登录项	Couldn’t save settings or remove the login item.	設定を保存できず、ログイン項目も取り消せませんでした。
+未找到用户目录	Couldn’t find your home folder.	ホームフォルダーが見つかりません。
+没有安装记录，请从已安装的墨页运行卸载	No installation record found. Run the uninstaller from the installed copy of LeafNote.	インストール記録が見つかりません。インストール済みのリーフノートからアンインストールしてください。
+安装记录不可用	The installation record is unavailable.	インストール記録を利用できません。
+安装记录与目录不符	The installation record doesn’t match this folder.	インストール記録がこのフォルダーと一致しません。
+数据目录无效	The data folder is invalid.	データフォルダーが無効です。
+未找到系统目录	Couldn’t find the Windows system folder.	Windows のシステムフォルダーが見つかりません。
+无法处理快捷方式，请检查权限或是否有同名快捷方式	Couldn’t update shortcuts. Check your permissions and look for shortcuts with the same name.	ショートカットを更新できませんでした。アクセス権と同名のショートカットの有無を確認してください。
+已存在安装记录，未覆盖	An installation record already exists. It was left unchanged.	既存のインストール記録があるため、上書きしませんでした。
+卸载记录已变更	The uninstall record has changed.	アンインストール記録が変更されています。
+请使用完整的应用包	Use the complete app bundle.	完全なアプリケーションバンドルを使用してください。
+源文件已重定向	The source file points to another location.	コピー元のファイルが別の場所を指しています。
+安装副本签名校验失败	Couldn’t verify the signature of the copied app.	コピーしたアプリの署名を検証できませんでした。
+请选择安装父目录	Choose a parent folder for the installation.	インストール先の親フォルダーを選択してください。
+缺少父目录	The parent folder is missing.	親フォルダーがありません。
+目标已存在。为保护现有数据，请选择另一个父目录，或先卸载已安装的应用。	The destination already exists. To protect your data, choose another parent folder or uninstall the existing app first.	インストール先がすでに存在します。データを保護するため、別の親フォルダーを選ぶか、先に既存のアプリをアンインストールしてください。
+请选择独立的数据目录	Choose a separate folder for your data.	データ用にインストール先とは別のフォルダーを選択してください。
+数据目录与文件同名	A file already has the same name as the data folder.	データフォルダーと同名のファイルがあります。
+复制校验失败，未写入安装目录	Verification of the copy failed. Nothing was written to the installation folder.	コピーの検証に失敗しました。インストール先には何も書き込んでいません。
+安装路径已改变	The installation path has changed.	インストール先のパスが変更されています。
+无法写入程序目录	Couldn’t write to the app folder.	アプリのフォルダーに書き込めませんでした。
+注册失败。请检查已复制的文件 {0} · {1}	Registration failed. Check the files copied to {0} · {1}	登録に失敗しました。{0} にコピーしたファイルを確認してください · {1}
+安装目录已改变	The installation folder has changed.	インストール先のフォルダーが変更されています。
+程序文件已更改，未执行删除	The app file has changed. Nothing was deleted.	アプリのファイルが変更されているため、削除しませんでした。
+安装记录已改变	The installation record has changed.	インストール記録が変更されています。
+安装记录与便携标记冲突。请备份并移出便携版 data 文件夹，恢复原程序后再卸载或升级。	The installation record and portable marker conflict. Back up and move the portable data folder out of the app folder, then restore the original app before uninstalling or upgrading.	インストール記録とポータブル版のマーカーが競合しています。ポータブル版の data フォルダーをバックアップして別の場所へ移し、元のアプリを復元してからアンインストールまたは更新してください。
+无法创建安装向导窗口	Couldn’t open the setup window.	セットアップウィンドウを開けませんでした。
+应用文件已重定向	An app file points to another location.	アプリのファイルが別の場所を指しています。
+请使用已安装的应用卸载	Uninstall from the installed copy of LeafNote.	インストール済みのリーフノートからアンインストールしてください。
+请先退出墨页和所有便签	Quit LeafNote and close all sticky notes first.	先にリーフノートとすべての付箋を閉じてください。
+打开文件夹 · {0}	Open folder · {0}	フォルダーを開く · {0}
+选择要移除的内容	Choose what to remove	削除する項目を選択
+程序文件	Program files	アプリファイル
+系统集成	System integration	システム連携
+应用数据	App data	アプリデータ
+主程序和卸载工具	The app and its uninstaller	アプリ本体とアンインストーラー
+快捷方式、登录启动、卸载登记和文件关联	Shortcuts, login items, uninstall entry and file associations	ショートカット・自動起動・アンインストール登録・関連付け
+登录启动和文件关联	Login items and file associations	ログイン項目とファイルの関連付け
+设置、搜索索引和日志	Settings, search index and logs	設定、検索インデックス、ログ
+所有笔记和附件都会保留。	All notes and attachments will be kept.	ノートと添付ファイルはすべて残ります。
+笔记和附件会保留。删除的应用数据无法恢复。	Notes and attachments will be kept. Deleted app data can’t be recovered.	ノートと添付ファイルは残ります。削除したアプリデータは復元できません。
+正在确认墨页是否已退出…	Checking whether LeafNote has quit…	リーフノートの終了を確認しています…
+墨页仍在运行	LeafNote is still running	リーフノートがまだ起動しています
+请先保存笔记和便签，在系统托盘中选择「退出墨页」。	Save your notes and sticky notes, then choose Quit LeafNote in the system tray.	ノートと付箋を保存し、システムトレイで「リーフノートを終了」を選択してください。
+请先保存笔记和便签，在菜单栏中选择「退出墨页」。	Save your notes and sticky notes, then choose Quit LeafNote in the menu bar.	ノートと付箋を保存し、メニューバーで「リーフノートを終了」を選択してください。
+强制关闭可能丢失未保存的笔记和便签。关闭后将清理所选项目。	Force quitting may discard unsaved notes and sticky notes. The selected items will then be removed.	強制終了すると未保存のノートや付箋が失われる場合があります。終了後、選択した項目を削除します。
+强制关闭可能丢失未保存的笔记和便签。关闭后将继续升级墨页。	Force quitting may discard unsaved notes and sticky notes. The upgrade will then continue.	強制終了すると未保存のノートや付箋が失われる場合があります。終了後、アップグレードを続行します。
+强制关闭并继续	Force quit and continue	強制終了して続行
+无法确认墨页是否已退出。请正常退出后重试。	Couldn’t verify whether LeafNote has quit. Quit it normally and try again.	リーフノートの終了を確認できません。通常の方法で終了してから再試行してください。
+无法安全关闭墨页。请正常退出后重试。	Couldn’t safely close LeafNote. Quit it normally and try again.	リーフノートを安全に終了できません。通常の方法で終了してから再試行してください。
+请选择要清理的项目	Select an item to remove.	削除する項目を選択してください。
+清理所选项	Remove selected items	選択項目を削除
+正在清理所选项目…	Removing selected items…	選択した項目を削除しています…
+所选项目已清理，程序已保留	Selected items removed. App kept.	選択した項目を削除しました。アプリは残っています。
+卸载完成	Uninstall complete	アンインストールが完了しました
+路径已重定向或文件归属不明，已停止操作	A path is redirected or file ownership is unclear. The operation stopped.	パスの転送先またはファイルの所有元を確認できないため、処理を停止しました。
+无法确认数据归属，请取消勾选应用数据或检查所选目录	Couldn’t verify that this copy owns the data. Clear the App data checkbox or check the folder.	このアプリのデータと確認できません。アプリデータの選択を外すか、フォルダーを確認してください。
+数据位置或文件已改变，请重新打开向导	The data location or files changed. Reopen the wizard.	データの場所またはファイルが変更されました。ウィザードを開き直してください。
+数据目录已有其他内容，请选择空目录或本次安装的数据目录	This data folder is in use. Choose an empty folder or the one for this installation.	このデータフォルダーは使用中です。空のフォルダーか、このアプリのデータフォルダーを選択してください。
+卸载程序已更改，请恢复原文件后重试	The uninstaller has changed. Restore the original file and try again.	アンインストーラーが変更されています。元のファイルを復元してから再試行してください。
+登录项已变更，未移除	The login item has changed and was left in place.	ログイン項目は変更されているため削除しませんでした。
+无法移除登录任务，请检查任务归属和权限	Couldn’t remove the login task. Check task ownership and permissions.	ログインタスクを削除できません。タスクの所有者とアクセス権を確認してください。

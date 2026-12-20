@@ -1,0 +1,754 @@
+mod library;
+mod transfer;
+use super::Room;
+use crate::{
+    domain::settings::Settings,
+    i18n::Message,
+    markdown::buffer::Buffer,
+    storage::{
+        Store,
+        file::{self, Page, Slice, Start},
+        index::{self, Cancel, Entry},
+        maintenance,
+        search::Index,
+        watch::{Library, Snapshot},
+    },
+};
+use anyhow::Result;
+use gpui_kit::*;
+pub(super) use library::Listing;
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
+
+/// Windows share document identity and the settings store. Neither this registry
+/// nor a closed tab owns an editor, a rendered page or its image resources.
+pub struct Removed(pub Vec<PathBuf>);
+pub struct Renamed {
+    pub old: PathBuf,
+    pub new: PathBuf,
+}
+impl EventEmitter<Renamed> for Session {}
+pub struct Bookmark {
+    pub slice: Slice,
+    pub trail: Vec<Start>,
+}
+impl EventEmitter<Removed> for Session {}
+
+pub struct Session {
+    pub store: Store,
+    pub config: Settings,
+    pub folder: PathBuf,
+    pub entries: Arc<Vec<Entry>>,
+    pub listed: bool,
+    sidebars: HashMap<EntityId, bool>,
+    pub scanning: bool,
+    pub deleting: Option<PathBuf>,
+    pub copying: bool,
+    pub error: Option<Message>,
+    pub main: Option<(WeakEntity<Room>, AnyWindowHandle)>,
+    pub serial: u64,
+    pub hints: Arc<Index>,
+    pub indexing: bool,
+    index_job: Cancel,
+    cache_flush: Option<Task<()>>,
+    watcher: Option<(Library, Task<()>)>,
+    pub cache_generation: u64,
+    pub indexed: bool,
+    registry: HashMap<PathBuf, WeakEntity<Note>>,
+    scan: Cancel,
+    settings_dirty: bool,
+    flush: Option<Task<()>>,
+}
+impl Session {
+    pub fn new(store: Store, mut config: Settings) -> Self {
+        let missing = config.directory.as_ref().is_some_and(|p| !p.is_dir());
+        if missing {
+            config.switch_library(None);
+        }
+        let folder = config
+            .directory
+            .clone()
+            .unwrap_or_else(|| store.notes.clone());
+        // A sticky or a collapsed workspace can read and save a single note
+        // without ever enumerating the library or mapping its search cache.
+        maintenance::record(&store.root, maintenance::Event::Started);
+        Self {
+            store,
+            config,
+            folder,
+            main: None,
+            entries: Default::default(),
+            listed: false,
+            sidebars: Default::default(),
+            scanning: false,
+            deleting: None,
+            copying: false,
+            serial: 0,
+            cache_generation: 0,
+            hints: Default::default(),
+            indexing: false,
+            index_job: Default::default(),
+            cache_flush: None,
+            watcher: None,
+            indexed: false,
+            error: None,
+            registry: HashMap::new(),
+            scan: Default::default(),
+            settings_dirty: missing,
+            flush: None,
+        }
+    }
+    pub fn update_config(&mut self, edit: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        edit(&mut self.config);
+        self.changed(cx);
+    }
+    pub fn set_auto_save(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.update_config(|cfg| cfg.auto_save = on, cx);
+        if on {
+            let docs = self.registry.values().cloned().collect::<Vec<_>>();
+            cx.defer(move |cx| {
+                for doc in docs {
+                    let _ = doc.update(cx, |doc, cx| doc.schedule(cx));
+                }
+            });
+        }
+    }
+    pub fn persist(&mut self) {
+        if !self.settings_dirty {
+            return;
+        }
+        match self.store.save(&self.config) {
+            Ok(()) => self.settings_dirty = false,
+            Err(e) => self.error = Some(Message::from_error(&e).context("无法保存设置 · {0}")),
+        }
+    }
+    pub fn changed(&mut self, cx: &mut Context<Self>) {
+        self.settings_dirty = true;
+        // Many steps of a single resize or picker drag collapse into one write.
+        self.flush = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(350))
+                .await;
+            let _ = this.update(cx, |s, cx| {
+                s.persist();
+                if s.error.is_some() {
+                    cx.notify();
+                }
+            });
+        }));
+        cx.notify();
+    }
+    pub fn change_data(&mut self, parent: &Path, cx: &mut Context<Self>) -> Result<()> {
+        anyhow::ensure!(
+            !self.copying && self.deleting.is_none(),
+            Message::new("文件操作尚未完成，请稍后重试")
+        );
+        self.store.change_data(parent, &self.folder, &self.config)?;
+        self.flush = None;
+        self.settings_dirty = false;
+        if self.indexed {
+            self.release_index();
+            self.rebuild(true, cx);
+        }
+        cx.notify();
+        Ok(())
+    }
+    pub fn switch_folder(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if path != self.folder {
+            self.watcher = None;
+            self.cache_flush = None;
+            self.hints = Default::default();
+            self.folder = path.clone();
+            self.config
+                .switch_library((path != self.store.notes).then_some(path));
+            self.entries = Default::default();
+            self.changed(cx);
+        }
+        self.refresh_if_listed(cx);
+    }
+    pub fn refresh_if_listed(&mut self, cx: &mut Context<Self>) {
+        if self.listed {
+            self.scan(cx);
+        } else {
+            cx.emit(Listing::Reload);
+            self.serial += 1;
+            cx.notify();
+        }
+    }
+    pub fn release_index(&mut self) {
+        index::cancel(&self.index_job);
+        self.watcher = None;
+        self.cache_flush = None;
+        self.hints = Default::default();
+        self.indexing = false;
+        self.indexed = false;
+    }
+    pub fn release_listing(&mut self, cx: &mut Context<Self>) {
+        if !self.listed {
+            return;
+        }
+        self.release_index();
+        index::cancel(&self.scan);
+        self.entries = Default::default();
+        self.scanning = false;
+        self.listed = false;
+        self.serial += 1;
+        cx.notify();
+    }
+    pub fn scan(&mut self, cx: &mut Context<Self>) {
+        self.refresh_library(false, cx);
+    }
+    pub fn rebuild(&mut self, force: bool, cx: &mut Context<Self>) {
+        self.indexed = true;
+        self.refresh_library(force, cx);
+    }
+    fn refresh_library(&mut self, force: bool, cx: &mut Context<Self>) {
+        self.listed = true;
+        index::cancel(&self.index_job);
+        index::cancel(&self.scan);
+        self.scan = Default::default();
+        let token = self.scan.clone();
+        let root = self.folder.clone();
+        let mut snapshot = self.watcher.as_ref().map(|(w, _)| w.snapshot());
+        // A simulated GPUI scheduler cannot be woken from an OS thread.
+        // Exercise the real watcher in the native QA tour and storage tests.
+        let open = self.indexed && snapshot.is_none() && !cx.is_test();
+        self.scanning = true;
+        self.indexing = self.indexed;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let check = token.clone();
+            let (result, watcher, snapshot) = cx
+                .background_executor()
+                .spawn(async move {
+                    let watcher = if open {
+                        Library::open(&root).ok()
+                    } else {
+                        None
+                    };
+                    if let Some((library, _)) = &watcher {
+                        snapshot = Some(library.snapshot());
+                    }
+                    (index::scan(&root, &check), watcher, snapshot)
+                })
+                .await;
+            if index::cancelled(&token) {
+                return;
+            }
+            let _ = this.update(cx, |s, cx| {
+                s.scanning = false;
+                s.indexing = false;
+                match result {
+                    Ok(data) => {
+                        s.entries = Arc::new(data);
+                        s.resort(cx);
+                        cx.emit(Listing::Reload);
+                        if s.indexed {
+                            if let Some((library, events)) = watcher {
+                                // Coalesce bursts from saving a note or moving a folder.
+                                let task = cx.spawn(async move |this, cx| {
+                                    while events.recv().await.is_ok() {
+                                        cx.background_executor()
+                                            .timer(Duration::from_millis(450))
+                                            .await;
+                                        while events.try_recv().is_ok() {}
+                                        if this.update(cx, |s, cx| s.scan(cx)).is_err() {
+                                            break;
+                                        }
+                                    }
+                                });
+                                s.watcher = Some((library, task));
+                            }
+                            s.update_index(force, snapshot, cx);
+                        }
+                    }
+                    Err(e) => {
+                        maintenance::record(&s.store.root, maintenance::Event::ScanFailed);
+                        s.error = Some(Message::from_error(&e));
+                        cx.notify();
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+    fn update_index(&mut self, force: bool, snapshot: Option<Snapshot>, cx: &mut Context<Self>) {
+        index::cancel(&self.index_job);
+        self.index_job = Default::default();
+        let token = self.index_job.clone();
+        let entries = self.entries.clone();
+        let old = self.hints.clone();
+        let root = self.store.root.clone();
+        self.indexing = true;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let abort = token.clone();
+            let built = cx
+                .background_executor()
+                .spawn(async move {
+                    let path = maintenance::index_path(&root)?;
+                    let mut rewrite = force || !path.is_file();
+                    let live_update = old.count() > 0;
+                    let prev = if force {
+                        Arc::default()
+                    } else if old.count() > 0 {
+                        old
+                    } else {
+                        match Index::load(&path) {
+                            Ok(index) => Arc::new(index),
+                            Err(_) => {
+                                rewrite = true;
+                                Arc::default()
+                            }
+                        }
+                    };
+                    let mut index = Index::rebuild(&prev, &entries, &abort);
+                    index.track(snapshot);
+                    let changed = rewrite || !index.matches(&prev);
+                    let delay = live_update && !rewrite && changed;
+                    let stage = if !index::cancelled(&abort) && changed && !delay {
+                        Some(index.stage(&path)?)
+                    } else {
+                        None
+                    };
+                    Ok::<_, anyhow::Error>((index, stage, delay))
+                })
+                .await;
+            let _ = this.update(cx, |s, cx| {
+                if index::cancelled(&token) {
+                    return;
+                }
+                s.indexing = false;
+                let result = built.and_then(|(index, stage, delay)| {
+                    if let Some(file) = stage {
+                        s.cache_flush = None;
+                        file.persist(maintenance::index_path(&s.store.root)?)?;
+                        maintenance::record(&s.store.root, maintenance::Event::IndexUpdated);
+                    }
+                    s.hints = Arc::new(index);
+                    if delay {
+                        s.defer_index_write(cx);
+                    }
+                    Ok(())
+                });
+                if let Err(e) = result {
+                    maintenance::record(&s.store.root, maintenance::Event::IndexFailed);
+                    s.error = Some(Message::from_error(&e).context("无法更新索引 · {0}"));
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+    /// The current process can search the new maps immediately. Group edits
+    /// into one idle write. An early exit only leaves a disposable older
+    /// cache, whose records are checked against the next directory scan.
+    fn defer_index_write(&mut self, cx: &mut Context<Self>) {
+        let index = self.hints.clone();
+        let root = self.store.root.clone();
+        self.cache_flush = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_secs(15))
+                .await;
+            let write = cx
+                .background_executor()
+                .spawn(async move {
+                    let path = maintenance::index_path(&root)?;
+                    index.stage(&path)
+                })
+                .await;
+            let _ = this.update(cx, |s, cx| {
+                if !s.indexed {
+                    return;
+                }
+                let result = write.and_then(|file| {
+                    file.persist(maintenance::index_path(&s.store.root)?)?;
+                    Ok(())
+                });
+                if let Err(err) = result {
+                    maintenance::record(&s.store.root, maintenance::Event::CacheFailed);
+                    s.error = Some(Message::from_error(&err).context("无法写入索引 · {0}"));
+                    cx.notify();
+                }
+            });
+        }));
+    }
+    pub fn clean(&mut self, is_log: bool, cx: &mut Context<Self>) -> Result<()> {
+        if !is_log {
+            self.release_index();
+            self.cache_generation += 1;
+        }
+        maintenance::clean(&self.store.root, is_log)?;
+        cx.notify();
+        Ok(())
+    }
+    pub fn resort(&mut self, cx: &mut Context<Self>) {
+        index::sort(
+            Arc::make_mut(&mut self.entries).as_mut_slice(),
+            self.config.sort,
+            self.config.descending,
+            &self.config.manual,
+        );
+        self.serial += 1;
+        cx.notify();
+    }
+    pub fn refresh_entry(&mut self, path: &Path, cx: &mut Context<Self>) {
+        if !path.starts_with(&self.folder) {
+            return;
+        }
+        if self.scanning {
+            self.scan(cx);
+            return;
+        }
+        let Ok(entry) = Entry::read(path.to_path_buf(), &self.folder) else {
+            self.refresh_if_listed(cx);
+            return;
+        };
+        if !self.sidebars.is_empty() {
+            cx.emit(Listing::Written(entry.clone()));
+        }
+        if self.listed {
+            let v = Arc::make_mut(&mut self.entries);
+            v.retain(|e| e.path != path);
+            v.push(entry);
+            self.resort(cx);
+        }
+    }
+    pub fn protected(&self, target: &Path, cx: &App) -> bool {
+        self.registry.iter().any(|(path, n)| {
+            path.starts_with(target)
+                && n.upgrade().is_some_and(|n| {
+                    let n = n.read(cx);
+                    n.busy() || n.dirty || n.composing.is_some()
+                })
+        })
+    }
+    pub fn preserve_open_media(&self, plan: &mut crate::storage::manage::Deletion, cx: &App) {
+        for (path, weak) in &self.registry {
+            if plan.attachments() == 0 {
+                break;
+            }
+            if !path.starts_with(&plan.target)
+                && let Some(doc) = weak.upgrade()
+                && let Some(b) = &doc.read(cx).data
+            {
+                plan.preserve_references(&b.text);
+            }
+        }
+    }
+    pub fn removed(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
+        let gone = paths.iter().collect::<std::collections::HashSet<_>>();
+        self.registry.retain(|p, _| !gone.contains(p));
+        self.config.forget_files(&gone);
+        self.settings_dirty = true;
+        index::cancel(&self.index_job);
+        self.indexing = false;
+        self.cache_flush = None;
+        Arc::make_mut(&mut self.hints).forget(&paths);
+        if let Err(e) = maintenance::clean(&self.store.root, false) {
+            self.error = Some(Message::from_error(&e));
+        }
+        maintenance::record(&self.store.root, maintenance::Event::Removed);
+        self.persist();
+        self.refresh_if_listed(cx);
+        cx.emit(Removed(paths));
+    }
+    pub fn get(
+        &mut self,
+        path: PathBuf,
+        bookmark: Option<Bookmark>,
+        cx: &mut Context<Self>,
+    ) -> Entity<Note> {
+        self.registry.retain(|_, note| note.upgrade().is_some());
+        if let Some(note) = self.registry.get(&path).and_then(|n| n.upgrade()) {
+            return note;
+        }
+        let session = cx.entity();
+        let doc = cx.new(|cx| Note::new(path.clone(), session, bookmark, cx));
+        self.registry.insert(path, doc.downgrade());
+        doc
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Direction {
+    Next,
+    Previous,
+    Seek(u64),
+    Reload,
+    Resume,
+}
+#[derive(Clone, Debug)]
+pub enum Change {
+    Loaded,
+    Edited(EntityId, std::ops::Range<usize>, usize),
+    Saved,
+    State,
+}
+pub struct Note {
+    pub path: PathBuf,
+    session: Entity<Session>,
+    pub data: Option<Buffer>,
+    pub slice: Option<Slice>,
+    pub trail: Vec<Start>,
+    pub loading: bool,
+    pub saving: bool,
+    pub error: Option<Message>,
+    pub dirty: bool,
+    pub composing: Option<EntityId>,
+    pending: Option<Direction>,
+    pages: Option<file::PageMap>,
+    seek_target: Option<Arc<AtomicU64>>,
+    save_again: bool,
+    debounce: Option<Task<()>>,
+}
+impl EventEmitter<Change> for Note {}
+impl Note {
+    fn new(
+        path: PathBuf,
+        session: Entity<Session>,
+        bookmark: Option<Bookmark>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let mut s = Self {
+            path,
+            session,
+            data: None,
+            slice: None,
+            trail: vec![],
+            loading: false,
+            saving: false,
+            error: None,
+            dirty: false,
+            composing: None,
+            pending: None,
+            pages: None,
+            seek_target: None,
+            save_again: false,
+            debounce: None,
+        };
+        if let Some(pos) = bookmark
+            && file::Stamp::read(&s.path).ok() == Some(pos.slice.stamp)
+        {
+            s.slice = Some(pos.slice);
+            s.trail = pos.trail;
+            s.load(Direction::Resume, cx);
+        } else {
+            s.load(Direction::Reload, cx);
+        }
+        s
+    }
+    pub fn busy(&self) -> bool {
+        self.loading || self.saving
+    }
+    pub fn display_match(&mut self, page: Page, trail: Vec<Start>, cx: &mut Context<Self>) {
+        self.pages = None;
+        self.data = Some(Buffer::new(page.text, Some(page.slice.start.clone())));
+        self.slice = Some(page.slice);
+        self.trail = trail;
+        self.error = None;
+        self.debounce = None;
+        cx.emit(Change::Loaded);
+    }
+    pub fn retarget_seek(&self, byte: u64) {
+        if let Some(t) = &self.seek_target {
+            t.store(byte, Ordering::Relaxed);
+        }
+    }
+    pub fn load(&mut self, dir: Direction, cx: &mut Context<Self>) {
+        if self.loading || self.composing.is_some() {
+            return;
+        }
+        if self.saving || (self.dirty && dir != Direction::Reload) {
+            self.pending = Some(dir);
+            self.save(cx);
+            return;
+        }
+        enum Fetch {
+            Page(Start, Option<u64>, Option<file::Stamp>),
+            Seek(file::PageMap, std::sync::Weak<AtomicU64>),
+        }
+        let fetch = match (dir, self.slice.as_ref()) {
+            (Direction::Seek(byte), Some(s)) => {
+                let target = Arc::new(AtomicU64::new(byte));
+                let weak = Arc::downgrade(&target);
+                self.seek_target = Some(target);
+                Fetch::Seek(
+                    self.pages
+                        .take()
+                        .unwrap_or_else(|| file::PageMap::new(s, &self.trail)),
+                    weak,
+                )
+            }
+            (Direction::Next, Some(s)) if s.has_next() => {
+                Fetch::Page(s.next.clone(), None, Some(s.stamp))
+            }
+            (Direction::Previous, Some(s)) if !self.trail.is_empty() => Fetch::Page(
+                self.trail.last().unwrap().clone(),
+                Some(s.start.byte),
+                Some(s.stamp),
+            ),
+            (Direction::Resume, Some(s)) => {
+                Fetch::Page(s.start.clone(), Some(s.next.byte), Some(s.stamp))
+            }
+            (Direction::Reload, _) => Fetch::Page(Start::default(), None, None),
+            _ => return,
+        };
+        let path = self.path.clone();
+        self.loading = true;
+        self.debounce = None;
+        self.error = None;
+        cx.emit(Change::State);
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let result = match fetch {
+                        Fetch::Page(start, end, stamp) => {
+                            file::read(&path, start, end, stamp).map(|page| (page, None))
+                        }
+                        Fetch::Seek(mut pages, target) => pages
+                            .read_near(&path, || Some(target.upgrade()?.load(Ordering::Relaxed)))
+                            .map(|(page, trail)| (page, Some((pages, trail)))),
+                    };
+                    result.map(|(Page { text, slice }, trail)| {
+                        (Buffer::new(text, Some(slice.start.clone())), slice, trail)
+                    })
+                })
+                .await;
+            let _ = this.update(cx, move |s, cx| {
+                s.loading = false;
+                s.seek_target = None;
+                match result {
+                    Ok((buffer, slice, trail)) => {
+                        s.pages = None;
+                        match dir {
+                            Direction::Next => {
+                                let previous = &s.slice.as_ref().unwrap().start;
+                                if previous.byte < slice.start.byte {
+                                    s.trail.push(previous.clone());
+                                }
+                            }
+                            Direction::Previous => {
+                                s.trail.pop();
+                            }
+                            Direction::Reload => s.trail.clear(),
+                            Direction::Seek(_) => {
+                                if let Some((pages, visited)) = trail {
+                                    s.pages = Some(pages);
+                                    s.trail = visited;
+                                }
+                            }
+                            Direction::Resume => {}
+                        }
+                        s.data = Some(buffer);
+                        s.slice = Some(slice);
+                        s.dirty = false;
+                        cx.emit(Change::Loaded);
+                    }
+                    Err(e) => {
+                        maintenance::record(
+                            &s.session.read(cx).store.root,
+                            maintenance::Event::LoadFailed,
+                        );
+                        s.error = Some(Message::from_error(&e));
+                        cx.emit(Change::State);
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+    pub fn changed(
+        &mut self,
+        source: EntityId,
+        range: std::ops::Range<usize>,
+        n: usize,
+        cx: &mut Context<Self>,
+    ) {
+        self.pages = None;
+        self.dirty = true;
+        self.schedule(cx);
+        cx.emit(Change::Edited(source, range, n));
+    }
+    pub fn schedule(&mut self, cx: &mut Context<Self>) {
+        if self.dirty
+            && self.composing.is_none()
+            && self.error.is_none()
+            && self.session.read(cx).config.auto_save
+        {
+            self.debounce = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(900))
+                    .await;
+                let _ = this.update(cx, |s, cx| {
+                    if s.session.read(cx).config.auto_save {
+                        s.save(cx)
+                    }
+                });
+            }));
+        }
+    }
+    pub fn save(&mut self, cx: &mut Context<Self>) {
+        if self.loading || self.composing.is_some() {
+            return;
+        }
+        if self.saving {
+            self.save_again = true;
+            return;
+        }
+        if !self.dirty {
+            return;
+        }
+        let (Some(data), Some(slice)) = (&self.data, self.slice.clone()) else {
+            return;
+        };
+        let (path, text, rev) = (self.path.clone(), data.text.clone(), data.rev);
+        self.saving = true;
+        self.error = None;
+        self.debounce = None;
+        cx.emit(Change::State);
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { file::write(&path, &path, &slice, &text) })
+                .await;
+            let _ = this.update(cx, |s, cx| {
+                s.saving = false;
+                let repeat = std::mem::take(&mut s.save_again);
+                match result {
+                    Ok(slice) => {
+                        s.slice = Some(slice);
+                        s.dirty = s.data.as_ref().is_some_and(|v| v.rev != rev);
+                        s.session
+                            .update(cx, |book, cx| book.refresh_entry(&s.path, cx));
+                        if s.dirty && (repeat || s.pending.is_some()) {
+                            s.save(cx);
+                        } else if let Some(dir) = s.pending.take() {
+                            s.load(dir, cx);
+                        } else {
+                            cx.emit(Change::Saved);
+                        }
+                    }
+                    Err(e) => {
+                        maintenance::record(
+                            &s.session.read(cx).store.root,
+                            maintenance::Event::SaveFailed,
+                        );
+                        s.pending = None;
+                        s.error = Some(Message::from_error(&e));
+                        cx.emit(Change::State);
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+}

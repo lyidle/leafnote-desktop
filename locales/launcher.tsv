@@ -1,0 +1,15 @@
+zh-CN	en	ja
+无法定位安装资源	Couldn’t locate the installation files.	インストール用のファイルが見つかりません。
+安装包不完整	The installation package is incomplete.	インストールパッケージが不完全です。
+解压长度不符	The extracted file size doesn’t match the expected size.	展開したファイルのサイズが正しくありません。
+字体资源不完整	The font data is incomplete.	フォントデータが不完全です。
+程序校验失败，请重新获取安装包	LeafNote failed verification. Download the installer again.	リーフノートの検証に失敗しました。インストーラーを再度ダウンロードしてください。
+安装向导未正常退出	The setup wizard didn’t exit normally.	セットアップウィザードが正常に終了しませんでした。
+无法启动墨页安装向导	Couldn’t start LeafNote Setup.	リーフノートのセットアップを開始できませんでした。
+墨页	LeafNote	リーフノート
+请使用完整的安装包	Use the complete installation package.	完全なインストールパッケージを使用してください。
+安装资源不可用	The installation files are unavailable.	インストール用のファイルを使用できません。
+应用签名或资源校验失败	Couldn’t verify the app signature or resources.	アプリの署名またはリソースを検証できませんでした。
+无法解压安装资源	Couldn’t extract the installation files.	インストール用のファイルを展開できませんでした。
+安装向导意外退出	The setup wizard quit unexpectedly.	セットアップウィザードが予期せず終了しました。
+墨页安装向导	LeafNote Setup	リーフノート セットアップ

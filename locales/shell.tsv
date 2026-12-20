@@ -1,0 +1,128 @@
+zh-CN	en	ja
+新建笔记	New note	新しいノート
+打开文件	Open file	ファイルを開く
+打开文件夹	Open folder	フォルダーを開く
+另存副本	Save a copy	コピーを保存
+重命名	Rename	名前を変更
+关闭当前页签或便签	Close current tab or sticky note	現在のタブまたは付箋を閉じる
+便签	Sticky note	付箋
+在便签打开当前笔记	Open current note as a sticky note	現在のノートを付箋で開く
+切换便签置顶	Toggle always on top	付箋の最前面表示を切り替え
+显示主窗口	Show main window	メインウィンドウを表示
+工作区	Workspace	ワークスペース
+在文内查找	Find in note	ノート内を検索
+下一处匹配	Find next	次を検索
+上一处匹配	Find previous	前を検索
+展开或收起侧栏	Toggle sidebar	サイドバーの表示を切り替え
+切换详细列表和平铺	Switch between details and tiles	詳細表示とタイル表示を切り替え
+下一个页签	Next tab	次のタブ
+上一个页签	Previous tab	前のタブ
+刷新文件列表	Refresh file list	ファイル一覧を更新
+返回上级目录	Go to parent folder	親フォルダーに移動
+文件列表上一行	Previous row in file list	ファイル一覧の前の行へ
+文件列表下一行	Next row in file list	ファイル一覧の次の行へ
+平铺上一项	Previous tile	前のタイルへ
+平铺下一项	Next tile	次のタイルへ
+打开选中项目	Open selected item	選択した項目を開く
+删除选中项目…	Delete selected item…	選択した項目を削除…
+打开所在位置	Open containing folder	保存先のフォルダーを開く
+画廊	Gallery	ギャラリー
+查看文中图片	View images in note	ノート内の画像を表示
+上一张	Previous image	前の画像
+下一张	Next image	次の画像
+放大图片	Zoom in	画像を拡大
+缩小图片	Zoom out	画像を縮小
+重置图片	Reset image view	画像表示をリセット
+顺时针旋转	Rotate clockwise	右に回転
+关闭浮层或返回笔记	Dismiss overlay or return to note	ポップアップを閉じるかノートに戻る
+设置	Settings	設定
+切换明暗主题	Toggle light and dark themes	ライトとダークを切り替え
+阅读	Reading	閲覧
+下一段长文	Next section	次の区間へ
+上一段长文	Previous section	前の区間へ
+放大文字	Increase text size	文字を大きくする
+缩小文字	Decrease text size	文字を小さくする
+还原字号	Reset text size	文字サイズをリセット
+格式	Formatting	書式
+加粗	Bold	太字
+斜体	Italic	斜体
+删除线	Strikethrough	取り消し線
+行内代码	Inline code	インラインコード
+代码块	Code block	コードブロック
+链接	Link	リンク
+插入本地图片	Insert local image	ローカル画像を挿入
+一级标题	Heading 1	見出し 1
+二级标题	Heading 2	見出し 2
+三级标题	Heading 3	見出し 3
+四级标题	Heading 4	見出し 4
+五级标题	Heading 5	見出し 5
+六级标题	Heading 6	見出し 6
+无序列表	Bulleted list	箇条書き
+有序列表	Numbered list	番号付きリスト
+任务清单	Task list	タスクリスト
+插入行内换行	Insert line break	行内で改行
+增加缩进	Increase indent	インデントを増やす
+减少缩进	Decrease indent	インデントを減らす
+引用	Block quote	引用
+文本	Text	テキスト
+撤销	Undo	元に戻す
+重做	Redo	やり直す
+剪切	Cut	切り取り
+粘贴	Paste	貼り付け
+全选	Select all	すべて選択
+粗体	Bold	太字
+代码	Code	コード
+需要一个主键	Press a non-modifier key.	修飾キー以外のキーを押してください。
+请使用组合键或 F1–F24，避免影响正常输入	Use a key combination or F1–F24 to avoid interfering with typing.	文字入力の妨げにならないよう、キーの組み合わせか F1～F24 を使ってください。
+该组合由系统保留	This shortcut is reserved by the system.	この組み合わせはシステムで予約されています。
+与「{0}」冲突，原快捷键已保留	This shortcut is assigned to “{0}”. Your original shortcut was kept.	「{0}」と重複するため、元のショートカットを維持しました。
+未绑定快捷键	No shortcut assigned	ショートカット未設定
+快捷键冲突	Shortcut conflict	ショートカットが重複しています
+随明暗	Match theme	テーマに合わせる
+墨蓝	Ink blue	インクブルー
+森林	Forest	森林
+纸白	Paper white	ペーパーホワイト
+笔记	Note	ノート
+提示	Tip	ヒント
+重要	Important	重要
+警告	Warning	警告
+注意	Caution	注意
+信息	Info	情報
+成功	Success	成功
+问题	Question	質問
+类型请使用 1–28 个英文字母、数字、下划线或短横线	Use 1–28 letters (A–Z, a–z), digits, underscores or hyphens for the type.	種類には半角英数字、アンダースコア、ハイフンを 1～28 文字で入力してください。
+此类型已经存在	This type already exists.	この種類はすでに存在します。
+请输入 1–24 字的显示名称	Enter a display name of 1–24 characters.	表示名は 1～24 文字で入力してください。
+最多支持 100 种提示块	You can have up to 100 callout types.	コールアウトは 100 種類まで登録できます。
+正在载入…	Loading…	読み込み中…
+最近打开	Recently opened	最近開いたファイル
+也可将文件或文件夹拖到这里	You can also drop files or folders here.	ファイルやフォルダーをここにドロップできます。
+新建	New	新規
+打开现有	Open	開く
+关闭查找	Close find bar	検索バーを閉じる
+保存中…	Saving…	保存中…
+未保存	Unsaved	未保存
+需处理	Check file	要確認
+载入中…	Loading…	読み込み中…
+已保存	Saved	保存済み
+本段 {0} 字	Chars here: {0}	この区間 {0} 字
+{0} 字	Characters: {0}	{0} 文字
+第 {0} 段 · {1}%	Section {0} · {1}%	区間 {0} · {1}%
+文件夹已更改，请刷新后重试	The folder has changed. Refresh and try again.	フォルダーが変更されました。表示を更新してからやり直してください。
+请选择现有的 Markdown 或文本文件	Choose an existing Markdown or text file.	既存の Markdown ファイルまたはテキストファイルを選択してください。
+无法打开文件	Could not open the file.	ファイルを開けませんでした。
+{0} · 墨页	{0} · LeafNote	{0} · リーフノート
+正在处理文件，请稍后再关闭	Wait for the file operation to finish before closing.	ファイルの処理が終わってから閉じてください。
+请先结束输入法组字	Finish composing text first.	先に入力中の文字を確定してください。
+请稍候，文件正在读写	Please wait while the file is being read or written.	ファイルの読み書きが終わるまでお待ちください。
+{0} - 副本.md	{0} - Copy.md	{0} - コピー.md
+为保护原文件，请使用尚未占用的文件名	Choose an unused file name to protect the original.	元のファイルを保護するため、まだ使われていないファイル名を指定してください。
+正在保存副本…	Saving a copy…	コピーを保存中…
+已保存副本	Copy saved	コピーを保存しました
+暂不支持此链接	This link isn’t supported yet.	このリンクにはまだ対応していません。
+请先打开一篇笔记	Open a note first.	先にノートを開いてください。
+请在编辑或实时预览中插入图片	Switch to Edit or Live preview to insert images.	画像を挿入するには編集またはライブプレビューに切り替えてください。
+选择笔记文件夹	Choose a notes folder	ノートのフォルダーを選択
+无法创建应用窗口	Couldn’t open the app window.	アプリのウィンドウを開けませんでした。
+插入图片链接，原文件保留在原处	Link to images without moving the original files	元のファイルを移動せずに画像リンクを挿入
+这里的便签较多，沿屏幕边缘挪动一点再试	There’s no space here. Move the sticky note along the screen edge and try again.	ここには付箋を置く空きがありません。画面の端に沿って少しずらし、もう一度お試しください。

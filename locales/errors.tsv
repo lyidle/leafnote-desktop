@@ -1,0 +1,14 @@
+zh-CN	en	ja
+请使用与已安装程序相同架构的升级包。	Use an upgrade package for the same architecture as the installed app.	インストール済みのアプリと同じアーキテクチャの更新パッケージを使用してください。
+无法完成安装检测，请检查磁盘连接后重试。	The installation check could not finish. Check that the drive is connected and try again.	インストールの確認が完了しませんでした。ドライブの接続を確認してから再試行してください。
+正在进行另一项安装，请稍后重试。	Another installation is in progress. Try again later.	ほかのインストールが進行中です。しばらくしてから再試行してください。
+已检测到安装副本，请重新打开向导查看版本。	An installed copy was found. Reopen setup to check its version.	インストール済みのアプリが見つかりました。ウィザードを開き直してバージョンを確認してください。
+安装状态已改变，请重新打开向导。	The installation has changed. Reopen setup.	インストール状況が変わりました。ウィザードを開き直してください。
+操作未完成，请重试	Couldn’t complete the action. Try again.	操作を完了できません。もう一度お試しください。
+没有访问权限，请检查文件或目录的权限	Access denied. Check the file or folder permissions.	アクセスできません。ファイルまたはフォルダーの権限を確認してください。
+已存在同名文件或文件夹	A file or folder with this name already exists.	同じ名前のファイルまたはフォルダーがすでにあります。
+磁盘空间不足，请清理后重试	Free up some disk space and try again.	ディスクの空き容量を確保してからもう一度お試しください。
+存储位置只读，请选择其他位置	This location is read-only. Choose another folder.	この場所は読み取り専用です。別のフォルダーを選んでください。
+文件内容不完整或格式无效	The file is incomplete or its format is invalid.	ファイルが不完全か、形式が正しくありません。
+操作超时，请重试	The operation timed out. Try again.	タイムアウトしました。もう一度お試しください。
+系统无法完成此操作（错误代码 {0}）	The system couldn’t complete this action (error {0}).	操作を完了できませんでした（エラーコード {0}）。

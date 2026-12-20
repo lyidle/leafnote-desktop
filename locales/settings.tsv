@@ -1,0 +1,156 @@
+zh-CN	en	ja
+通用	General	一般
+主题配色	Theme colors	テーマカラー
+文字与间距	Text & spacing	文字と余白
+提示块	Callouts	コールアウト
+代码样式	Code style	コードの書式
+快捷键	Shortcuts	ショートカット
+数据与索引	Data & index	データと索引
+文件关联	File types	関連付け
+文件与拖拽	File handling	ファイル操作
+关于墨页	About	アプリ情報
+正在更新登录启动项…	Updating login item…	ログイン項目を更新中…
+已更新登录启动项	Login item updated	ログイン項目を更新しました
+界面语言	UI language	表示言語
+打开笔记时	When opening a note	ノートを開くときの表示
+主窗口	Main window	メインウィンドウ
+自动保存	Auto-save	自動保存
+停止输入约一秒后，将修改写回原文件。	Save changes to the original file about a second after you stop typing.	入力が止まってから約 1 秒後に、元のファイルに変更を保存します。
+智能配对	Smart pairs	括弧の自動補完
+编辑和实时预览中自动补全括号，可用标记包裹选中文本。	In Edit and Live preview, close brackets automatically and wrap selected text in Markdown markers.	編集とライブプレビューで閉じ括弧を自動入力します。選択した文字を記号で囲むこともできます。
+允许网络图片	Allow remote images	リモート画像を許可
+打开后，显示图片时会向图片所在的网站发出请求。本地图片不受影响。	Displaying a remote image sends a request to its host site. Local images are unaffected.	有効にすると、画像の表示時に配信元のサイトへリクエストを送信します。ローカル画像には影響しません。
+笔记文件夹	Notes folder	ノートフォルダー
+复制到便签	Copy to sticky note	付箋にコピー
+复制到主窗口	Copy to main window	メインウィンドウにコピー
+联动样式	Link styles	スタイルを連動
+正在编辑	Editing	編集中
+浅色	Light	ライト
+暗色	Dark	ダーク
+返回笔记	Back to notes	ノートに戻る
+便签贴边收起	Auto-hide sticky notes at screen edges	画面の端で付箋を自動的に隠す
+拖到左侧、右侧或顶部，移开指针后收起。边条沿用便签底色，悬停即可展开。	Drag a sticky note to the left, right or top edge. Move the pointer away to hide it, then hover over the strip in the note’s color to show it again.	付箋を画面の左端、右端、上端にドラッグし、ポインターを離すと隠れます。付箋と同じ色のバーにポインターを合わせると再表示されます。
+边条长度	Strip length	バーの長さ
+{0}–{1} px，左右贴边时为高度，顶部贴边时为宽度。	{0}–{1} px. Height on the left or right edge, width at the top.	{0}～{1} px。左右の端では高さ、上端では幅になります。
+边条厚度	Strip thickness	バーの太さ
+{0}–{1} px，从屏幕边缘向内延伸的距离。	{0}–{1} px. How far the strip extends from the edge of the screen.	{0}～{1} px。画面の端から内側に向かう長さです。
+恢复默认尺寸	Reset size	標準サイズに戻す
+同步明暗	Sync modes	明暗を同期
+还原颜色	Reset colors	配色をリセット
+颜色格式	Color format	カラーフォーマット
+色相	Hue	色相
+饱和度与亮度	Saturation and brightness	彩度と明度
+复制颜色值	Copy color value	カラーコードをコピー
+六位十六进制颜色	Six-digit hex color	6 桁のカラーコード
+颜色值超出范围或格式有误	Invalid color format or value	色の形式または値が正しくありません
+正文	Body text	本文
+// 记录第一条笔记	// Write your first note	// 最初のノートを書く
+文字	Text	文字
+背景	Background	背景
+关键字	Keyword	キーワード
+字符串	String	文字列
+数字	Number	数値
+注释	Comment	コメント
+类型，如 TODO	Type, e.g. TODO	種類（TODO など）
+名称，如 待办	Name, e.g. To do	名前（やることなど）
+自定义提示块	Custom callouts	カスタムコールアウト
+例如输入 > [!TIP] 今日提示，然后在下一行用 > 继续正文。	Type > [!TIP] Tip of the day, then start the next line with > to add the body text.	「> [!TIP] 今日のヒント」と入力し、次の行を > で始めて本文を続けます。
+新增类型	Add type	種類を追加
+已新增提示块类型	Callout type added	コールアウトの種類を追加しました
+移除提示块样式，保留笔记原文	Remove this callout style and keep the original note text	ノートの原文を残してコールアウトのスタイルを削除
+Catppuccin	Catppuccin	Catppuccin
+增加，按住 Shift 加 5	Increase by 1, or by 5 with Shift	1 増やす（Shift ＋ クリックで 5 増やす）
+减少，按住 Shift 减 5	Decrease by 1, or by 5 with Shift	1 減らす（Shift ＋ クリックで 5 減らす）
+重置排版	Reset typography	書式をリセット
+字号	Font size	文字サイズ
+行距	Line spacing	行間
+换行间距	Paragraph spacing	段落間隔
+一页墨色，记下今天的想法。	A fresh page for today’s thoughts.	今日の思いを一枚の紙に書き留める。
+新的段落，从这里开始。	A new paragraph begins here.	ここから新しい段落が始まります。
+笔记区域内边距	Note padding	ノートの内側の余白
+提示块内边距	Callout padding	コールアウトの内側の余白
+行内代码内边距	Inline code padding	インラインコードの内側の余白
+上	Top	上
+右	Right	右
+下	Bottom	下
+左	Left	左
+四边	All sides	四辺
+四边联动	Link all sides	四辺を連動
+分别调整	Adjust separately	個別に調整
+联动时采用上边距的值。按住 Shift 点击加减，每次调整 5 像素。	Linking applies the top value to all sides. Hold Shift and click + or − to adjust by 5 pixels at a time.	連動すると上の値が四辺に適用されます。Shift を押しながら ＋ または − をクリックすると、5 ピクセルずつ調整できます。
+检测通过  ·  {0}  已绑定「{1}」	Test passed  ·  {0}  is assigned to “{1}”	テスト成功  ·  {0}  は「{1}」に割り当てられています
+{0}  当前绑定「{1}」	{0}  is assigned to “{1}”	{0}  は現在「{1}」に割り当てられています
+{0}  尚未分配	{0}  is unassigned	{0}  は未割り当てです
+已清除快捷键	Shortcut cleared	ショートカットを解除しました
+已更新快捷键	Shortcut updated	ショートカットを更新しました
+请按键检测…	Press keys to test…	テストするキーを押す…
+请按新快捷键…	Press a new shortcut…	新しいキーを押す…
+未绑定	Unassigned	未割り当て
+点击录制	Click to record	クリックで記録
+检测	Test	テスト
+重置为 {0}	Reset to {0}	{0} に戻す
+搜索命令或快捷键	Search commands or shortcuts	コマンドやショートカットを検索
+点击录制后按下新组合键。检测只检查按键，不执行命令。按 Esc 取消。	Click a shortcut and press a new key combination. Test checks the keys without running the command. Press Esc to cancel.	ショートカット欄をクリックし、新しいキーの組み合わせを押します。「テスト」ではコマンドを実行せずに割り当てを確認できます。Esc でキャンセルします。
+没有匹配的命令	No matching commands	該当するコマンドはありません
+文件位置	File locations	ファイルの場所
+选择文件夹	Choose folder	フォルダーを選択
+应用	Apply	適用
+请输入有效的绝对路径	Enter a valid absolute path.	有効な絶対パスを入力してください。
+路径已更新，请确认后再点「应用」。	Review the updated path, then click Apply again.	更新されたパスを確認し、もう一度「適用」をクリックしてください。
+当前笔记库	Current notebook	現在のノートブック
+应用数据与设置	App data and settings	アプリのデータと設定
+默认笔记	Default notes	既定のノート
+按需加载 · 开启正文搜索时读取索引	Loaded on demand when you enable full-text search	全文検索を有効にすると索引を読み込みます
+正在后台索引	Indexing in the background…	バックグラウンドで索引を作成中…
+已索引 {0} / {1} 份文件	Files indexed · {0} / {1}	索引作成済み · {0} / {1} ファイル
+重建索引	Rebuild index	索引を再作成
+全文搜索	Full-text search	全文検索
+索引只保存检索特征。未索引、超大或有改动的文件直接查找原文。	The index stores only search data. LeafNote searches the original text in unindexed, oversized or modified files.	索引には検索用の情報だけを保存します。索引がないファイル、大きすぎるファイル、変更されたファイルは原文を直接検索します。
+缓存	Cache	キャッシュ
+运行日志	Activity log	動作ログ
+磁盘 {0}  ·  最近 40 条事件	Disk usage {0}  ·  Last 40 events	ディスク使用量 {0}  ·  直近の 40 件
+索引 {0}  ·  本窗口图片 {1}	Index {0}  ·  Images in this window {1}	索引 {0}  ·  このウィンドウの画像 {1}
+收起	Collapse	折りたたむ
+查看	View	表示
+{0}  ·  {1}  ·  {2} 份检索特征	{0}  ·  {1}  ·  Index entries {2}	{0}  ·  {1}  ·  索引データ {2} 件
+暂无记录	No entries yet	ログはまだありません
+手动迁移前，请先保存笔记并退出所有窗口。外部笔记库需要单独复制。	Before moving your data manually, save your notes and close all windows. Copy external notebooks separately.	手動でデータを移行する前に、ノートを保存してすべてのウィンドウを閉じてください。外部のノートブックは別途コピーしてください。
+读取失败 · {0}	Couldn’t read file associations · {0}	関連付けの読み込みに失敗しました · {0}
+正在请求系统更新打开方式…	Requesting changes to default apps…	既定のアプリの変更をシステムに要求中…
+勾选要用墨页打开的格式，保存后自动检测。仍需确认时会打开 Windows 默认应用设置。	Select the file types to open with LeafNote. LeafNote checks the defaults after saving and opens Windows Default apps if you need to confirm.	リーフノートで開く形式を選択してください。保存後に自動で確認し、追加の操作が必要な場合は Windows の「既定のアプリ」を開きます。
+同一行的后缀共享文稿类型。保存时按 macOS 提示确认，取消勾选时选择其他应用。	Extensions on the same row share a document type. When saving, confirm the macOS prompt. If you clear a checkbox, choose another app.	同じ行の拡張子は同じ書類形式です。保存時は macOS の案内に従って確認し、チェックを外すときは別のアプリを選んでください。
+双击时用墨页打开	Open with LeafNote on double-click	ダブルクリック時にリーフノートで開く
+全选 Markdown	Select all Markdown	Markdown をすべて選択
+重新检测并放弃未保存的更改	Check again and discard unsaved changes	未保存の変更を破棄して再確認
+未设置	Not set	未設定
+当前 · {0}	Current · {0}	現在 · {0}
+待关联	Pending association	関連付け予定
+待更改	Pending change	変更予定
+移出打开方式	Remove from Open with	「プログラムから開く」から削除
+正在读取系统的打开方式…	Reading default apps…	既定のアプリを読み込み中…
+“全选 Markdown”不包含 .txt。移动便携版前，请先更换默认应用，迁移后再重新关联。	“Select all Markdown” excludes .txt. Before moving the portable app, choose a different default app. Set up file associations again after the move.	「Markdown をすべて選択」に .txt は含まれません。ポータブル版を移動する前に既定のアプリを変更し、移動後に再度関連付けてください。
+文件布局	File layout	ファイルの表示
+主窗口和便签共用本页设置。	These settings apply to the main window and sticky notes.	このページの設定はメインウィンドウと付箋に共通です。
+为当前笔记库选择排序类型和方向。	Choose how to sort the current notebook and in which direction.	現在のノートブックの並べ替え条件と順序を選びます。
+自定义排序时允许拖动	Allow dragging in custom order	カスタム順でのドラッグを許可
+在笔记库中拖到项目边缘，即可插入该项之前或之后。	Drag to the edge of an item in the notebook to insert before or after it.	ノートブック内で項目の端にドラッグすると、その前後に挿入できます。
+默认拖动操作	Default drag action	ドラッグ時の既定の操作
+拖到文件夹中央可移入，拖到顶部路径可移出。	Drop on the center of a folder to move an item in, or on the path at the top to move it out.	フォルダーの中央にドラッグすると中に移動し、上部のパスにドラッグすると外に移動します。
+切换操作的按键	Modifier key	操作を切り替えるキー
+按住 {0} 拖动，临时改为{1}。	Hold {0} while dragging to switch to {1}.	{0} を押しながらドラッグすると、一時的に「{1}」に切り替わります。
+版本 {0}  ·  {1}  ·  Rust / GPUI Kit	Version {0}  ·  {1}  ·  Rust / GPUI Kit	バージョン {0}  ·  {1}  ·  Rust / GPUI Kit
+应用许可	App license	アプリのライセンス
+GNU GPL 第 3 版 · GPL-3.0-only	GNU GPL version 3 · GPL-3.0-only	GNU GPL バージョン 3 · GPL-3.0-only
+霞鹜文楷	LXGW WenKai	LXGW WenKai
+LXGW WenKai Regular 1.530  ·  SIL Open Font License 1.1	LXGW WenKai Regular 1.530  ·  SIL Open Font License 1.1	LXGW WenKai Regular 1.530  ·  SIL Open Font License 1.1
+收起许可	Hide license	ライセンスを閉じる
+查看许可	View license	ライセンスを表示
+完整许可与第三方声明	Licenses and third-party notices	ライセンスとサードパーティーの表記
+包含应用、字体、图标和依赖的许可文本。	Includes the licenses for the app, fonts, icons and dependencies.	アプリ、フォント、アイコン、依存ライブラリのライセンス全文を含みます。
+导出全部	Export all	すべて書き出す
+已导出许可与声明	Licenses and notices exported	ライセンスと表記を書き出しました
+移除应用	Remove app	アプリを削除
+退出墨页并打开卸载向导。设置可选清理，笔记和附件始终保留。	Quit LeafNote and open the uninstaller. Removing settings is optional. Notes and attachments are always kept.	リーフノートを終了してアンインストーラを開きます。設定の削除は任意です。ノートと添付ファイルは残ります。
+卸载向导	Uninstall wizard	アンインストール
+请先完成文件操作、保存笔记并关闭其他窗口	Finish file operations, save your notes and close other windows first.	先にファイル操作を完了し、ノートを保存してほかのウィンドウを閉じてください。
+无法启动卸载向导 · {0}	Couldn’t start the uninstall wizard · {0}	アンインストールウィザードを起動できません · {0}

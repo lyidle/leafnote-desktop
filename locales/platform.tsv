@@ -1,0 +1,52 @@
+zh-CN	en	ja
+程序路径无效	Invalid application path.	アプリのパスが無効です。
+无法修改当前用户的登录任务，请检查任务计划程序权限	Can’t change the logon task. Check Task Scheduler permissions for this account.	ログオンタスクを変更できません。このアカウントのタスク スケジューラの権限を確認してください。
+找不到主目录	Home folder not found.	ホームフォルダが見つかりません。
+登录任务文件已重定向	The login task file has been redirected.	ログインタスクのファイルが別の場所を指しています。
+登录项路径无效	Invalid login item path.	ログイン項目のパスが無効です。
+未能注册打开方式	Couldn’t add LeafNote to Open with.	「プログラムから開く」にリーフノートを追加できません。
+已核对所选后缀的打开方式	Default apps checked for the selected extensions.	選択した拡張子の既定のアプリを確認しました。
+已注册打开方式，请在 Windows 的「设置 → 应用 → 默认应用」中选择墨页	LeafNote is registered. Select it in Windows Settings → Apps → Default apps.	登録しました。Windows の「設定 → アプリ → 既定のアプリ」でリーフノートを選択してください。
+请在 Windows 中确认 {0}，返回后会自动核对。	Confirm {0} in Windows. LeafNote will check again when you return.	Windows で {0} を確認してください。戻ると自動で再確認します。
+请先在系统中选择其他默认应用	Choose a different default app in system settings first.	先にシステム設定で別の既定のアプリを選択してください。
+已从 .{0} 的打开方式中移除此处的墨页	Removed this copy of LeafNote from Open with for .{0}.	.{0} の「プログラムから開く」からこのリーフノートを削除しました。
+窗口句柄不可用	Window handle unavailable.	ウィンドウハンドルを取得できません。
+无法读取便签窗口位置	Couldn’t read the sticky note’s position.	付箋の位置を取得できません。
+无法移动便签窗口	Couldn’t move the sticky note.	付箋を移動できません。
+无法创建便签圆角	Couldn’t round the sticky note’s corners.	付箋の角を丸められません。
+无法创建便签边条	Couldn’t create the sticky note handle.	付箋のタブを作成できません。
+无法收起便签	Couldn’t collapse the sticky note.	付箋を折りたためません。
+无法展开便签	Couldn’t expand the sticky note.	付箋を展開できません。
+文件类型不能重复选择	Select each file type only once.	同じファイル形式は複数選べません。
+请选择支持的文件类型	Choose a supported file type.	対応するファイル形式を選択してください。
+请从 LeafNote.app 使用文件关联	Open LeafNote.app to set file associations.	ファイルの関連付けには LeafNote.app を開いてください。
+无法定位墨页应用包	Couldn’t locate the LeafNote app bundle.	リーフノートのアプリケーションバンドルが見つかりません。
+系统未识别纯文本类型	The system doesn’t recognize plain text.	システムが標準テキスト形式を認識できません。
+系统未识别 Markdown 类型	The system doesn’t recognize Markdown.	システムが Markdown 形式を認識できません。
+请在主线程读取默认应用	Check default apps on the main thread.	メインスレッドで既定のアプリを確認してください。
+请在主线程申请默认应用	Request a default app change on the main thread.	メインスレッドで既定のアプリの変更を申請してください。
+应用路径无效	Invalid app path.	アプリのパスが無効です。
+系统未返回结果	The system didn’t return a result.	システムからの応答がありません。
+未更改 {0} 的默认应用	The default app for {0} didn’t change.	{0} の既定のアプリは変更されませんでした。
+请核对 {0} 的系统默认应用	Check the system default app for {0}.	{0} の既定のアプリを確認してください。
+为 {0} 选择其他默认应用	Choose a different default app for {0}	{0} の既定のアプリを選択
+应用程序	Applications	アプリケーション
+已取消，保留原有打开方式	Canceled. The default app is unchanged.	キャンセルしました。既定のアプリは変更されていません。
+请选择其他应用程序	Select another app.	別のアプリを選択してください。
+已核对默认应用	Default apps checked.	既定のアプリを確認しました。
+Windows x86 · 32 位	Windows x86 · 32-bit	Windows x86 · 32 ビット
+macOS · Apple 芯片	macOS · Apple silicon	macOS · Apple シリコン
+文件或目录不存在	File or folder not found.	ファイルまたはフォルダーが見つかりません。
+无法获取便签窗口	Couldn’t access the sticky note window.	付箋ウィンドウを取得できません。
+窗口暂不支持置顶	This window can’t stay on top.	このウィンドウは最前面に固定できません。
+许可数据不完整	The license data is incomplete.	ライセンス情報が不完全です。
+应用许可数据不完整	The app license is incomplete.	アプリのライセンス情報が不完全です。
+导出全部许可	Export all licenses	すべてのライセンスを書き出す
+文本文档	Text file	テキストファイル
+请使用有效的程序路径	Use a valid app path.	有効なアプリのパスを指定してください。
+无法开始文件关联事务	Couldn’t start the file association update.	ファイルの関連付けの更新を開始できません。
+保存文件关联失败	Couldn’t save file associations.	ファイルの関連付けを保存できません。
+已有同名注册项，未覆盖其他程序的设置	This name is already registered. Other apps’ settings have been preserved.	この名前はすでに登録されています。他のアプリの設定は変更していません。
+已取消更改，保留系统当前选择	Canceled. Your system choice is unchanged.	キャンセルしました。現在の設定は変更されていません。
+无法获取便签视图	Couldn’t access the sticky note view.	付箋の表示を取得できません。
+便签正在进行系统窗口动画	The sticky note window is still animating.	付箋ウィンドウのアニメーション中です。

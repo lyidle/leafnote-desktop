@@ -1,0 +1,108 @@
+zh-CN	en	ja
+搜索整个笔记库	Search notebook	ノートブックを検索
+文件夹无法访问	Cannot access this folder.	このフォルダーにアクセスできません。
+无法读取目录 · {0}	Could not read the folder · {0}	フォルダーを読み取れませんでした · {0}
+排序	Reorder	並べ替え
+复制	Copy	コピー
+移动	Move	移動
+已移动	Moved	移動しました
+正在复制…	Copying…	コピー中…
+已复制 · {0}	Copied · {0}	コピーしました · {0}
+笔记库	Notebook	ノートブック
+文件夹	Folder	フォルダー
+{0}   ·   {1}	{0}   ·   {1}	{0}   ·   {1}
+永久删除…	Delete permanently…	完全に削除…
+修改时间	Modified	更新日時
+文件类型	Type	種類
+文件大小	Size	サイズ
+名称	Name	名前
+自定义	Custom	カスタム
+最新在前	Newest first	新しい順
+最早在前	Oldest first	古い順
+从大到小	Largest first	大きい順
+从小到大	Smallest first	小さい順
+升序	Ascending	昇順
+降序	Descending	降順
+自定义顺序	Custom order	手動で並べ替え
+{0} · {1}	{0} · {1}	{0} · {1}
+排序方式 · {0}	Sort by · {0}	並べ替え · {0}
+排序方式	Sort by	並べ替え
+详细列表	Details	詳細
+平铺	Tiles	タイル
+{0}   {1}	{0}   {1}	{0}   {1}
+搜索笔记	Search notes	ノートを検索
+我的笔记	My notes	マイノート
+返回上级目录 · 拖到这里移到上一级\n{0}	Go up one folder · Drop here to move up one level\n{0}	親フォルダーに戻る · ここにドロップすると親フォルダーに移動します\n{0}
+在系统中打开此文件夹	Open in file manager	ファイル管理アプリで開く
+返回笔记库根目录	Go to notebook root	ノートブックの最上位に戻る
+返回默认笔记库	Return to default notebook	既定のノートブックに戻る
+返回便签	Back to sticky note	付箋に戻る
+返回	Back	戻る
+正在搜索文件名和正文，点击只查文件名	Searching file names and contents. Click to search file names only.	ファイル名と本文を検索中です。クリックするとファイル名だけを検索します。
+同时搜索正文	Also search note contents	本文も検索
+正在搜索…	Searching…	検索中…
+正在读取目录…	Reading folder…	フォルダーを読み込み中…
+未找到匹配的笔记	No matching notes	該当するノートはありません
+空文件夹	Empty folder	空のフォルダー
+正在构建索引	Indexing…	インデックス作成中
+找到 {0} 篇笔记	Notes found: {0}	検索結果 {0} 件
+拖动调整顺序	Drag to reorder	ドラッグで並べ替え
+{0} 个项目	Items: {0}	{0} 項目
+其他位置…	Browse…	他の場所…
+新建文件夹	New folder	新しいフォルダー
+已重命名	Renamed	名前を変更しました
+已启用样式联动	Style sync enabled	スタイルの同期を有効にしました
+已复制窗口设置	Window settings copied	ウィンドウの設定をコピーしました
+已清除日志	Logs cleared	ログを消去しました
+已清除索引和图片缓存	Index and image cache cleared	インデックスと画像キャッシュを消去しました
+重命名文件夹	Rename folder	フォルダー名の変更
+重命名文件	Rename file	ファイル名の変更
+改名后，其他笔记中引用旧路径的链接需手动更新。	After renaming, manually update any links to the old path in other notes.	名前の変更後は、他のノートで古いパスを参照しているリンクを手動で更新してください。
+保存	Save	保存
+创建	Create	作成
+保存更改？	Save changes?	変更を保存しますか？
+有笔记尚未保存。放弃更改会丢失未写入磁盘的内容。	You have unsaved notes. If you discard your changes, all unsaved edits will be lost.	未保存のノートがあります。変更を破棄すると、保存していない編集内容は失われます。
+保存后关闭	Save and close	保存して閉じる
+重新载入？	Reload note?	再読み込みしますか？
+从磁盘读取最新版本，会放弃此页尚未保存的更改。	Reloading the latest version from disk will discard unsaved changes to this note.	ディスクから最新版を読み込むと、このノートの未保存の変更は失われます。
+放弃并载入	Discard and reload	破棄して再読み込み
+文件夹及全部内容	Folder and all contents	フォルダーとその中身すべて
+文件	File	ファイル
+永久删除？	Delete permanently?	完全に削除しますか？
+将删除{0}「{1}」，共 {2} 个文件（{3}），包括 {4} 个专属附件。此操作无法撤销。	“{1}” ({0}) will be deleted. Total files: {2} ({3}). Attachments used only here: {4}. This can’t be undone.	「{1}」（{0}）を削除します。ファイルは合計 {2} 件（{3}）で、うち {4} 件はここでのみ使用する添付ファイルです。この操作は取り消せません。
+永久删除	Delete permanently	完全に削除
+主窗口 → 便签	Main window → Sticky note	メインウィンドウ → 付箋
+便签 → 主窗口	Sticky note → Main window	付箋 → メインウィンドウ
+之后编辑任意一方都会同时更新另一方。	Future changes in either window will apply to both.	以後はどちらで変更しても、もう一方に反映されます。
+复制后仍然可以分别修改。	You can still edit each style separately after copying.	コピー後もそれぞれのスタイルを個別に変更できます。
+同步窗口样式？	Sync window styles?	スタイルを同期しますか？
+{0}。将覆盖目标窗口的配色、排版和默认阅读方式。{1}明暗模式单独控制。	{0}. This will replace the target window’s colors, typography and default view. {1} Light and dark modes are set separately.	{0}。コピー先の配色、書式、既定の表示モードを上書きします。{1}ライトモードとダークモードは別に設定できます。
+确认同步	Sync	同期
+清除运行日志？	Clear logs?	動作ログを消去しますか？
+只移除墨页生成的运行日志，保留笔记和设置。	Only LeafNote’s logs will be deleted. Your notes and settings will be kept.	リーフノートの動作ログだけを削除します。ノートと設定は残ります。
+清除	Clear	消去
+清除缓存？	Clear cache?	キャッシュを消去しますか？
+将释放图片缓存并移除可重建的全文索引。当前可见的图片会按需重新加载。	This clears the image cache and removes the full-text index, which can be rebuilt. Visible images will reload as needed.	画像キャッシュを解放し、再作成可能な全文検索インデックスを削除します。表示中の画像は必要に応じて再読み込みされます。
+恢复默认快捷键？	Restore default shortcuts?	ショートカットを初期化しますか？
+所有自定义快捷键将被重置。	All custom shortcuts will be reset.	カスタムショートカットはすべてリセットされます。
+恢复默认	Restore defaults	既定に戻す
+放弃	Discard	破棄
+取消	Cancel	キャンセル
+打开笔记	Open note	ノートを開く
+Markdown · 纯文本	Markdown · Plain text	Markdown · プレーンテキスト
+打开	Open	開く
+用新便签打开	Open in new sticky note	新しい付箋で開く
+在此新建笔记	New note here	ここにノートを作成
+新建子文件夹	New subfolder	サブフォルダーを作成
+重命名…	Rename…	名前を変更…
+复制路径	Copy path	パスをコピー
+已复制路径	Path copied	パスをコピーしました
+关闭页签	Close tab	タブを閉じる
+自定义顺序 · 上移	Custom order · Move up	手動で並べ替え · 上へ
+自定义顺序 · 下移	Custom order · Move down	手動で並べ替え · 下へ
+请先保存或关闭正在编辑的笔记	Save or close the notes you’re editing first.	編集中のノートを先に保存するか閉じてください。
+请先将文件所在目录打开为笔记库	First open the file’s folder as a notebook.	先にファイルがあるフォルダーをノートブックとして開いてください。
+正在核对文件及附件…	Checking files and attachments…	ファイルと添付ファイルを確認中…
+目录已更改或有笔记正在编辑，请刷新后重试	The folder changed or a note is being edited. Refresh and try again.	フォルダーが変更されたか、編集中のノートがあります。更新してからもう一度お試しください。
+正在清理…	Cleaning up…	クリーンアップ中…
+已永久删除并清理关联数据	Permanently deleted and related data cleared.	完全に削除し、関連データを消去しました。

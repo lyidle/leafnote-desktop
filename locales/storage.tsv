@@ -1,0 +1,126 @@
+zh-CN	en	ja
+文件打开队列已重定向	The folder for file open requests has been redirected.	ファイルを開く要求の保存先がリダイレクトされています。
+一次打开的文件过多	Too many files to open at once.	一度に開くファイルが多すぎます。
+已有墨页实例占用此数据目录，未确认文件打开请求。请在原窗口打开。	Another LeafNote window is using this data folder and didn’t respond. Open the files in that window.	このデータフォルダーを使用中のリーフノートから応答がありません。元のウィンドウでファイルを開いてください。
+无效的请求时间	The request timestamp is invalid.	要求の日時が無効です。
+磁盘上的笔记已经更改，已保留你的编辑。请另存副本或重新载入。	The note on disk has changed. Your edits are still in memory. Save a copy or reload the note.	ディスク上のノートが変更されました。編集中の内容は保持されています。コピーを保存するか、ノートを再読み込みしてください。
+请选择普通文本文件	Select a plain text file.	プレーンテキストファイルを選択してください。
+无法读取 {0}	Couldn’t read {0}	{0} を読み取れませんでした
+请输入 8 KiB 以内的单行关键词	Enter up to 8 KiB of search text on one line.	検索語は 8 KiB 以内の 1 行で入力してください。
+仅支持 UTF-8 文本，请先转换文件编码	Only UTF-8 text is supported. Convert the file to UTF-8 first.	UTF-8 のテキストにのみ対応しています。先にファイルの文字コードを UTF-8 に変換してください。
+文件包含二进制数据，已停止载入	Loading stopped because the file contains binary data.	ファイルにバイナリデータが含まれているため、読み込みを中止しました。
+找不到文件目录	Couldn’t find the folder containing the file.	ファイルがあるフォルダーが見つかりません。
+无法新建 {0}，请检查文件是否已存在	Couldn’t create {0}. Check whether the file already exists.	{0} を作成できませんでした。同名のファイルがすでにないか確認してください。
+文件为只读，请另存副本	The file is read-only. Save a copy.	このファイルは読み取り専用です。コピーを保存してください。
+请另选一个未占用的文件名	Choose a file name that is not already in use.	まだ使われていない別のファイル名を指定してください。
+无法替换原文件，请检查写入权限	Couldn’t replace the original file. Check your write permissions.	元のファイルを置き換えられませんでした。書き込み権限を確認してください。
+无法替换原文件，请检查文件占用和写入权限	Couldn’t replace the original file. Check write permissions and make sure the file isn’t in use.	元のファイルを置き換えられませんでした。ファイルが使用中でないか、書き込み権限があるかを確認してください。
+已取消定位	Navigation canceled.	指定位置への移動をキャンセルしました。
+缺少分段起点	The start of the text segment is missing.	テキストの区切り位置が見つかりません。
+笔记已更改，请重新查找	The note has changed. Search again.	ノートが変更されました。もう一度検索してください。
+不是笔记文件	This file is not a note.	ノートファイルではありません。
+笔记目录不可用，请重新选择文件夹	The notes folder is unavailable. Select a folder again.	ノートフォルダーを使用できません。フォルダーを選び直してください。
+{0} B	{0} B	{0} B
+{0} KB	{0} KB	{0} KB
+{0} MB	{0} MB	{0} MB
+文件名为空、过长或包含不可用的字符或保留名称	The file name is empty, too long, or contains invalid characters or a reserved name.	ファイル名が未入力または長すぎるか、使用できない文字や予約名が含まれています。
+请使用 Markdown 或 txt 扩展名	Use a Markdown extension or .txt.	Markdown の拡張子または .txt を使用してください。
+数据目录不正确	The data folder is invalid.	データフォルダーが正しくありません。
+数据目录已重定向	The data folder has been redirected.	データフォルダーがリダイレクトされています。
+应用数据位置不可用，请检查原目录及所选目录	App data is unavailable. Check the original and selected folders.	アプリデータを利用できません。元のフォルダーと選択したフォルダーを確認してください。
+请另选位置，目标数据目录必须为空且与笔记库和原数据目录分开	Choose an empty data folder separate from the notebook and the previous data folder.	ノートブックと元のデータフォルダーとは別の空のフォルダーを選択してください。
+已更改应用数据位置	App data location changed	アプリデータの保存先を変更しました
+更改应用数据位置？	Change the app data location?	アプリデータの保存先を変更しますか？
+设置将保存到 {0}。笔记库不变，缓存按需重建。请保留原目录中的定位文件。	Settings will be saved in {0}. Your notebook stays in place. The cache is rebuilt as needed. Keep the location file in the original folder.	設定を {0} に保存します。ノートブックは移動せず、必要に応じてキャッシュを再構築します。元のフォルダー内の保存先ファイルは残してください。
+索引文件已重定向	The index file has been redirected.	インデックスファイルがリダイレクトされています。
+文件路径已改变	The file path has changed.	ファイルのパスが変更されました。
+日志文件已重定向	The log file has been redirected.	ログファイルがリダイレクトされています。
+目录已超出当前笔记库	This folder is outside the current notebook.	このフォルダーは現在のノートブックの外にあります。
+文件夹已更改	The folder has changed.	フォルダーが変更されました。
+请输入有效的文件夹名称	Enter a valid folder name.	有効なフォルダー名を入力してください。
+无法新建文件夹，名称可能已存在	Couldn’t create the folder. The name may already be in use.	フォルダーを作成できませんでした。その名前はすでに使われている可能性があります。
+请先移除目录中的链接或特殊文件	Remove any links or special files from the folder first.	先にフォルダー内のリンクや特殊ファイルを取り除いてください。
+不能删除笔记库根目录或库外路径	You can’t delete the notebook’s root folder or anything outside the notebook.	ノートブックのルートフォルダーやノートブック外の項目は削除できません。
+文件路径已重定向	The file path has been redirected.	ファイルのパスがリダイレクトされています。
+不能删除应用数据目录	You can’t delete the app’s data folder.	アプリのデータフォルダーは削除できません。
+不能删除正在运行的程序	You can’t delete a running application.	実行中のアプリは削除できません。
+目录含有重定向路径	The folder contains a redirected path.	フォルダーにリダイレクトされたパスが含まれています。
+确认后目录内容发生变化，已取消，请刷新后重试	Deletion was canceled because the folder contents changed after confirmation. Refresh and try again.	確認後にフォルダーの内容が変更されたため、削除をキャンセルしました。表示を更新してからやり直してください。
+路径已改变	The path has changed.	パスが変更されました。
+文件已更改，清理中止	Cleanup stopped because the file changed.	ファイルが変更されたため、クリーンアップを中止しました。
+请选择笔记库内的文件或文件夹	Select a file or folder in the notebook.	ノートブック内のファイルまたはフォルダーを選択してください。
+不能重命名应用程序或数据目录	You can’t rename the application or its data folder.	アプリやデータフォルダーの名前は変更できません。
+请输入有效的名称，不能使用路径或系统保留名	Enter a valid name. Paths and names reserved by the system aren’t allowed.	有効な名前を入力してください。パスやシステムの予約名は使えません。
+只能在原文件夹内重命名	You can only rename an item in its original folder.	名前を変更できるのは元のフォルダー内だけです。
+该名称已被使用，请换一个名称	This name is already in use. Choose another name.	この名前はすでに使われています。別の名前を指定してください。
+原项目或目录已更改，请刷新后重试	The original item or folder has changed. Refresh and try again.	元の項目またはフォルダーが変更されました。表示を更新してからやり直してください。
+无法重命名，请检查名称、文件占用和写入权限	Couldn’t rename the item. Check the name and write permissions, and make sure the file isn’t in use.	名前を変更できませんでした。名前が正しいか、ファイルが使用中でないか、書き込み権限があるかを確認してください。
+文件或目录已更改，请刷新后重试	The file or folder has changed. Refresh and try again.	ファイルまたはフォルダーが変更されました。表示を更新してからやり直してください。
+目标文件夹中已存在同名项目，不能覆盖	An item with this name already exists in the destination folder and can’t be overwritten.	移動先またはコピー先のフォルダーに同名の項目がすでにあるため、上書きできません。
+项目已在此文件夹中	The item is already in this folder.	この項目はすでにこのフォルダーにあります。
+拖放操作类型已更改	The drag-and-drop action has changed.	ドラッグ＆ドロップの操作が変更されました。
+笔记库已切换，请刷新后重试	The active notebook has changed. Refresh and try again.	ノートブックが切り替わりました。表示を更新してからやり直してください。
+目标文件夹无效	The destination folder is invalid.	指定した保存先フォルダーが無効です。
+无法移动，请检查目标是否重名、文件占用和写入权限	Couldn’t move the item. Check for a name conflict, a file in use, or missing write permissions.	移動できませんでした。移動先に同名の項目がないか、ファイルが使用中でないか、書き込み権限があるかを確認してください。
+临时目录无效	The temporary folder is invalid.	一時フォルダーが無効です。
+无法完成复制，请检查目标是否重名或被占用	Couldn’t finish copying. Check for a name conflict or a file in use at the destination.	コピーを完了できませんでした。コピー先に同名の項目がないか、コピー先が使用中でないかを確認してください。
+无法创建复制临时目录	Couldn’t create a temporary folder for the copy.	コピー用の一時フォルダーを作成できませんでした。
+{0}，无法清理复制临时目录	{0} · Couldn’t remove the temporary folder used for copying.	{0} · コピー用の一時フォルダーを削除できませんでした。
+只能在当前笔记库内移动或复制项目	You can only move or copy items within the current notebook.	項目の移動やコピーは現在のノートブック内でのみ行えます。
+不能将文件夹放入自身或子文件夹	You can’t put a folder inside itself or one of its subfolders.	フォルダーをそのフォルダー自身や配下のフォルダーに入れることはできません。
+不能移动或复制应用程序、数据目录或默认笔记库本身	You can’t move or copy the application, its data folder, or the default notebook itself.	アプリ、データフォルダー、既定のノートブック自体は移動やコピーができません。
+无效的笔记库路径	The notebook path is invalid.	ノートブックのパスが無効です。
+文件名无效	The file name is invalid.	ファイル名が無効です。
+不能拖放隐藏目录、链接或特殊文件	You can’t drag and drop hidden folders, links, or special files.	隠しフォルダー、リンク、特殊ファイルはドラッグ＆ドロップできません。
+无法检查目标名称	Couldn’t check the destination name.	移動先またはコピー先の名前を確認できませんでした。
+ - 副本	 - Copy	 - コピー
+未找到可用的副本名称	Couldn’t find an available name for the copy.	コピーに使用できる名前が見つかりませんでした。
+请选择文件夹作为目标	Select a folder as the destination.	移動先またはコピー先にフォルダーを選択してください。
+不能拖放链接或特殊文件	You can’t drag and drop links or special files.	リンクや特殊ファイルはドラッグ＆ドロップできません。
+不能拖放重解析点或特殊文件	You can’t drag and drop reparse points or special files.	再解析ポイントや特殊ファイルはドラッグ＆ドロップできません。
+不能拖放硬链接	You can’t drag and drop hard links.	ハードリンクはドラッグ＆ドロップできません。
+目录中有尚未完成的复制，请稍后重试	A copy operation is still in progress in this folder. Try again later.	このフォルダー内でコピーが完了していません。しばらくしてからやり直してください。
+不能复制跨卷挂载的子目录	You can’t copy subfolders mounted from another volume.	別のボリュームからマウントされたサブフォルダーはコピーできません。
+无法定位应用目录	Couldn’t locate the application folder.	アプリのフォルダーが見つかりません。
+无法定位程序目录	Couldn’t locate the folder containing the executable.	実行ファイルがあるフォルダーが見つかりません。
+LEAFNOTE_DATA 需要使用绝对路径	LEAFNOTE_DATA must be an absolute path.	LEAFNOTE_DATA には絶対パスを指定してください。
+便携数据目录不可用	The portable data folder is unavailable.	ポータブル版のデータフォルダーを使用できません。
+无法定位应用数据目录	Couldn’t locate the app’s data folder.	アプリのデータフォルダーが見つかりません。
+无法创建数据目录	Couldn’t create the data folder.	データフォルダーを作成できませんでした。
+锁文件路径已改变	The lock file path has changed.	ロックファイルのパスが変更されました。
+此数据目录已由另一个墨页窗口使用	Another LeafNote window is already using this data folder.	このデータフォルダーは別のリーフノートウィンドウですでに使用されています。
+设置文件过大，请先备份并检查设置	The settings file is too large. Back it up and review the settings first.	設定ファイルが大きすぎます。先にバックアップを作成して設定の内容を確認してください。
+无法读取设置，原文件已保留 · {0}	Couldn’t read the settings. The original file is intact · {0}	設定を読み込めませんでした。元のファイルは保持されています · {0}
+默认笔记目录已重定向，请通过打开文件夹选择外部笔记库	The default notes folder has been redirected. Use “Open folder” to select an external notebook.	既定のノートフォルダーがリダイレクトされています。「フォルダーを開く」で外部のノートブックを選択してください。
+设置项过多	There are too many settings.	設定項目が多すぎます。
+设置中含有无效相对路径	The settings contain an invalid relative path.	設定に無効な相対パスが含まれています。
+外部目录应使用绝对路径	Use an absolute path for external folders.	外部フォルダーには絶対パスを指定してください。
+新建便签	New sticky note	新しい付箋
+未命名	Untitled	無題
+无法新建笔记，请检查文件夹权限	Couldn’t create the note. Check your folder permissions.	ノートを作成できませんでした。フォルダーのアクセス権限を確認してください。
+未找到可用的文件名	Couldn’t find an available file name.	使用できるファイル名が見つかりませんでした。
+缺少索引目录	The index folder is missing.	インデックスのフォルダーが見つかりません。
+索引格式错误	The index format is invalid.	インデックスの形式が正しくありません。
+索引记录损坏	An index entry is corrupted.	インデックスの項目が破損しています。
+索引长度无效	The index length is invalid.	インデックスの長さが無効です。
+索引记录重复	The index contains a duplicate entry.	インデックスに重複した項目があります。
+索引校验失败	Index verification failed.	インデックスの検証に失敗しました。
+项目已重命名	Item renamed	項目の名前を変更しました
+文件操作尚未完成，请稍后重试	A file operation is still in progress. Try again later.	ファイル操作が完了していません。しばらくしてからやり直してください。
+项目已移动	Item moved	項目を移動しました
+请先保存要复制的笔记，等待读写完成后重试	Save the notes you want to copy. Wait for reading and writing to finish, then try again.	コピーするノートを先に保存し、読み書きが終わってからやり直してください。
+项目已复制	Item copied	項目をコピーしました
+目标名称仍有打开的笔记	A note at the destination is still open.	移動先または変更後のパスにあるノートがまだ開いています。
+正在读写笔记或组字，请稍后重试	The note is being read or written, or text input is still in progress. Try again later.	ノートの読み書き中か、入力中の文字が未確定です。しばらくしてからやり直してください。
+原文件已改变，请先重新载入	The original file has changed. Reload it first.	元のファイルが変更されました。先に再読み込みしてください。
+已启动	Started	起動しました
+无法保存设置 · {0}	Couldn’t save settings · {0}	設定を保存できませんでした · {0}
+笔记目录扫描失败	Couldn’t scan the notes folder	ノートフォルダーをスキャンできませんでした
+已更新搜索索引	Search index updated	検索インデックスを更新しました
+搜索索引更新失败	Couldn’t update the search index	検索インデックスを更新できませんでした
+无法更新索引 · {0}	Couldn’t update the index · {0}	インデックスを更新できませんでした · {0}
+搜索缓存写入失败	Couldn’t write the search cache	検索キャッシュに書き込めませんでした
+无法写入索引 · {0}	Couldn’t write the index · {0}	インデックスに書き込めませんでした · {0}
+已清理删除项及搜索索引	Removed deleted items and cleared the search index	削除済みの項目と検索インデックスをクリアしました
+载入笔记失败	Couldn’t load the note	ノートを読み込めませんでした
+保存笔记失败，已保留内存中的更改	Couldn’t save the note. Your changes are still in memory	ノートを保存できませんでした。変更内容はメモリに保持されています

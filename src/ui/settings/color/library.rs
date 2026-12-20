@@ -1,0 +1,353 @@
+//! The list keeps its own scroll position while a draft is open. Rows are
+//! built only for the visible range, including after large batch imports.
+mod exchange;
+
+use super::*;
+use gpui_kit::component::{
+    Sizable,
+    tab::{Tab, TabBar},
+};
+
+enum Entry {
+    Heading(&'static str, usize),
+    Scheme(usize, Scheme, bool),
+    Empty,
+}
+
+impl Preferences {
+    fn filter_colors(&mut self, group: Option<usize>, row: usize) {
+        self.color_group = group;
+        self.color_scroll
+            .get_or_init(UniformListScrollHandle::new)
+            .scroll_to_item(
+                row,
+                if row == 0 {
+                    ScrollStrategy::Top
+                } else {
+                    ScrollStrategy::Bottom
+                },
+            );
+    }
+
+    pub(super) fn show_custom(&mut self, count: usize) {
+        self.filter_colors(Some(3), count);
+    }
+
+    fn color_tabs(&self, name: &str, compact: bool, i: Ink, cx: &Cx) -> TabBar {
+        let tabs = std::iter::once("全部")
+            .chain(GROUPS)
+            .enumerate()
+            .map(|(k, title)| {
+                Tab::new()
+                    .cursor_pointer()
+                    .aria_label(tr(title))
+                    .child(div().control_id(format!("group-{k}")).child(tr(title)))
+            });
+        let tabs = TabBar::new("color-tabs")
+            .underline()
+            .small()
+            .max_width(px(185.))
+            .w_full()
+            .min_w_0()
+            .flex_shrink_0()
+            .children(tabs)
+            .selected_index(self.color_group.map_or(0, |g| g + 1))
+            .on_click(cx.listener(|s, n: &usize, _, cx| {
+                if let Some(p) = &mut s.preferences {
+                    p.filter_colors(n.checked_sub(1), 0);
+                    cx.notify();
+                }
+            }));
+        let current = tf("当前 · {0}", &[&scheme_label(name)]);
+        tabs.suffix(
+            label(current, 12., i.sub)
+                .max_w(px(if compact { 118. } else { 220. }))
+                .truncate(),
+        )
+    }
+}
+
+impl Room {
+    pub(in crate::ui) fn delete_scheme(&mut self, target: usize, name: &str, cx: &mut Cx) {
+        let mut colors = self.book.read(cx).config.profiles[target].colors.clone();
+        let result = colors
+            .remove(name)
+            .map(|()| self.profile(target, |p| p.colors = colors, cx));
+        self.result(result, tr("已删除配色"), cx);
+    }
+
+    fn scheme_row(
+        &self,
+        target: usize,
+        scheme: &Scheme,
+        k: usize,
+        i: Ink,
+        compact: bool,
+        cx: &Cx,
+    ) -> Div {
+        let colors = &self.book.read(cx).config.profiles[target].colors;
+        let selected = colors.active_name() == scheme.name;
+        let preset = presets::original(&scheme.name);
+        let [base, primary, other] = scheme.sample();
+        let swatch = row()
+            .w(px(62.))
+            .h(px(29.))
+            .flex_shrink_0()
+            .child(div().w(px(18.)).h_full().rounded_l(px(8.)).bg(rgb(base)))
+            .child(div().w(px(25.)).h_full().bg(rgb(primary)))
+            .child(div().flex_1().h_full().rounded_r(px(8.)).bg(rgb(other)));
+        let display = scheme_label(&scheme.name);
+        let mut pick = row()
+            .control_id(format!("swatch-{k}"))
+            .role(Role::RadioButton)
+            .aria_label(display.clone())
+            .aria_toggled(selected.into())
+            .cursor_pointer()
+            .flex_1()
+            .min_w_0()
+            .pl(px(4.))
+            .h_full()
+            .gap(px(if compact { 8. } else { 13. }))
+            .child(swatch)
+            .child(
+                strong(
+                    display.clone(),
+                    14.,
+                    if selected { i.highlight() } else { i.text },
+                )
+                .min_w_0()
+                .truncate(),
+            )
+            .tooltip(move |w, cx| component::tooltip::Tooltip::new(display.clone()).build(w, cx));
+        if preset.is_some_and(|p| p.scheme() != *scheme) {
+            pick = pick.child(label(tr("已调整"), 12., i.sub).flex_shrink_0());
+        }
+        if selected {
+            pick = pick
+                .child(grow())
+                .child(icon("check", 16., i.highlight()))
+                .child(strong(tr("使用中"), 12., i.highlight()).flex_shrink_0());
+        }
+        let name = scheme.name.clone();
+        let mut line = row()
+            .w_full()
+            .min_w_0()
+            .h(px(52.))
+            .px(px(9.))
+            .rounded(px(9.))
+            .gap(px(6.))
+            .bg(rgb(if selected { i.tint() } else { i.paper }))
+            .hover(move |s| s.bg(rgb(if selected { i.tint() } else { i.bg })))
+            .child(pick.on_click(cx.listener(move |s, _, w, cx| {
+                if selected {
+                    s.begin_scheme(Some(&name), false, w, cx);
+                } else {
+                    let mut next = s.book.read(cx).config.profiles[target].colors.clone();
+                    match next.select(&name) {
+                        Ok(()) => {
+                            s.profile(target, |p| p.colors = next, cx);
+                            s.notice = None;
+                        }
+                        Err(e) => s.result(Err(e), "", cx),
+                    }
+                }
+            })));
+        for (id, text, glyph) in [
+            (0, tr("编辑"), "pencil"),
+            (1, tr("导出"), "download"),
+            (2, tr("删除"), "trash"),
+        ] {
+            if id == 2 && preset.is_some() {
+                continue;
+            }
+            let name = scheme.name.clone();
+            let hover = if id == 2 { i.danger() } else { i.highlight() };
+            let mut control = action(
+                format!("color-action-{k}-{id}"),
+                if compact { "" } else { text },
+                glyph,
+                i.sub,
+                hover,
+            )
+            .aria_label(text);
+            if compact {
+                control = control
+                    .tooltip(move |w, cx| component::tooltip::Tooltip::new(text).build(w, cx));
+            }
+            line = line.child(control.on_click(cx.listener(move |s, _, w, cx| match id {
+                0 => s.begin_scheme(Some(&name), false, w, cx),
+                1 => s.export_colors(target, Some(name.clone()), cx),
+                _ => {
+                    s.dialog = Some(Dialog::DeleteScheme(target, name.clone()));
+                    s.focus.focus(w, cx);
+                    cx.notify();
+                }
+            })));
+        }
+        line
+    }
+
+    fn color_list(&self, prefs: &Preferences, colors: &Library, i: Ink, cx: &Cx) -> Div {
+        let scroll = prefs.color_scroll.get_or_init(UniformListScrollHandle::new);
+        let mut groups: [Vec<_>; 4] = Default::default();
+        for (index, scheme) in colors.items().into_iter().enumerate() {
+            let group = presets::original(&scheme.name).map_or(3, |p| p.group);
+            groups[group].push((index, scheme));
+        }
+        let mut entries = Vec::new();
+        for (group, rows) in groups.into_iter().enumerate() {
+            if prefs.color_group.is_some_and(|g| g != group) {
+                continue;
+            }
+            let count = rows.len();
+            entries.push(Entry::Heading(tr(GROUPS[group]), count));
+            if count == 0 {
+                entries.push(Entry::Empty);
+            }
+            for (n, (k, scheme)) in rows.into_iter().enumerate() {
+                entries.push(Entry::Scheme(k, scheme, n + 1 == count));
+            }
+        }
+        let target = prefs.target;
+        let view = cx.entity();
+        let list = uniform_list("scheme-list", entries.len(), move |range, w, cx| {
+            let compact = w.viewport_size().width < px(960.);
+            view.update(cx, |s, cx| {
+                range
+                    .filter_map(|index| {
+                        let card = col()
+                            .w_full()
+                            .h(px(54.))
+                            .px(px(9.))
+                            .bg(rgb(i.paper))
+                            .border_x_1()
+                            .border_color(rgb(i.border))
+                            .justify_center();
+                        Some(match entries.get(index)? {
+                            Entry::Heading(name, count) => {
+                                col().h(px(54.)).w_full().justify_end().child(
+                                    card.h(px(44.)).rounded_t(px(13.)).border_t_1().child(
+                                        row()
+                                            .px(px(13.))
+                                            .gap(px(9.))
+                                            .child(strong(*name, 14., i.accent))
+                                            .child(label(count.to_string(), 12., i.sub)),
+                                    ),
+                                )
+                            }
+                            Entry::Scheme(k, scheme, last) => card
+                                .when(*last, |c| c.rounded_b(px(13.)).border_b_1())
+                                .child(s.scheme_row(target, scheme, *k, i, compact, cx)),
+                            Entry::Empty => card.rounded_b(px(13.)).border_b_1().child(
+                                action(
+                                    "custom-empty",
+                                    tr("创建第一套配色"),
+                                    "plus",
+                                    i.accent,
+                                    i.text,
+                                )
+                                .w_full()
+                                .h(px(40.))
+                                .text_size(px(13.))
+                                .bg(rgb(i.bg))
+                                .on_click(
+                                    cx.listener(|s, _, w, cx| s.begin_scheme(None, false, w, cx)),
+                                ),
+                            ),
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            })
+        })
+        .track_scroll(scroll)
+        .size_full();
+        with_bar(
+            grow().relative().overflow_hidden().pr(px(RAIL)).child(list),
+            "colors-scroll",
+            scroll,
+            i,
+        )
+    }
+
+    pub(in crate::ui::settings) fn theme_view(
+        &self,
+        p: &Preferences,
+        i: Ink,
+        w: &Window,
+        cx: &Cx,
+    ) -> Div {
+        let target = p.target;
+        if let Some(d) = p.draft.as_ref() {
+            return self.edit_scheme(d, target, i, w, cx);
+        }
+        let config = &self.book.read(cx).config;
+        let profile = &config.profiles[target];
+        let linked = config.sync_mode;
+        let compact = w.viewport_size().width < px(1000.);
+        let head = section_head(
+            tr("主题配色"),
+            tr("点击切换配色，再次点击已选配色进行微调。"),
+            i,
+            compact,
+        )
+        .child(
+            color_button("import-color", tr("导入配色"), "upload", i, false, compact)
+                .on_click(cx.listener(move |s, _, _, cx| s.import_colors(target, cx))),
+        )
+        .child(
+            color_button(
+                "export-colors",
+                tr("导出全部"),
+                "download",
+                i,
+                false,
+                compact,
+            )
+            .on_click(cx.listener(move |s, _, _, cx| s.export_colors(target, None, cx))),
+        )
+        .child(
+            color_button("new-color", tr("新增配色"), "plus", i, true, compact)
+                .on_click(cx.listener(|s, _, w, cx| s.begin_scheme(None, false, w, cx))),
+        );
+        let sync = hit("sync-mode", i)
+            .h(px(36.))
+            .gap(px(7.))
+            .px(px(6.))
+            .aria_label(tr("同步明暗"))
+            .aria_toggled(linked.into())
+            .child(label(tr("同步明暗"), 14., i.text))
+            .child(switch(linked, i))
+            .on_click(cx.listener(move |s, _, w, cx| {
+                let before = s.ink(w, cx).0;
+                s.config(|cfg| cfg.set_sync_mode(target, !linked), cx);
+                s.transition_from(before, w, cx);
+            }));
+        let mode = panel(i)
+            .flex_row()
+            .items_center()
+            .p_0()
+            .h(px(60.))
+            .px(px(14.))
+            .gap(px(10.))
+            .child(strong(tr("外观模式"), 14., i.text).flex_shrink_0())
+            .child(grow())
+            .child(div().w(px(if compact { 268. } else { 352. })).child(modes(
+                target,
+                profile.mode,
+                i,
+                compact,
+                cx,
+            )))
+            .child(sync);
+        col()
+            .size_full()
+            .min_w_0()
+            .min_h_0()
+            .gap(px(if compact { 9. } else { 13. }))
+            .child(head)
+            .child(self.target_header(p, i, cx))
+            .child(mode)
+            .child(p.color_tabs(profile.colors.active_name(), compact, i, cx))
+            .child(self.color_list(p, &profile.colors, i, cx))
+    }
+}
