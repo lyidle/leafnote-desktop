@@ -23,6 +23,7 @@ fn portable_and_installed_settings_expose_the_same_system_choices(cx: &mut TestA
         d.click("prefs-Associations");
         d.bounds("links-refresh");
         d.click("links-refresh");
+        assert!(d.get(|s, _| s.link_edits().is_empty()));
         #[cfg(windows)]
         {
             d.bounds("bind-markdown");
