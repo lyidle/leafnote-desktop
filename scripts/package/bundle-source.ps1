@@ -29,7 +29,7 @@ foreach ($name in $archive, $manifest) {
     if (Test-Path -LiteralPath $path) { Assert-LeafNoteLocalItem $path $false }
 }
 
-$files = @('.gitattributes','.gitignore','AGENTS.md','README.md','LICENSE','sourcemap/INDEX.md','sourcemap/map.mjs','build.rs','Cargo.toml','Cargo.lock')
+$files = @('.gitattributes','.gitignore','.githooks/commit-msg','AGENTS.md','README.md','LICENSE','sourcemap/INDEX.md','sourcemap/map.mjs','build.rs','Cargo.toml','Cargo.lock')
 $trees = [ordered]@{
     docs = '^docs/(?:(?:build|performance|nesting|README_EN|README_JA)\.md|(?:badges|cover(?:-en|-ja)?)\.svg|(?:icon|tiles|setup-folders|setup-startup|theme|sticky-dark|sticky-sort|(?:en|ja)(?:-sticky)?)\.png)$'
     locales = '^locales/[a-z_]+\.tsv$'
@@ -38,6 +38,7 @@ $trees = [ordered]@{
     assets = '^assets/(?:LXGWWenKai-Regular\.packed\.br|OFL\.txt|THIRD-PARTY\.txt\.br|LICENSE-LUCIDE|notices/[\w.-]+\.txt)$'
 }
 Assert-LeafNoteLocalItem (Join-Path $root 'sourcemap') $true
+Assert-LeafNoteLocalItem (Join-Path $root '.githooks') $true
 foreach ($tree in $trees.Keys) {
     $dir = Join-Path $root $tree
     Assert-LeafNoteLocalItem $dir $true
@@ -105,6 +106,8 @@ if ($VerifyOnly) {
             $level = if ($name -match '\.(?:br|png)$') { [IO.Compression.CompressionLevel]::NoCompression }
                      else { [IO.Compression.CompressionLevel]::SmallestSize }
             $entry = $zip.CreateEntry("leafnote/$name",$level)
+            # Include only the public checker. Enabling it remains local to each clone.
+            if ($name -ceq '.githooks/commit-msg') { $entry.ExternalAttributes = 0x81ed0000 }
             $entry.LastWriteTime = [DateTimeOffset]::new(2000,1,1,0,0,0,[TimeSpan]::Zero)
             $inputFile = [IO.File]::OpenRead($source)
             try {

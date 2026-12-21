@@ -5,7 +5,7 @@
 const { readFileSync } = require('node:fs');
 
 const header = /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(?:\([a-z0-9]+(?:[./_-][a-z0-9]+)*\))?!?: ([a-z]+) (\S.*)$/;
-const vague = /^(?:(?:all|any|bug|code|current|initial|local|minor|misc|more|my|new|other|pending|recent|remaining|some|source|staged|temporary|the|these|uncommitted|unstaged|worktree|working) )*(?:bugs?|changes?|code|commits?|edits?|files?|fixes?|issues?|modifications?|progress|projects?|sources?|stuff|updates?|work(?: in progress)?|wip)$/i;
+const vague = /^(?:(?:all|any|app|application|bug|code|current|existing|initial|latest|local|minor|misc|more|my|new|old|other|pending|project|recent|remaining|repo|repository|small|some|source|staged|temporary|the|these|uncommitted|unstaged|various|workspace|worktree|working) )*(?:app(?:lication)?|bugs?|changes?|code(?: ?base)?|commits?|edits?|files?|fix(?:es)?|issues?|it|modifications?|progress|projects?|repo(?:sitory)?|snapshot|something|sources?|stuff|things?|updates?|work(?: in progress)?|workspace|wip)$/i;
 
 function check(raw) {
     // Git may append localised status comments or a verbose diff.
@@ -44,6 +44,8 @@ if (process.argv[2] === '--self-test') {
     ]) assert.equal(check(message), null, message);
     for (const message of [
         'WIP', 'fix: fix bug', 'chore: stage code changes', 'chore: save current work',
+        'chore: checkpoint workspace changes', 'chore: save the current project files',
+        'feat: update something', 'chore: snapshot the source code', 'fix: fix it',
         'chore: update code', 'fix: added a button', 'fix: fixes audio output',
         'fix: Fix the slider', 'fix: fix the slider.', 'docs: add notes\nNo gap.',
         'docs: add notes\n\n' + '\u4e2d\u6587', 'feat(ui): add ' + 'x'.repeat(65),
