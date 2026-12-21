@@ -66,7 +66,13 @@ fn action(
         .gap(px(5.))
         .text_size(px(12.))
         .text_color(rgb(fg))
-        .hover(move |s| s.text_color(rgb(hover)));
+        .border_1()
+        .border_color(rgba((fg << 8) | 0x42))
+        .hover(move |s| {
+            s.text_color(rgb(hover))
+                .border_color(rgba((hover << 8) | 0x98))
+                .bg(rgba((hover << 8) | 0x0c))
+        });
     if !glyph.is_empty() {
         a = a.child(icon(glyph, 14., fg).group_hover(id, move |s| s.text_color(rgb(hover))));
     }
@@ -401,15 +407,16 @@ impl Room {
         top = top.child(grow());
         if !sync {
             top = top.child(
-                pill(
+                action(
                     "copy-to-other",
                     if n == 0 {
                         tr("复制到便签")
                     } else {
                         tr("复制到主窗口")
                     },
-                    i,
-                    false,
+                    "copy",
+                    i.text,
+                    i.highlight(),
                 )
                 .on_click(cx.listener(move |s, _, w, cx| {
                     s.dialog = Some(Dialog::CopyProfile(n, false));

@@ -456,11 +456,11 @@ impl Room {
                 .child(label(tf("已选择 {0} 篇笔记", &[&selected]), 14., i.sub))
                 .child(grow())
                 .child(
-                    button("cancel", tr("取消"), "", i, false)
+                    button("cancel", tr("取消"), "x", i, false)
                         .on_click(cx.listener(|s, _, w, cx| s.dismiss(w, cx))),
                 )
                 .child(
-                    button("confirm", tr("开始导入"), "", i, true)
+                    button("confirm", tr("开始导入"), "upload", i, true)
                         .on_click(cx.listener(|s, _, w, cx| s.start_import(w, cx))),
                 ),
         );

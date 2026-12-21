@@ -222,9 +222,14 @@ impl Room {
             .child(grow());
         if state.rows.is_some() && state.error.is_none() {
             header = header.child(
-                pill("bind-markdown", tr("全选 Markdown"), i, false).on_click(
-                    cx.listener(|s, _, _, cx| s.edit_links(FileLinks::select_markdown, cx)),
-                ),
+                action(
+                    "bind-markdown",
+                    tr("全选 Markdown"),
+                    "list-checks",
+                    i.text,
+                    i.highlight(),
+                )
+                .on_click(cx.listener(|s, _, _, cx| s.edit_links(FileLinks::select_markdown, cx))),
             );
             let mut save = button("save-links", tr("保存"), "save", i, true);
             if changed.is_empty() {
@@ -293,7 +298,14 @@ impl Room {
                 #[cfg(windows)]
                 if status.registered && !status.ours && !active {
                     item = item.child(
-                        pill(format!("unbind-{ext}"), tr("移出打开方式"), i, false).on_click(
+                        action(
+                            format!("unbind-{ext}"),
+                            tr("移出打开方式"),
+                            "unlink",
+                            i.danger(),
+                            i.danger(),
+                        )
+                        .on_click(
                             cx.listener(move |s, _, _, cx| s.change_links(Change::Forget(ext), cx)),
                         ),
                     );

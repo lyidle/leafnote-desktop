@@ -112,20 +112,29 @@ impl Room {
                     row()
                         .child(strong(tr("正文"), 18., i.text))
                         .child(grow())
-                        .child(pill("reset-metrics", tr("重置排版"), i, false).on_click(
-                            cx.listener(move |s, _, _, cx| {
-                                s.profile(
-                                    n,
-                                    |p| {
-                                        let defaults = Typography::default();
-                                        p.typography.size = defaults.size;
-                                        p.typography.leading = defaults.leading;
-                                        p.typography.gap = defaults.gap;
-                                    },
-                                    cx,
-                                );
-                            }),
-                        )),
+                        .child(
+                            action(
+                                "reset-metrics",
+                                tr("重置排版"),
+                                "rotate-ccw",
+                                i.text,
+                                i.highlight(),
+                            )
+                            .on_click(cx.listener(
+                                move |s, _, _, cx| {
+                                    s.profile(
+                                        n,
+                                        |p| {
+                                            let defaults = Typography::default();
+                                            p.typography.size = defaults.size;
+                                            p.typography.leading = defaults.leading;
+                                            p.typography.gap = defaults.gap;
+                                        },
+                                        cx,
+                                    );
+                                },
+                            )),
+                        ),
                 )
                 .child(
                     row().w_full().flex_wrap().gap(px(18.)).children(
@@ -217,8 +226,15 @@ impl Room {
                                     })),
                             )
                             .child(
-                                pill(format!("reset-{area:?}"), tr("重置"), i, false).on_click(
-                                    cx.listener(move |s, _, _, cx| {
+                                action(
+                                    format!("reset-{area:?}"),
+                                    tr("重置"),
+                                    "rotate-ccw",
+                                    i.text,
+                                    i.highlight(),
+                                )
+                                .on_click(cx.listener(
+                                    move |s, _, _, cx| {
                                         s.profile(
                                             n,
                                             |p| {
@@ -227,8 +243,8 @@ impl Room {
                                             },
                                             cx,
                                         )
-                                    }),
-                                ),
+                                    },
+                                )),
                             ),
                     )
                     .child(fields),

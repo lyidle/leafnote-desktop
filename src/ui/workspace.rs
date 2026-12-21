@@ -389,7 +389,7 @@ impl Render for Room {
                     .child(panel(i).child(label(text.clone(), 16., i.text)).children(
                         self.import_job.as_ref().map(|token| {
                             let token = token.clone();
-                            button("stop-import", crate::i18n::tr("取消"), "", i, false)
+                            button("stop-import", crate::i18n::tr("取消"), "x", i, false)
                                 .on_click(move |_, _, _| index::cancel(&token))
                         }),
                     )),

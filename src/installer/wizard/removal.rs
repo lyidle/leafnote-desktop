@@ -124,7 +124,7 @@ impl Wizard {
             accent: i.danger(),
             ..i
         };
-        let force = button("force-running", tr("强制关闭并继续"), "", danger, true);
+        let force = button("force-running", tr("强制关闭并继续"), "power", danger, true);
         // Exclude the control from keyboard navigation and mouse handling
         // while a click or key press from the previous page may still arrive.
         let force = if self.force_delay.is_some() {
@@ -140,7 +140,7 @@ impl Wizard {
         actions
             .child(grow())
             .child(
-                path_field::keyboard(button("cancel-running", tr("取消"), "", i, false), i)
+                path_field::keyboard(button("cancel-running", tr("取消"), "x", i, false), i)
                     .on_click(cx.listener(|s, _, w, cx| {
                         if s.step == Step::Running {
                             w.blur(cx);

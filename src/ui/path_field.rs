@@ -172,5 +172,5 @@ pub fn keyboard(control: Stateful<Div>, i: Ink) -> Stateful<Div> {
 }
 
 pub fn folder_button(id: impl Into<SharedString>, title: &'static str, i: Ink) -> Stateful<Div> {
-    keyboard(button(id, title, "folder-open", i, false), i)
+    keyboard(button(id, title, "folder-open", i, false).h(px(35.)), i)
 }

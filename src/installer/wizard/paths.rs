@@ -381,7 +381,7 @@ impl Wizard {
 
     pub(super) fn installation_actions(&self, actions: Div, i: Ink, cx: &Cx) -> Div {
         let actions = actions.child(grow()).child(
-            path_field::keyboard(button("cancel-setup", tr("取消"), "", i, false), i).on_click(
+            path_field::keyboard(button("cancel-setup", tr("取消"), "x", i, false), i).on_click(
                 cx.listener(|s, _, w, _| {
                     if matches!(s.step, Step::Scanning | Step::Welcome) {
                         w.remove_window();
@@ -393,16 +393,15 @@ impl Wizard {
             actions.child(label(tr("正在检测已有安装…"), 14., i.sub))
         } else if self.upgrade_target().is_some() {
             actions.child(
-                path_field::keyboard(button("upgrade", tr("升级"), "", i, true), i).on_click(
-                    cx.listener(|s, _, w, cx| {
+                path_field::keyboard(button("upgrade", tr("升级"), "refresh-cw", i, true), i)
+                    .on_click(cx.listener(|s, _, w, cx| {
                         w.blur(cx);
                         s.check_running(false, cx);
-                    }),
-                ),
+                    })),
             )
         } else {
             actions.child(
-                path_field::keyboard(button("rescan", tr("重新检测"), "", i, true), i)
+                path_field::keyboard(button("rescan", tr("重新检测"), "refresh-cw", i, true), i)
                     .on_click(cx.listener(|s, _, _, cx| s.scan_installations(cx))),
             )
         }

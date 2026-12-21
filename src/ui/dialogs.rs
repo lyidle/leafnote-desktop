@@ -363,7 +363,7 @@ impl Room {
         if let Dialog::Unsaved(closing) = d {
             let what = closing.clone();
             footer = footer.child(
-                button("discard", tr("放弃"), "", i, false)
+                danger_button("discard", tr("放弃"), "eraser", i)
                     .text_color(rgb(i.danger()))
                     .on_click(cx.listener(move |s, _, w, cx| {
                         s.dialog = None;
@@ -395,12 +395,18 @@ impl Room {
             footer
                 .child(grow())
                 .child(
-                    action(button("cancel", tr("取消"), "", i, false))
+                    action(button("cancel", tr("取消"), "x", i, false))
                         .on_click(cx.listener(|s, _, w, cx| s.dismiss(w, cx))),
                 )
                 .child(
-                    action(button("confirm", button_name, "", confirm, true))
-                        .on_click(cx.listener(|s, _, w, cx| s.confirm(w, cx))),
+                    action(button(
+                        "confirm",
+                        button_name,
+                        if danger { "trash" } else { "check" },
+                        confirm,
+                        true,
+                    ))
+                    .on_click(cx.listener(|s, _, w, cx| s.confirm(w, cx))),
                 ),
         );
         let overlay = row()

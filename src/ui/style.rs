@@ -320,6 +320,12 @@ pub fn tool(
     hit(id.clone(), i)
         .group(id.clone())
         .size(px(30.))
+        .border_1()
+        .border_color(rgb(i.border))
+        .hover(move |s| {
+            s.bg(rgb(blend(i.paper, i.highlight(), 6)))
+                .border_color(rgb(i.highlight()))
+        })
         .aria_label(hint.clone())
         .menu_hint(move |w, cx| Tooltip::new(hint.clone()).build(w, cx))
         .child(icon(glyph, 16., i.sub).group_hover(id, move |s| s.text_color(rgb(i.highlight()))))
@@ -341,9 +347,10 @@ pub fn button(
         },
     )
     .px(px(13.))
-    .h(px(35.))
+    .h(px(34.))
+    .font_weight(FontWeight::SEMIBOLD)
     .gap(px(7.))
-    .text_size(px(15.))
+    .text_size(px(13.))
     .text_color(rgb(fg))
     .border_1()
     .border_color(rgb(if primary { i.accent } else { i.border }))
@@ -353,6 +360,26 @@ pub fn button(
     }
     view.child(text.into())
 }
+pub fn danger_button(
+    id: impl Into<SharedString>,
+    text: impl Into<SharedString>,
+    glyph: &str,
+    i: Ink,
+) -> Stateful<Div> {
+    let red = i.danger();
+    button(
+        id,
+        text,
+        glyph,
+        Ink {
+            text: red,
+            accent: red,
+            border: blend(i.paper, red, 38),
+            ..i
+        },
+        false,
+    )
+}
 pub fn pill(
     id: impl Into<SharedString>,
     text: impl Into<SharedString>,
@@ -361,7 +388,19 @@ pub fn pill(
 ) -> Stateful<Div> {
     let fg = if on { i.highlight() } else { i.sub };
     let mut d = hit(id, i)
-        .hover(move |s| s.text_color(rgb(if on { i.text } else { i.highlight() })))
+        .border_1()
+        .border_color(rgb(if on {
+            blend(i.paper, i.highlight(), 56)
+        } else {
+            i.border
+        }))
+        .hover(move |s| {
+            s.border_color(rgb(i.highlight())).text_color(rgb(if on {
+                i.text
+            } else {
+                i.highlight()
+            }))
+        })
         .h(px(30.))
         .px(px(11.))
         .text_size(px(14.))

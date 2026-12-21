@@ -198,10 +198,17 @@ impl Room {
             )
             .child(record)
             .child(
-                pill(format!("test-{c:?}"), tr("检测"), i, active && p.testing)
-                    .role(Role::Button)
-                    .opacity(if key.is_empty() { 0.45 } else { 1. })
-                    .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, true, w, cx))),
+                action(
+                    format!("test-{c:?}"),
+                    tr("检测"),
+                    "keyboard",
+                    i.highlight(),
+                    i.text,
+                )
+                .when(active && p.testing, |v| v.bg(rgb(i.tint())))
+                .role(Role::Button)
+                .opacity(if key.is_empty() { 0.45 } else { 1. })
+                .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, true, w, cx))),
             )
             .child(
                 tool(format!("clear-{c:?}"), "x", tr("清除"), i)

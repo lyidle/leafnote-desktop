@@ -867,7 +867,7 @@ impl Render for Wizard {
                             } else {
                                 tr("取消")
                             },
-                            "",
+                            if back { "arrow-left" } else { "x" },
                             i,
                             false,
                         ),
@@ -909,7 +909,20 @@ impl Render for Wizard {
             } else {
                 i
             };
-            let mut proceed = button("proceed", next, "", tone, true).min_w(px(82.));
+            let mut proceed = button(
+                "proceed",
+                next,
+                match self.step {
+                    Step::Welcome | Step::Options => "arrow-right",
+                    Step::Remove => "trash",
+                    Step::Finished if !self.remove => "power",
+                    Step::Upgraded | Step::Finished => "check",
+                    _ => "download",
+                },
+                tone,
+                true,
+            )
+            .min_w(px(82.));
             if self.step == Step::Options {
                 // Keep a just-typed parent intact until submission. Otherwise
                 // mouse-down blur can hide the normalized folder before review.

@@ -259,7 +259,14 @@ impl Room {
                             .child(strong(tr("代码块"), 18., i.text))
                             .child(grow())
                             .child(
-                                pill("reset-code", tr("重置"), i, false).on_click(cx.listener(
+                                action(
+                                    "reset-code",
+                                    tr("重置"),
+                                    "rotate-ccw",
+                                    i.text,
+                                    i.highlight(),
+                                )
+                                .on_click(cx.listener(
                                     move |s, _, _, cx| {
                                         s.profile(n, |p| p.syntax[dark as usize].code = None, cx);
                                         if let Some(p) = &mut s.preferences {
@@ -299,14 +306,27 @@ impl Room {
                             )
                             .child(grow())
                             .map(|line| {
-                                line.child(pill("reset-inline", tr("重置"), i, false).on_click(
-                                    cx.listener(move |s, _, _, cx| {
-                                        s.profile(n, |p| p.syntax[dark as usize].inline = None, cx);
-                                        if let Some(p) = &mut s.preferences {
-                                            p.invalidate();
-                                        }
-                                    }),
-                                ))
+                                line.child(
+                                    action(
+                                        "reset-inline",
+                                        tr("重置"),
+                                        "rotate-ccw",
+                                        i.text,
+                                        i.highlight(),
+                                    )
+                                    .on_click(cx.listener(
+                                        move |s, _, _, cx| {
+                                            s.profile(
+                                                n,
+                                                |p| p.syntax[dark as usize].inline = None,
+                                                cx,
+                                            );
+                                            if let Some(p) = &mut s.preferences {
+                                                p.invalidate();
+                                            }
+                                        },
+                                    )),
+                                )
                             }),
                     )
                     .child(p.color_grid(
@@ -463,24 +483,29 @@ impl Room {
                     })),
                 )
                 .child(
-                    pill(format!("reset-callout-{k}"), tr("重置"), i, false).on_click(cx.listener(
-                        move |s, _, _, cx| {
-                            s.profile(
-                                n,
-                                |v| {
-                                    if let Some(c) =
-                                        v.callouts.iter_mut().find(|c| c.key == default.key)
-                                    {
-                                        c.colors[dark as usize] = default.colors[dark as usize];
-                                    }
-                                },
-                                cx,
-                            );
-                            if let Some(p) = &mut s.preferences {
-                                p.picker = None;
-                            }
-                        },
-                    )),
+                    action(
+                        format!("reset-callout-{k}"),
+                        tr("重置"),
+                        "rotate-ccw",
+                        i.text,
+                        i.highlight(),
+                    )
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        s.profile(
+                            n,
+                            |v| {
+                                if let Some(c) =
+                                    v.callouts.iter_mut().find(|c| c.key == default.key)
+                                {
+                                    c.colors[dark as usize] = default.colors[dark as usize];
+                                }
+                            },
+                            cx,
+                        );
+                        if let Some(p) = &mut s.preferences {
+                            p.picker = None;
+                        }
+                    })),
                 );
             if !builtins.iter().any(|d| d.key == item.key) {
                 header = header.child(

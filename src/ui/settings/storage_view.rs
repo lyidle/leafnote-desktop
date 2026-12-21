@@ -1,6 +1,7 @@
 use super::*;
 use crate::domain::settings::IndexMode;
 use crate::ui::capacity::capacity;
+use crate::ui::popup::MenuHint as _;
 use anyhow::Context as _;
 use path_field::Location;
 use storage::maintenance;
@@ -103,14 +104,14 @@ impl Room {
                 .child(label(tr("正在读取空间占用…"), 14., i.sub))
                 .child(grow());
         }
-        let refresh = tool("space-refresh", "refresh-cw", tr("刷新"), i).on_click(cx.listener(
-            |s, _, _, cx| {
+        let refresh = button("space-refresh", tr("刷新"), "refresh-cw", i, false).on_click(
+            cx.listener(|s, _, _, cx| {
                 if let Some(p) = &mut s.preferences {
                     p.disk_usage = None;
                     cx.notify();
                 }
-            },
-        ));
+            }),
+        );
         let card = panel(i).child(header.child(refresh)).child(capacity(
             i,
             [tr("用户数据"), tr("可重建缓存"), tr("运行日志")],
@@ -234,11 +235,20 @@ impl Room {
             let path = current.clone();
             let reset = field.clone();
             heading = heading.child(
-                path_field::keyboard(tool(format!("reset-{id}"), "rotate-ccw", tr("撤销"), i), i)
-                    .on_click(cx.listener(move |_, _, w, cx| {
-                        path_field::set(&reset, &path, w, cx);
-                        cx.notify();
-                    })),
+                path_field::keyboard(
+                    action(
+                        format!("reset-{id}"),
+                        tr("撤销"),
+                        "rotate-ccw",
+                        i.sub,
+                        i.highlight(),
+                    ),
+                    i,
+                )
+                .on_click(cx.listener(move |_, _, w, cx| {
+                    path_field::set(&reset, &path, w, cx);
+                    cx.notify();
+                })),
             );
         }
         heading = heading.child(self.path_actions(id, current, i, cx));
@@ -260,7 +270,7 @@ impl Room {
             }),
         );
         let enabled = dirty && problem.is_none();
-        let mut apply = button(format!("apply-{id}"), tr("应用"), "", i, enabled);
+        let mut apply = button(format!("apply-{id}"), tr("应用"), "check", i, enabled);
         if enabled {
             let field = field.clone();
             apply = path_field::keyboard(apply, i).on_click(cx.listener(move |s, _, w, cx| {
@@ -303,34 +313,38 @@ impl Room {
             "logs" => Some(true),
             _ => None,
         };
-        let action = |action: &str, glyph: &str, hint: &'static str| {
-            let id_text = format!("{action}-{id}");
-            if matches!(id, "home" | "prefs") {
-                let hint = format!("{hint} · {}", path.display());
-                path_field::keyboard(tool(id_text, glyph, hint, i), i)
-            } else {
-                tool(id_text, glyph, hint, i)
-            }
+        let path_action = |kind: &str, name, glyph, hint: &'static str| {
+            let description = format!("{hint} · {}", path.display());
+            let control = action(format!("{kind}-{id}"), name, glyph, i.text, i.highlight())
+                .aria_label(description.clone())
+                .menu_hint(move |w, cx| {
+                    component::tooltip::Tooltip::new(description.clone()).build(w, cx)
+                });
+            path_field::keyboard(control, i)
         };
         row()
             .gap(px(4.))
-            .child(action("copy", "copy", tr("复制路径")).on_click(cx.listener(
-                move |s, _, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(copy.display().to_string()));
-                    s.success(tr("已复制路径"), cx);
-                },
-            )))
             .child(
-                action("open", "folder-open", tr("打开文件夹")).on_click(cx.listener(
+                path_action("copy", tr("复制"), "copy", tr("复制路径")).on_click(cx.listener(
                     move |s, _, _, cx| {
+                        cx.write_to_clipboard(ClipboardItem::new_string(
+                            copy.display().to_string(),
+                        ));
+                        s.success(tr("已复制路径"), cx);
+                    },
+                )),
+            )
+            .child(
+                path_action("open", tr("打开"), "folder-open", tr("打开文件夹")).on_click(
+                    cx.listener(move |s, _, _, cx| {
                         let result = match managed {
                             Some(log) => maintenance::directory(&s.book.read(cx).store.root, log)
                                 .and_then(|dir| platform::reveal(&dir, true)),
                             None => platform::reveal(&path, true),
                         };
                         s.result(result, "", cx);
-                    },
-                )),
+                    }),
+                ),
             )
     }
     pub(super) fn stage_locations(
@@ -407,9 +421,6 @@ impl Room {
             ));
         }
         let session = self.book.read(cx);
-        let root = &session.store.root;
-        let cache = maintenance::cache(root);
-        let logs = maintenance::logs(root);
         let mode = session.config.index_mode;
         let status = if mode == IndexMode::Off {
             tr("索引已关闭，将直接查找原文。").to_owned()
@@ -432,7 +443,7 @@ impl Room {
         };
         let mut rebuild = button("rebuild", tr("重建索引"), "refresh-cw", i, false);
         if session.indexing {
-            rebuild = button("stop-index", tr("取消构建"), "", i, false).on_click(cx.listener(
+            rebuild = button("stop-index", tr("取消构建"), "x", i, false).on_click(cx.listener(
                 |s, _, _, cx| {
                     s.book.update(cx, |b, cx| {
                         b.release_index();
@@ -482,43 +493,27 @@ impl Room {
             cx,
         );
         let session = self.book.read(cx);
-        for (is_log, id, name, dir) in [
-            (false, "cache", tr("缓存"), cache),
-            (true, "logs", tr("运行日志"), logs),
-        ] {
+        for (is_log, id, name) in [(false, "cache", tr("缓存")), (true, "logs", tr("运行日志"))]
+        {
             let used = index::size_label(usage[1 + usize::from(is_log)]);
             let detail = if is_log {
                 tf("磁盘 {0}  ·  最近 40 条事件", &[&used])
             } else {
                 used.clone()
             };
-            let mut controls = row().gap(px(6.)).child(self.path_actions(id, dir, i, cx));
+            let mut controls = row().gap(px(6.));
             if is_log {
                 controls = controls.child(
-                    tool("export-app-log", "download", tr("导出运行日志"), i).on_click(
-                        cx.listener(|_, _, w, cx| {
-                            picker::Picker::save(tr("导出运行日志"), "LeafNote.log").pick(
-                                w,
-                                cx,
-                                |s, dest, _, cx| {
-                                    let root = s.book.read(cx).store.root.clone();
-                                    let result = maintenance::export(&root, &dest);
-                                    s.result(result, tr("运行日志已导出"), cx);
-                                },
-                            );
-                        }),
-                    ),
-                );
-                controls = controls.child(
-                    tool(
+                    button(
                         "show-log",
-                        if p.logs.is_some() { "eye-off" } else { "eye" },
                         if p.logs.is_some() {
                             tr("收起")
                         } else {
                             tr("查看")
                         },
+                        if p.logs.is_some() { "eye-off" } else { "eye" },
                         i,
+                        false,
                     )
                     .on_click(cx.listener(|s, _, _, cx| {
                         if let Some(p) = &mut s.preferences {
@@ -531,17 +526,33 @@ impl Room {
                         }
                     })),
                 );
+                controls = controls.child(
+                    button("export-app-log", tr("导出"), "download", i, false)
+                        .aria_label(tr("导出运行日志"))
+                        .on_click(cx.listener(|_, _, w, cx| {
+                            picker::Picker::save(tr("导出运行日志"), "LeafNote.log").pick(
+                                w,
+                                cx,
+                                |s, dest, _, cx| {
+                                    let root = s.book.read(cx).store.root.clone();
+                                    let result = maintenance::export(&root, &dest);
+                                    s.result(result, tr("运行日志已导出"), cx);
+                                },
+                            );
+                        })),
+                );
             } else {
                 controls = controls.child(
-                    tool(
+                    button(
                         "show-cache",
-                        if p.show_cache { "eye-off" } else { "eye" },
                         if p.show_cache {
                             tr("收起")
                         } else {
                             tr("查看")
                         },
+                        if p.show_cache { "eye-off" } else { "eye" },
                         i,
+                        false,
                     )
                     .on_click(cx.listener(|s, _, _, cx| {
                         if let Some(p) = &mut s.preferences {
@@ -552,7 +563,7 @@ impl Room {
                 );
             }
             controls = controls.child(
-                tool(format!("purge-{id}"), "trash", tr("清除"), i).on_click(cx.listener(
+                danger_button(format!("purge-{id}"), tr("清除"), "trash", i).on_click(cx.listener(
                     move |s, _, w, cx| {
                         s.dialog = Some(Dialog::Clear(is_log));
                         s.focus.focus(w, cx);
@@ -598,14 +609,15 @@ impl Room {
                 .line_height(px(23.)),
             );
         }
-        let release =
-            pill("clear-memory", tr("释放内存"), i, false).on_click(cx.listener(|s, _, _, cx| {
+        let release = button("clear-memory", tr("释放内存"), "eraser", i, false).on_click(
+            cx.listener(|s, _, _, cx| {
                 s.book.update(cx, |book, cx| {
                     book.cache_generation += 1;
                     cx.notify();
                 });
                 s.success(tr("已释放图片缓存"), cx);
-            }));
+            }),
+        );
         let check = button(
             "check-database",
             if p.checking_db {
@@ -613,7 +625,7 @@ impl Room {
             } else {
                 tr("检查完整性")
             },
-            "",
+            "hard-drive",
             i,
             false,
         )

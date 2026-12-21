@@ -75,9 +75,18 @@ pub(super) fn edge_panel(cfg: &Settings, i: Ink, w: &Window, cx: &Cx) -> Div {
             size(px(length as f32), px(thickness as f32)),
             px(thickness as f32 * 0.5),
         ));
-    card.child(row().gap(px(14.)).child(preview).child(
-        pill("grip-default", tr("恢复默认尺寸"), i, false).on_click(cx.listener(|s, _, _, cx| {
-            s.config(|c| c.grip = GripSize::default(), cx);
-        })),
-    ))
+    card.child(
+        row().gap(px(14.)).child(preview).child(
+            action(
+                "grip-default",
+                tr("恢复默认尺寸"),
+                "rotate-ccw",
+                i.text,
+                i.highlight(),
+            )
+            .on_click(cx.listener(|s, _, _, cx| {
+                s.config(|c| c.grip = GripSize::default(), cx);
+            })),
+        ),
+    )
 }

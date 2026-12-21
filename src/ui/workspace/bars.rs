@@ -317,7 +317,7 @@ impl Room {
                         self.find_controls.replacement.as_ref().unwrap(),
                     )))
                     .child(
-                        button("replace-one", tr("替换"), "", i, false)
+                        button("replace-one", tr("替换"), "replace", i, false)
                             .on_click(cx.listener(|s, _, w, cx| s.replace_matches(false, w, cx))),
                     )
                     .child(
@@ -328,7 +328,7 @@ impl Room {
                             } else {
                                 tr("全部替换")
                             },
-                            "",
+                            "replace",
                             i,
                             true,
                         )
