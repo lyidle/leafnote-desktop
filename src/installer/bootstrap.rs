@@ -4,6 +4,9 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 #[path = "../i18n/launcher.rs"]
 mod i18n;
+#[cfg(windows)]
+#[path = "../native_report.rs"]
+mod native_report;
 
 use crate::i18n::tr;
 use anyhow::{Context, Result, ensure};
@@ -95,18 +98,7 @@ fn main() {
             .nth(1)
             .is_none_or(|arg| arg != "--verify-package")
         {
-            use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW};
-            let text: Vec<_> = message.encode_utf16().chain([0]).collect();
-            let title: Vec<_> = tr("墨页").encode_utf16().chain([0]).collect();
-            // The UTF-16 buffers live until the synchronous error dialog exits.
-            unsafe {
-                MessageBoxW(
-                    std::ptr::null_mut(),
-                    text.as_ptr(),
-                    title.as_ptr(),
-                    MB_ICONERROR | MB_OK,
-                );
-            }
+            native_report::show(tr("墨页"), &message, tr("关闭窗口"));
         }
         std::process::exit(1);
     }

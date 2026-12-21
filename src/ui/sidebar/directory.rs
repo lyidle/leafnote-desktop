@@ -159,7 +159,7 @@ impl Room {
                     Err(e) => {
                         dir.items.clear();
                         dir.cursor = None;
-                        s.msg(
+                        s.failure(
                             tf("无法读取目录 · {0}", &[&crate::i18n::user_error(&e)]),
                             cx,
                         );

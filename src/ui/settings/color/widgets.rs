@@ -30,38 +30,6 @@ pub(super) fn section_head(
         )
 }
 
-pub(super) fn action(
-    id: impl Into<SharedString>,
-    name: &'static str,
-    glyph: &'static str,
-    fg: u32,
-    hover: u32,
-) -> Stateful<Div> {
-    let id = id.into();
-    let mut a = row()
-        .control_id(id.clone())
-        .role(Role::Button)
-        .aria_label(name)
-        .group(id.clone())
-        .cursor_pointer()
-        .justify_center()
-        .flex_shrink_0()
-        .rounded(px(7.))
-        .h(px(30.))
-        .px(px(8.))
-        .gap(px(5.))
-        .text_size(px(12.))
-        .text_color(rgb(fg))
-        .hover(move |s| s.text_color(rgb(hover)));
-    if !glyph.is_empty() {
-        a = a.child(icon(glyph, 14., fg).group_hover(id, move |s| s.text_color(rgb(hover))));
-    }
-    if !name.is_empty() {
-        a = a.child(div().min_w_0().truncate().child(name));
-    }
-    a
-}
-
 pub(super) fn color_button(
     id: impl Into<SharedString>,
     name: &'static str,

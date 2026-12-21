@@ -10,9 +10,9 @@ use crate::i18n::{tf, tr};
 use component::{
     Sizable,
     button::{Button, ButtonVariants},
-    menu::DropdownMenu,
 };
 use directory::Directory;
+use gpui_kit::prelude::FluentBuilder;
 use index::Sort;
 use items::Layout;
 use std::cell::Cell;
@@ -35,8 +35,8 @@ pub(super) struct Sidebar {
     searching: bool,
     cancel: index::Cancel,
     scroll: UniformListScrollHandle,
+    flip: std::rc::Rc<std::cell::RefCell<flip::Flip<PathBuf>>>,
     layout: Cell<Option<Layout>>,
-    sort_open: bool,
 }
 impl Drop for Sidebar {
     fn drop(&mut self) {
@@ -82,8 +82,8 @@ impl Sidebar {
             searching: false,
             cancel: Default::default(),
             scroll: UniformListScrollHandle::new(),
+            flip: Default::default(),
             layout: Cell::new(None),
-            sort_open: false,
         }
     }
     fn fraction(&self) -> f32 {
@@ -143,7 +143,6 @@ impl Room {
     pub(super) fn toggle_sidebar(&mut self, w: &mut Window, cx: &mut Cx) {
         let start = self.sidebar.fraction();
         self.sidebar.open = !self.sidebar.open;
-        self.sidebar.sort_open = false;
         self.sidebar.motion =
             (!self.sticky && !cx.reduce_motion()).then(|| (Instant::now(), start));
         if !self.sticky {
@@ -297,7 +296,7 @@ impl Room {
                 self.update_search(w, cx);
                 cx.notify();
             }
-            _ => self.msg(tr("文件夹无法访问"), cx),
+            _ => self.failure(tr("文件夹无法访问").into(), cx),
         }
     }
     pub(in crate::ui) fn sort_by(&mut self, sort: Sort, descending: bool, cx: &mut Cx) {

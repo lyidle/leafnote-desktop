@@ -6,6 +6,7 @@ use crate::domain::{
     color::{Hsb, Tuning},
     presets::{self, GROUPS, Library, Scheme},
 };
+use gpui_kit::component::WindowExt;
 mod editor;
 mod library;
 mod picker;
@@ -13,7 +14,7 @@ mod value;
 mod widgets;
 pub(super) use editor::Draft;
 pub(super) use picker::Picker;
-use widgets::{action, color_button, modes, option, scheme_label, section_head};
+use widgets::{color_button, modes, option, scheme_label, section_head};
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub(super) enum Slot {
@@ -83,8 +84,13 @@ impl Preferences {
     }
 }
 impl Room {
-    pub(super) fn code_colors(&self, p: &Preferences, i: Ink, cx: &mut Cx) -> Div {
+    pub(super) fn code_colors(&self, p: &Preferences, i: Ink, w: &mut Window, cx: &mut Cx) -> Div {
         let (n, dark) = (p.target, p.dark);
+        let name = p
+            .code_name
+            .get_or_init(|| cx.new(|cx| InputState::new(w, cx)))
+            .clone();
+        let input = settings_input(&name, tr("自定义主题名称"), w, cx);
         let profile = &self.book.read(cx).config.profiles[n];
         let v = &profile.syntax[dark as usize];
         let ink = profile.colors.ink(dark);
@@ -104,6 +110,106 @@ impl Room {
                 )),
             );
         }
+        let mut custom = col().gap(px(5.));
+        for (j, theme) in profile.code_themes.iter().enumerate() {
+            let value = theme.styles.clone();
+            let active = value == profile.syntax;
+            let title = theme.name.clone();
+            let remove = title.clone();
+            let code = value[dark as usize].code(ink);
+            let swatches = row().rounded(px(5.)).overflow_hidden().children(
+                [code.area.bg, code.keyword, code.string, code.number]
+                    .map(|color| div().w(px(15.)).h(px(23.)).bg(rgb(color))),
+            );
+            custom = custom.child(
+                row()
+                    .gap(px(6.))
+                    .child(
+                        hit(format!("use-code-{j}"), i)
+                            .min_w_0()
+                            .flex_1()
+                            .justify_start()
+                            .gap(px(10.))
+                            .h(px(34.))
+                            .px(px(8.))
+                            .hover(move |v| v.bg(rgb(i.hover())))
+                            .when(active, |v| v.bg(rgb(i.tint())))
+                            .child(swatches)
+                            .child(
+                                label(title, 14., if active { i.highlight() } else { i.text })
+                                    .truncate(),
+                            )
+                            .when(active, |v| v.child(icon("check", 14., i.highlight())))
+                            .on_click(cx.listener(move |s, _, _, cx| {
+                                s.profile(n, |p| p.syntax = value.clone(), cx);
+                                if let Some(p) = &mut s.preferences {
+                                    p.picker = None;
+                                }
+                            })),
+                    )
+                    .child(
+                        tool(
+                            format!("export-code-{j}"),
+                            "download",
+                            tr("导出代码主题"),
+                            i,
+                        )
+                        .on_click(cx.listener(move |s, _, w, cx| {
+                            if let Some(theme) = s.book.read(cx).config.profiles[n]
+                                .code_themes
+                                .get(j)
+                                .cloned()
+                            {
+                                s.export_section(Payload::CodeTheme(theme), w, cx);
+                            }
+                        })),
+                    )
+                    .child(
+                        tool(format!("remove-code-{j}"), "trash", tr("删除代码主题"), i).on_click(
+                            cx.listener(move |_, _, w, cx| {
+                                let owner = cx.weak_entity();
+                                let name = remove.clone();
+                                w.open_alert_dialog(cx, move |d, _, _| {
+                                    let name = name.clone();
+                                    let owner = owner.clone();
+                                    d.confirm()
+                                        .title(tr("删除代码主题"))
+                                        .description(tf(
+                                            "删除「{0}」？当前代码样式会保留。",
+                                            &[&name],
+                                        ))
+                                        .ok_text(tr("删除"))
+                                        .cancel_text(tr("取消"))
+                                        .on_ok(move |_, _, cx| {
+                                            let _ = owner.update(cx, |s, cx| {
+                                                s.profile(
+                                                    n,
+                                                    |p| p.code_themes.retain(|t| t.name != name),
+                                                    cx,
+                                                )
+                                            });
+                                            true
+                                        })
+                                });
+                            }),
+                        ),
+                    ),
+            );
+        }
+        let save = row().gap(px(10.)).child(grow().child(input)).child(
+            button("save-code", tr("另存为主题"), "plus", i, false).on_click(cx.listener(
+                move |s, _, w, cx| {
+                    let value = name.read(cx).value();
+                    let mut copy = s.book.read(cx).config.profiles[n].clone();
+                    if let Err(e) = copy.save_code_theme(&value) {
+                        s.msg(e.to_string(), cx);
+                        return;
+                    }
+                    s.profile(n, |profile| profile.code_themes = copy.code_themes, cx);
+                    name.update(cx, |v, cx| v.set_value("", w, cx));
+                },
+            )),
+        );
         let sample = col()
             .bg(rgb(c.area.bg))
             .rounded(px(8.))
@@ -123,7 +229,21 @@ impl Room {
             .gap(px(16.))
             .child(
                 panel(i)
-                    .child(strong(tr("代码块"), 18., i.text))
+                    .child(
+                        row()
+                            .child(strong(tr("代码块"), 18., i.text))
+                            .child(grow())
+                            .child(
+                                pill("reset-code", tr("重置"), i, false).on_click(cx.listener(
+                                    move |s, _, _, cx| {
+                                        s.profile(n, |p| p.syntax[dark as usize].code = None, cx);
+                                        if let Some(p) = &mut s.preferences {
+                                            p.picker = None;
+                                        }
+                                    },
+                                )),
+                            ),
+                    )
                     .child(choices)
                     .child(sample)
                     .child(p.color_grid(
@@ -153,8 +273,8 @@ impl Room {
                                     .rounded(px(6.)),
                             )
                             .child(grow())
-                            .when(v.inline.is_some(), |line| {
-                                line.child(pill("reset-inline", tr("还原颜色"), i, false).on_click(
+                            .map(|line| {
+                                line.child(pill("reset-inline", tr("重置"), i, false).on_click(
                                     cx.listener(move |s, _, _, cx| {
                                         s.profile(n, |p| p.syntax[dark as usize].inline = None, cx);
                                         if let Some(p) = &mut s.preferences {
@@ -172,6 +292,16 @@ impl Room {
                         i,
                         cx,
                     )),
+            )
+            .child(
+                panel(i)
+                    .child(explanation(
+                        tr("自定义代码主题"),
+                        tr("保存深浅两套代码块和行内代码样式，点击名称即可应用。"),
+                        i,
+                    ))
+                    .child(save)
+                    .child(custom),
             )
     }
     pub(super) fn callouts(&self, p: &mut Preferences, i: Ink, w: &mut Window, cx: &mut Cx) -> Div {
@@ -237,9 +367,62 @@ impl Room {
                 .border_color(rgb(fg))
                 .bg(rgb(bg))
                 .flex_1()
-                .child(strong(item.display_label().to_owned(), 16., fg))
                 .child(label(format!("[!{}]", item.key.to_uppercase()), 14., fg));
-            let mut header = row().gap(px(8.)).child(preview);
+            let default = builtins
+                .iter()
+                .find(|b| b.key == item.key)
+                .cloned()
+                .unwrap_or_else(|| {
+                    crate::domain::appearance::Callout::new(
+                        &item.key,
+                        &item.label,
+                        0x5264dc,
+                        0xb4c5ff,
+                    )
+                });
+            let mut header = row()
+                .gap(px(8.))
+                .child(
+                    strong(item.display_label().to_owned(), 16., i.text)
+                        .min_w_0()
+                        .truncate(),
+                )
+                .child(grow())
+                .child(
+                    tool(
+                        format!("export-callout-{k}"),
+                        "download",
+                        tr("导出提示块"),
+                        i,
+                    )
+                    .on_click(cx.listener(move |s, _, w, cx| {
+                        if let Some(item) =
+                            s.book.read(cx).config.profiles[n].callouts.get(k).cloned()
+                        {
+                            s.export_section(Payload::Callout(item), w, cx);
+                        }
+                    })),
+                )
+                .child(
+                    pill(format!("reset-callout-{k}"), tr("重置"), i, false).on_click(cx.listener(
+                        move |s, _, _, cx| {
+                            s.profile(
+                                n,
+                                |v| {
+                                    if let Some(c) =
+                                        v.callouts.iter_mut().find(|c| c.key == default.key)
+                                    {
+                                        c.colors[dark as usize] = default.colors[dark as usize];
+                                    }
+                                },
+                                cx,
+                            );
+                            if let Some(p) = &mut s.preferences {
+                                p.picker = None;
+                            }
+                        },
+                    )),
+                );
             if !builtins.iter().any(|d| d.key == item.key) {
                 header = header.child(
                     tool(
@@ -256,14 +439,19 @@ impl Room {
                     })),
                 );
             }
-            body = body.child(panel(i).child(header).child(p.color_grid(
-                &[
-                    (tr("文字"), Slot::Callout(k, false), fg),
-                    (tr("背景"), Slot::Callout(k, true), bg),
-                ],
-                i,
-                cx,
-            )));
+            body = body.child(
+                panel(i)
+                    .child(header)
+                    .child(preview.flex_none().w_full())
+                    .child(p.color_grid(
+                        &[
+                            (tr("文字"), Slot::Callout(k, false), fg),
+                            (tr("背景"), Slot::Callout(k, true), bg),
+                        ],
+                        i,
+                        cx,
+                    )),
+            );
         }
         body
     }

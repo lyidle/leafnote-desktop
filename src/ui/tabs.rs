@@ -78,7 +78,7 @@ impl Room {
                     self.set_view(View::Live, w, cx);
                 }
             }
-            Err(e) => self.msg(crate::i18n::user_error(&e), cx),
+            Err(e) => self.failure(crate::i18n::user_error(&e), cx),
         }
     }
     /// Register tab metadata in one pass. Selecting only the last item avoids a
@@ -120,7 +120,7 @@ impl Room {
             return;
         }
         let Ok(path) = storage::normal_path(&path) else {
-            self.msg(tr("无法打开文件"), cx);
+            self.failure(tr("无法打开文件").into(), cx);
             return;
         };
         if let Some(k) = self.tabs.iter().position(|tab| tab.path == path) {
@@ -192,6 +192,7 @@ impl Room {
                 |s, _, event: &editor::Action, w, cx| match event {
                     editor::Action::Gallery(at) => s.open_gallery(Some(*at), w, cx),
                     editor::Action::Message(text) => s.msg(text.clone(), cx),
+                    editor::Action::Failure(text) => s.failure(text.clone(), cx),
                     editor::Action::Link(link) => s.link(link, w, cx),
                     editor::Action::Command(cmd) => s.command(*cmd, w, cx),
                 },
@@ -223,9 +224,8 @@ impl Room {
             self.trim_tabs(cx);
         }
         if self.pending_close.is_some() {
-            if let Some(err) = &doc.read(cx).error {
+            if doc.read(cx).error.is_some() {
                 self.pending_close = None;
-                self.msg(err.to_string(), cx);
             } else {
                 self.finish_close(w, cx);
             }
@@ -330,7 +330,7 @@ impl Room {
                 self.gallery = None;
                 let id = cx.entity_id();
                 self.book.update(cx, |s, cx| {
-                    s.persist();
+                    s.persist(cx);
                     s.leave_sidebar(id, cx);
                     if !self.sticky {
                         s.main = None;
@@ -436,40 +436,38 @@ impl Room {
             return;
         };
         let name = source.file_stem().unwrap_or_default().to_string_lossy();
-        let Some(dest) = rfd::FileDialog::new()
-            .set_title(tr("另存副本"))
-            .set_directory(parent)
-            .add_filter("Markdown", &["md"])
-            .set_file_name(tf("{0} - 副本.md", &[&name]))
-            .save_file()
-        else {
-            return;
-        };
-        if dest.exists() {
-            self.msg(tr("为保护原文件，请使用尚未占用的文件名"), cx);
-            return;
-        }
         let value = data.text.clone();
-        self.activity = Some(tr("正在保存副本…").into());
-        cx.notify();
-        cx.spawn_in(w, async move |this, cx| {
-            let target = dest.clone();
-            let result = cx
-                .background_executor()
-                .spawn(async move { storage::file::write(&source, &target, &slice, &value) })
-                .await;
-            let _ = this.update_in(cx, |s, _, cx| {
-                s.activity = None;
-                match result {
-                    Ok(_) => {
-                        s.book.update(cx, |b, cx| b.refresh_entry(&dest, cx));
-                        s.msg(tr("已保存副本"), cx);
-                    }
-                    Err(e) => s.msg(crate::i18n::user_error(&e), cx),
+        picker::Picker::save(tr("另存副本"), tf("{0} - 副本.md", &[&name]))
+            .at(parent)
+            .new_only()
+            .pick(w, cx, move |s, dest, w, cx| {
+                if dest.exists() {
+                    s.msg(tr("为保护原文件，请使用尚未占用的文件名"), cx);
+                    return;
                 }
+                s.activity = Some(tr("正在保存副本…").into());
+                cx.notify();
+                cx.spawn_in(w, async move |this, cx| {
+                    let target = dest.clone();
+                    let result = cx
+                        .background_executor()
+                        .spawn(
+                            async move { storage::file::write(&source, &target, &slice, &value) },
+                        )
+                        .await;
+                    let _ = this.update_in(cx, |s, _, cx| {
+                        s.activity = None;
+                        match result {
+                            Ok(_) => {
+                                s.book.update(cx, |b, cx| b.refresh_entry(&dest, cx));
+                                s.msg(tr("已保存副本"), cx);
+                            }
+                            Err(e) => s.failure(crate::i18n::user_error(&e), cx),
+                        }
+                    });
+                })
+                .detach();
             });
-        })
-        .detach();
     }
     fn link(&mut self, link: &str, w: &mut Window, cx: &mut Cx) {
         let Some(note) = self.current_path() else {

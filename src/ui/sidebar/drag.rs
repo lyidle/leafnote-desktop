@@ -78,7 +78,7 @@ impl Render for Preview {
         let i = self.item.ink;
         let (symbol, action) =
             if self.item.state.insertion.get() == Some((w.mouse_position(), w.modifiers())) {
-                ("grip-vertical", tr("排序"))
+                ("", tr("排序"))
             } else if self.item.copies(w.modifiers()) {
                 ("copy", tr("复制"))
             } else {
@@ -102,7 +102,9 @@ impl Render for Preview {
             .border_1()
             .border_color(rgb(i.border))
             .gap(px(6.))
-            .child(icon(symbol, 15., i.highlight()))
+            .when(!symbol.is_empty(), |d| {
+                d.child(icon(symbol, 15., i.highlight()))
+            })
             .child(strong(action, 13., i.highlight()))
             .child(
                 label(name.into_owned(), 14., i.text)
@@ -171,6 +173,7 @@ impl Room {
         &self,
         item: Stateful<Div>,
         entry: &index::Entry,
+        slot: usize,
         layout: Layout,
         i: Ink,
         cx: &Cx,
@@ -192,13 +195,40 @@ impl Room {
             bounds: Default::default(),
         });
         let capture = target.clone();
+        let manual = target.manual;
+        let begin = self.sidebar.flip.clone();
+        let project = begin.clone();
+        let moving = target.clone();
         let hover = target.clone();
         item.on_prepaint(move |bounds, _, _| capture.bounds.set(bounds))
-            .on_drag(drag, |item, offset, _, cx| {
+            .on_drag(drag, move |item, offset, _, cx| {
+                if manual {
+                    begin.borrow_mut().begin(slot);
+                }
                 cx.new(|_| Preview {
                     item: item.clone(),
                     offset,
                 })
+            })
+            .on_drag_move::<LibraryDrag>(move |ev, w, cx| {
+                if !manual || !ev.bounds.contains(&ev.event.position) {
+                    return;
+                }
+                let zone = moving.zone(ev.drag(cx), w);
+                let mut flip = project.borrow_mut();
+                if let Some((from, current)) = flip.slots() {
+                    let dest = match zone {
+                        Zone::Before | Zone::After => {
+                            let pos = slot + usize::from(zone == Zone::After);
+                            pos - usize::from(from < pos)
+                        }
+                        _ => from,
+                    };
+                    if dest != current {
+                        flip.target(dest);
+                        w.refresh();
+                    }
+                }
             })
             .drag_over::<LibraryDrag>(move |v, drag, w, _| {
                 let zone = hover.zone(drag, w);
@@ -218,6 +248,7 @@ impl Room {
                 }
             })
             .on_drop(cx.listener(move |s, drag: &LibraryDrag, w, cx| {
+                s.sidebar.flip.borrow_mut().clear();
                 let zone = target.zone(drag, w);
                 match zone {
                     Zone::Inside => s.transfer(drag, &target.path, w, cx),
@@ -311,7 +342,7 @@ impl Room {
         });
         let task = match task {
             Ok(task) => task,
-            Err(e) => return self.msg(crate::i18n::user_error(&e), cx),
+            Err(e) => return self.failure(crate::i18n::user_error(&e), cx),
         };
         self.activity = Some(tr("正在复制…").into());
         cx.notify();
@@ -324,7 +355,7 @@ impl Room {
                         let name = path.file_name().unwrap_or_default().to_string_lossy();
                         s.msg(tf("已复制 · {0}", &[&name]), cx);
                     }
-                    Err(e) => s.msg(crate::i18n::user_error(&e), cx),
+                    Err(e) => s.failure(crate::i18n::user_error(&e), cx),
                 }
             });
         })

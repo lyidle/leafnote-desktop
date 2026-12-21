@@ -48,6 +48,8 @@ struct Wizard {
     existing: Vec<discovery::Existing>,
     remove: bool,
     selection: Removal,
+    #[cfg(target_os = "macos")]
+    release: links::Changes,
     force_delay: Option<Task<()>>,
     instance: Option<running::Instance>,
     step: Step,
@@ -141,7 +143,7 @@ pub fn show(remove: bool) -> Result<()> {
             if !activate {
                 crate::platform::background_window(w);
             }
-            let dark = system_dark(w);
+            let dark = setup_dark(w);
             ui::style::apply(Ink::from(PRESETS[0], dark), dark, cx);
             let window = cx.new(|cx| {
                 let wizard: WeakEntity<Wizard> = cx.weak_entity();
@@ -152,7 +154,7 @@ pub fn show(remove: bool) -> Result<()> {
                 })
                 .detach();
                 cx.observe_window_appearance(w, |_: &mut Wizard, w, cx| {
-                    let dark = system_dark(w);
+                    let dark = setup_dark(w);
                     ui::style::apply(Ink::from(PRESETS[0], dark), dark, cx);
                     cx.notify();
                 })
@@ -171,6 +173,8 @@ pub fn show(remove: bool) -> Result<()> {
                     existing: Vec::new(),
                     remove,
                     selection: Removal::default(),
+                    #[cfg(target_os = "macos")]
+                    release: Default::default(),
                     force_delay: None,
                     instance: None,
                     step: if remove { Step::Remove } else { Step::Welcome },
@@ -192,10 +196,10 @@ pub fn show(remove: bool) -> Result<()> {
                         let original = tag();
                         let title_before = language::title();
                         assert_eq!(title_before, tr(ui::NAME));
-                        let (selected, y) = if original == "en" {
-                            (Language::Japanese, 201.)
+                        let selected = if original == "en" {
+                            Language::Japanese
                         } else {
-                            (Language::English, 173.)
+                            Language::English
                         };
                         for name in [
                             "setup",
@@ -217,9 +221,17 @@ pub fn show(remove: bool) -> Result<()> {
                             "remove-selected",
                         ] {
                             if matches!(name, "setup-languages" | "remove-languages") {
-                                cx.update(|w, cx| ui::qa::tap(w, cx, 643., 80.)).unwrap();
+                                cx.update(|w, cx| ui::qa::tap_control("setup-language", w, cx))
+                                    .unwrap();
                             } else if matches!(name, "setup-selected" | "remove-selected") {
-                                cx.update(|w, cx| ui::qa::tap(w, cx, 604., y)).unwrap();
+                                cx.update(|w, cx| {
+                                    ui::qa::tap_control(
+                                        &format!("lang-{}", selected as usize),
+                                        w,
+                                        cx,
+                                    )
+                                })
+                                .unwrap();
                             } else if let Some(x) = match name {
                                 "integration" => Some(300.),
                                 "setup-normal" => Some(523.),
@@ -299,6 +311,8 @@ pub fn show(remove: bool) -> Result<()> {
                                     s.step = Step::Options;
                                     cx.notify();
                                 } else if name == "options" {
+                                    assert_eq!(s.spec.desktop, cfg!(windows));
+                                    assert_eq!(s.spec.menu, cfg!(windows));
                                     s.step = Step::Integration;
                                     cx.notify();
                                 } else if name == "integration" {
@@ -532,7 +546,7 @@ impl Wizard {
     }
 
     fn welcome(&self, i: Ink) -> Div {
-        let mut card = panel(i).gap(px(20.));
+        let mut card = panel(i).p(px(22.)).gap(px(23.));
         let features = [
             (
                 "book-open",
@@ -557,7 +571,13 @@ impl Wizard {
                 .gap(px(4.))
                 .child(strong(name, 16., i.text))
                 .child(label(body, 14., i.sub));
-            card = card.child(row().gap(px(14.)).child(Self::badge(glyph, i)).child(text));
+            card = card.child(
+                row()
+                    .py(px(4.))
+                    .gap(px(16.))
+                    .child(Self::badge(glyph, i))
+                    .child(text),
+            );
         }
         card
     }
@@ -636,6 +656,33 @@ impl Wizard {
             Step::Options => self.check_paths(w, cx),
             Step::Remove => {
                 w.blur(cx);
+                #[cfg(target_os = "macos")]
+                if self.selection.system {
+                    self.release = Default::default();
+                    self.step = Step::Checking;
+                    cx.spawn_in(w, async move |this, cx| {
+                        let status = links::inspect(cx.background_executor()).await;
+                        let _ = this.update_in(cx, |s, w, cx| {
+                            s.step = Step::Remove;
+                            match status {
+                                Ok(items) => s.replacements(
+                                    items
+                                        .into_iter()
+                                        .filter(|item| item.ours)
+                                        .map(|item| item.extensions)
+                                        .collect(),
+                                    w,
+                                    cx,
+                                ),
+                                Err(e) => s.error = Some(crate::i18n::user_error(&e)),
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .detach();
+                    cx.notify();
+                    return;
+                }
                 self.check_running(false, cx);
             }
             Step::Integration => {
@@ -716,9 +763,47 @@ impl Wizard {
         }
     }
 }
+fn setup_dark(w: &Window) -> bool {
+    #[cfg(all(feature = "qa", debug_assertions))]
+    if std::env::var_os("LEAFNOTE_QA_DARK_SETUP").is_some() {
+        return true;
+    }
+    system_dark(w)
+}
+
+impl Wizard {
+    // Only a fresh install follows these four stages. Maintenance and
+    // upgrading have their own choices, with no path or startup steps.
+    fn progress(&self, i: Ink) -> Option<Div> {
+        if self.remove || !self.existing.is_empty() {
+            return None;
+        }
+        let stage = match self.step {
+            Step::Welcome => 1,
+            Step::Options | Step::Checking => 2,
+            Step::Integration | Step::Busy => 3,
+            Step::Finished => 4,
+            _ => return None,
+        };
+        Some(
+            row()
+                .flex_shrink_0()
+                .gap(px(12.))
+                .child(label(format!("{stage} / 4"), 13., i.sub))
+                .child(row().gap(px(5.)).children((1..=4).map(|index| {
+                    div()
+                        .rounded_full()
+                        .w(px(24.))
+                        .h(px(4.))
+                        .bg(rgb(if index <= stage { i.accent } else { i.border }))
+                }))),
+        )
+    }
+}
+
 impl Render for Wizard {
     fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
-        let dark = system_dark(w);
+        let dark = setup_dark(w);
         let i = Ink::from(PRESETS[0], dark);
         let bar = Self::chrome(i);
         let opacity = self.transition.opacity(self.step, w, cx);
@@ -732,6 +817,7 @@ impl Render for Wizard {
             .px(px(32.))
             .py(px(20.))
             .gap(px(16.))
+            .flex_shrink_0()
             .child(brand(i, 54.))
             .child(
                 col()
@@ -755,7 +841,8 @@ impl Render for Wizard {
         let mut actions = row()
             .h(px(68.))
             .flex_shrink_0()
-            .px(px(30.))
+            .px(px(32.))
+            .children(self.progress(i))
             .gap(px(10.))
             .bg(rgb(i.paper))
             .border_t_1()
@@ -823,7 +910,7 @@ impl Render for Wizard {
             } else {
                 i
             };
-            let mut proceed = button("proceed", next, "", tone, true).min_w(px(73.));
+            let mut proceed = button("proceed", next, "", tone, true).min_w(px(82.));
             if self.step == Step::Options {
                 // Keep a just-typed parent intact until submission. Otherwise
                 // mouse-down blur can hide the normalized folder before review.
@@ -842,7 +929,11 @@ impl Render for Wizard {
         }
         let mut layout = col()
             .size_full()
-            .bg(rgb(i.bg))
+            .bg(linear_gradient(
+                135.,
+                linear_color_stop(rgb(i.tint()), 0.),
+                linear_color_stop(rgb(i.bg), 0.78),
+            ))
             .font_family(font::FAMILY)
             .text_color(rgb(i.text))
             .text_size(px(15.))
@@ -869,6 +960,6 @@ impl Render for Wizard {
         if self.saving_language {
             actions = actions.opacity(0.55);
         }
-        layout.child(actions)
+        layout.child(actions).child(crate::ui::popup::layer(w, cx))
     }
 }

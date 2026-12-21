@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::popup::MenuHint as _;
 
 impl Room {
     pub(in crate::ui) fn sidebar_view(
@@ -94,36 +95,45 @@ impl Room {
             cwd.display().to_string()
         };
         let location = location
-            .tooltip(move |w, cx| component::tooltip::Tooltip::new(details.clone()).build(w, cx))
-            .context_menu(move |m, _, _| {
+            .menu_hint(move |w, cx| component::tooltip::Tooltip::new(details.clone()).build(w, cx))
+            .on_mouse_down(MouseButton::Right, move |e, w, cx| {
+                cx.stop_propagation();
                 let open = weak.clone();
                 let home = weak.clone();
                 let p = path.clone();
-                let m = m.item(PopupMenuItem::new(tr("在系统中打开此文件夹")).on_click(
-                    move |_, _, cx| {
+                let mut rows = vec![popup::Item::new(
+                    "reveal-folder",
+                    "folder-open",
+                    tr("在系统中打开此文件夹"),
+                    move |_, cx| {
                         let _ =
                             open.update(cx, |s, cx| s.result(platform::reveal(&p, true), "", cx));
                     },
-                ));
+                )];
                 if nested {
-                    m.item(
-                        PopupMenuItem::new(tr("返回笔记库根目录")).on_click(move |_, w, cx| {
+                    rows.push(popup::Item::new(
+                        "top-folder",
+                        "arrow-up",
+                        tr("返回笔记库根目录"),
+                        move |w, cx| {
                             let _ = home.update(cx, |s, cx| {
                                 s.enter_folder(s.book.read(cx).folder.clone(), w, cx)
                             });
-                        }),
-                    )
+                        },
+                    ));
                 } else if !sticky {
-                    m.item(
-                        PopupMenuItem::new(tr("返回默认笔记库")).on_click(move |_, w, cx| {
+                    rows.push(popup::Item::new(
+                        "home-folder",
+                        "book-open",
+                        tr("返回默认笔记库"),
+                        move |w, cx| {
                             let _ = home.update(cx, |s, cx| {
                                 s.switch_folder(s.book.read(cx).store.notes.clone(), w, cx)
                             });
-                        }),
-                    )
-                } else {
-                    m
+                        },
+                    ));
                 }
+                popup::open(e.position, rows, i.menu(), w, cx)
             });
         let mut title = row()
             .h(px(if sticky { 44. } else { 54. }))
@@ -162,8 +172,7 @@ impl Room {
         if !sticky {
             title = title.child(
                 self.command_button("side-new", "square-pen", Cmd::New, i, cx)
-                    .size(action_size)
-                    .bg(rgb(i.paper)),
+                    .size(action_size),
             );
         }
         let mut search_mode = tool(
@@ -200,7 +209,7 @@ impl Room {
             .child(icon("search", 16., i.sub))
             .child(
                 grow().child(
-                    Input::new(search_input)
+                    crate::ui::popup::field(search_input)
                         .aria_label(search_label)
                         .appearance(false)
                         .cleanable(true)
@@ -249,10 +258,10 @@ impl Room {
             let list = uniform_list(
                 "files",
                 count.div_ceil(layout.columns),
-                move |range, _, cx| {
+                move |range, w, cx| {
                     view.update(cx, |s, cx| {
                         range
-                            .map(|line| s.sidebar_row(line, layout, i, cx))
+                            .map(|line| s.sidebar_row(line, layout, i, w, cx))
                             .collect::<Vec<_>>()
                     })
                 },

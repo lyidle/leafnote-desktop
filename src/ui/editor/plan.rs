@@ -188,19 +188,8 @@ impl Plan {
                 }
             }
             Kind::Callout => {
-                let key = r
-                    .layers()
-                    .last()
-                    .and_then(|l| l.key.as_deref())
-                    .unwrap_or("");
-                let name = theme
-                    .profile
-                    .callouts
-                    .iter()
-                    .find(|c| c.key.eq_ignore_ascii_case(key))
-                    .map_or(if key.is_empty() { tr("类型") } else { key }, |c| {
-                        c.display_label()
-                    });
+                // Type names are settings labels. Only author text and the editable marker
+                // belong in a document. Never insert a localized title on empty lines.
                 if view == View::Live
                     && let Some(range) = r.callout_key(s)
                 {
@@ -209,16 +198,8 @@ impl Plan {
                         parts.push(Piece::literal(s, r.range.start..marker, Token::Marker));
                     }
                     parts.push(Piece::literal(s, marker..at, Token::Plain));
-                    if r.body(s).is_empty() {
-                        parts.push(Piece::label(format!(" {name}"), at..at, Token::Plain));
-                    }
                 } else {
-                    let caption = if r.body(s).is_empty() {
-                        format!("◆ {name}")
-                    } else {
-                        "◆ ".into()
-                    };
-                    parts.push(Piece::label(caption, r.range.start..at, Token::Plain));
+                    parts.push(Piece::label("◆ ", r.range.start..at, Token::Plain));
                 }
             }
             Kind::Code(language) => {

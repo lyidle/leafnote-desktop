@@ -43,7 +43,7 @@ impl Room {
                             } else if app {
                                 match platform::notices::project() {
                                     Ok(text) => Some((true, text.into())),
-                                    Err(e) => return s.msg(crate::i18n::user_error(&e), cx),
+                                    Err(e) => return s.failure(crate::i18n::user_error(&e), cx),
                                 }
                             } else {
                                 Some((false, font::LICENSE.into()))
@@ -73,10 +73,16 @@ impl Room {
             )
             .child(
                 button("export-notices", tr("导出全部"), "file-text", i, false).on_click(
-                    cx.listener(|s, _, _, cx| match platform::notices::export() {
-                        Ok(true) => s.msg(tr("已导出许可与声明"), cx),
-                        Ok(false) => {}
-                        Err(e) => s.msg(crate::i18n::user_error(&e), cx),
+                    cx.listener(|_, _, w, cx| {
+                        picker::Picker::save(tr("导出全部许可"), "LeafNote-LICENSES.txt")
+                            .new_only()
+                            .pick(w, cx, |s, file, _, cx| {
+                                s.result(
+                                    platform::notices::export(&file),
+                                    tr("已导出许可与声明"),
+                                    cx,
+                                )
+                            })
                     }),
                 ),
             ),
@@ -107,7 +113,7 @@ impl Room {
                                 std::process::Command::new(exe).arg("--uninstall").spawn()
                             }) {
                                 Ok(_) => s.close_window(w, cx),
-                                Err(e) => s.msg(
+                                Err(e) => s.failure(
                                     tf("无法启动卸载向导 · {0}", &[&i18n::Message::from_io(&e)]),
                                     cx,
                                 ),

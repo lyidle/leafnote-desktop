@@ -1,0 +1,12 @@
+zh-CN	en	ja
+全局快捷键	Global shortcuts	グローバルショートカット
+应用内快捷键	App shortcuts	アプリ内ショートカット
+显示或隐藏主窗口	Show or hide the main window	メインウィンドウの表示切替
+显示或隐藏全部便签	Show or hide all sticky notes	すべての付箋の表示切替
+快捷键格式无效	Invalid shortcut	ショートカットの形式が無効です
+系统无法注册 {0}，请更换快捷键	The system could not register {0}. Choose a different shortcut.	{0} をシステムに登録できません。別のキーに変更してください
+系统占用，当前仅在应用内可用	Already in use. Available in this app only.	使用中のためアプリ内でのみ利用できます
+应用在后台时也可用。红框表示系统占用，点击重新录制。	Available in the background. Click a red outline to replace a shortcut already in use.	バックグラウンドでも使用できます。赤枠のキーは使用中です。クリックして再設定できます
+点击快捷键录制，按 Esc 取消。冲突时保留原快捷键。	Click to record a shortcut. Esc cancels. Conflicts keep your previous shortcut.	クリックして記録し、Esc で中止します。競合時は元の設定が維持されます
+清空全部	Clear all	すべて解除
+将清空应用内和全局快捷键。可通过“恢复默认”重新启用。	Clear all in-app and global shortcuts? You can restore the defaults later.	アプリ内とグローバルのショートカットをすべて解除します。後から既定の設定に戻せます。

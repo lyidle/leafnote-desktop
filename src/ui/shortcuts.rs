@@ -6,6 +6,54 @@ use crate::domain::{
 use crate::i18n::tr;
 use component::input;
 
+pub(super) fn global(book: &Entity<Session>, cmd: Cmd, cx: &mut App) {
+    if let Some((weak, w)) = book.read(cx).main.clone()
+        && cx.active_window() == Some(w)
+        && weak
+            .update(cx, |s, cx| {
+                if let Some(record) = s.preferences.as_ref().and_then(|p| p.record) {
+                    let key = s.book.read(cx).config.keys.key(cmd).to_owned();
+                    s.assign(record, key, cx);
+                    return true;
+                }
+                false
+            })
+            .unwrap_or(false)
+    {
+        return;
+    }
+    match cmd {
+        Cmd::NewSticky => launch(book.clone(), true, vec![], None, cx),
+        Cmd::ToggleMain => {
+            if let Some((weak, win)) = book.read(cx).main.clone()
+                && weak.upgrade().is_some()
+                && win
+                    .update(cx, |_, w, cx| tray::set_shown(w, !tray::shown(w), cx))
+                    .is_ok()
+            {
+                return;
+            }
+            launch(book.clone(), false, vec![], None, cx);
+        }
+        Cmd::ToggleStickies => {
+            let windows: Vec<_> = book
+                .read(cx)
+                .stickies
+                .iter()
+                .filter(|(v, _)| v.upgrade().is_some())
+                .map(|(_, w)| *w)
+                .collect();
+            let shown = windows
+                .iter()
+                .any(|win| win.update(cx, |_, w, _| tray::shown(w)).unwrap_or(false));
+            for win in windows {
+                let _ = win.update(cx, |_, w, cx| tray::set_shown(w, !shown, cx));
+            }
+        }
+        _ => {}
+    }
+}
+
 fn native(cmd: Cmd) -> Option<Box<dyn gpui_kit::Action>> {
     Some(match cmd {
         Cmd::Undo => Box::new(input::Undo),
@@ -20,7 +68,7 @@ fn native(cmd: Cmd) -> Option<Box<dyn gpui_kit::Action>> {
 impl Room {
     pub(super) fn key_event(&mut self, event: &KeystrokeEvent, w: &mut Window, cx: &mut Cx) {
         use gpui_kit::component::WindowExt;
-        if w.has_active_dialog(cx) {
+        if w.has_active_dialog(cx) || popup::active(w, cx) {
             return;
         }
         self.dock_key(w, cx);
@@ -69,7 +117,18 @@ impl Room {
             .config
             .keys
             .lookup(&key, self.gallery.is_some());
-        if action == Some(Cmd::Dismiss) {
+        if let Some(cmd) = action.filter(|c| c.global()) {
+            consume(w, cx);
+            if !native_keys::registered(cmd, cx) {
+                let book = self.book.clone();
+                cx.defer(move |cx| global(&book, cmd, cx));
+            }
+            return;
+        }
+        // Escape is still the dialog cancel key when the user has removed all app shortcuts.
+        if action == Some(Cmd::Dismiss)
+            || (self.dialog.is_some() && k.key == "escape" && !m.modified())
+        {
             if self.gallery.is_some() {
                 self.end_gallery(w, cx);
             } else if self.dialog.is_some() {
@@ -199,7 +258,7 @@ impl Room {
                     e.insert(&items.join("\n"), w, cx);
                 });
             }
-            Err(e) => self.msg(crate::i18n::user_error(&e), cx),
+            Err(e) => self.failure(crate::i18n::user_error(&e), cx),
             _ => {}
         }
     }
@@ -211,6 +270,10 @@ impl Room {
         }
         match c {
             New => self.create(None, w, cx),
+            ToggleMain | ToggleStickies => {
+                let book = self.book.clone();
+                cx.defer(move |cx| global(&book, c, cx));
+            }
             NewSticky => launch(self.book.clone(), true, vec![], None, cx),
             Main => {
                 if self.sticky {
@@ -258,13 +321,9 @@ impl Room {
                 }
             }
             Folder if !self.sticky => {
-                if let Some(path) = rfd::FileDialog::new()
-                    .set_title(tr("选择笔记文件夹"))
-                    .set_directory(&self.book.read(cx).folder)
-                    .pick_folder()
-                {
-                    self.switch_folder(path, w, cx);
-                }
+                picker::Picker::folder(tr("选择笔记文件夹"))
+                    .at(&self.book.read(cx).folder)
+                    .pick(w, cx, |s, path, w, cx| s.switch_folder(path, w, cx));
             }
             Refresh => self.book.update(cx, |s, cx| s.refresh_if_listed(cx)),
             Save => {
@@ -279,16 +338,20 @@ impl Room {
             SaveAs => self.save_copy(w, cx),
             InsertImage => {
                 if let Some(note) = self.current_path() {
-                    let picker = rfd::FileDialog::new()
-                        .set_title(tr("插入图片链接，原文件保留在原处"))
-                        .add_filter(tr("图片"), crate::markdown::media::IMAGE_TYPES);
-                    let picker = match note.parent() {
-                        Some(dir) => picker.set_directory(dir),
-                        None => picker,
+                    let picker = picker::Picker::open(
+                        tr("插入图片链接，原文件保留在原处"),
+                        crate::markdown::media::IMAGE_TYPES,
+                    );
+                    let picker = if let Some(dir) = note.parent() {
+                        picker.at(dir)
+                    } else {
+                        picker
                     };
-                    if let Some(paths) = picker.pick_files() {
-                        self.insert_images(&paths, w, cx);
-                    }
+                    picker.many(w, cx, move |s, paths, w, cx| {
+                        if s.current_path().as_ref() == Some(&note) {
+                            s.insert_images(&paths, w, cx);
+                        }
+                    });
                 }
             }
             Rename | Reveal => {
@@ -396,13 +459,7 @@ impl Room {
                             p.typography.size = match c {
                                 Larger => (size + 1).min(42),
                                 Smaller => (size - 1).max(12),
-                                _ => {
-                                    if target == 1 {
-                                        Profile::sticky().typography.size
-                                    } else {
-                                        Profile::default().typography.size
-                                    }
-                                }
+                                _ => Profile::default().typography.size,
                             };
                         })
                     },

@@ -51,7 +51,7 @@ pub struct Session {
     pub scanning: bool,
     pub deleting: Option<PathBuf>,
     pub copying: bool,
-    pub error: Option<Message>,
+    pub stickies: Vec<(WeakEntity<Room>, AnyWindowHandle)>,
     pub main: Option<(WeakEntity<Room>, AnyWindowHandle)>,
     pub serial: u64,
     pub hints: Arc<Index>,
@@ -83,6 +83,7 @@ impl Session {
             store,
             config,
             folder,
+            stickies: vec![],
             main: None,
             entries: Default::default(),
             listed: false,
@@ -98,7 +99,6 @@ impl Session {
             cache_flush: None,
             watcher: None,
             indexed: false,
-            error: None,
             registry: HashMap::new(),
             scan: Default::default(),
             settings_dirty: missing,
@@ -112,21 +112,52 @@ impl Session {
     pub fn set_auto_save(&mut self, on: bool, cx: &mut Context<Self>) {
         self.update_config(|cfg| cfg.auto_save = on, cx);
         if on {
-            let docs = self.registry.values().cloned().collect::<Vec<_>>();
-            cx.defer(move |cx| {
-                for doc in docs {
-                    let _ = doc.update(cx, |doc, cx| doc.schedule(cx));
-                }
-            });
+            self.schedule_docs(cx);
         }
     }
-    pub fn persist(&mut self) {
-        if !self.settings_dirty {
-            return;
+    fn schedule_docs(&self, cx: &mut Context<Self>) {
+        let docs = self.registry.values().cloned().collect::<Vec<_>>();
+        cx.defer(move |cx| {
+            for doc in docs {
+                let _ = doc.update(cx, |doc, cx| doc.schedule(cx));
+            }
+        });
+    }
+    /// The caller has validated, reserved global shortcuts and saved the
+    /// exact candidate. Cancel older debounced saves before notifying views.
+    pub(in crate::ui) fn installed(&mut self, next: Settings, cx: &mut Context<Self>) {
+        let reorder = self.config.sort != next.sort
+            || self.config.descending != next.descending
+            || self.config.manual != next.manual;
+        let auto = !self.config.auto_save && next.auto_save;
+        if self.config.allow_remote != next.allow_remote {
+            self.cache_generation += 1;
         }
-        match self.store.save(&self.config) {
-            Ok(()) => self.settings_dirty = false,
-            Err(e) => self.error = Some(Message::from_error(&e).context("无法保存设置 · {0}")),
+        self.config = next;
+        self.flush = None;
+        self.settings_dirty = false;
+        if auto {
+            self.schedule_docs(cx);
+        }
+        if reorder {
+            self.resort(cx);
+            cx.emit(Listing::Sort);
+        }
+        cx.notify();
+    }
+    pub(super) fn save_pending(&mut self) -> Result<(), Message> {
+        if self.settings_dirty {
+            self.store.save(&self.config).map_err(|e| {
+                maintenance::record(&self.store.root, maintenance::Event::Error);
+                Message::from_error(&e).context("无法保存设置 · {0}")
+            })?;
+            self.settings_dirty = false;
+        }
+        Ok(())
+    }
+    pub fn persist(&mut self, cx: &mut Context<Self>) {
+        if let Err(err) = self.save_pending() {
+            super::failure::show(err.to_string(), cx);
         }
     }
     pub fn changed(&mut self, cx: &mut Context<Self>) {
@@ -136,12 +167,7 @@ impl Session {
             cx.background_executor()
                 .timer(Duration::from_millis(350))
                 .await;
-            let _ = this.update(cx, |s, cx| {
-                s.persist();
-                if s.error.is_some() {
-                    cx.notify();
-                }
-            });
+            let _ = this.update(cx, |s, cx| s.persist(cx));
         }));
         cx.notify();
     }
@@ -271,7 +297,7 @@ impl Session {
                     }
                     Err(e) => {
                         maintenance::record(&s.store.root, maintenance::Event::ScanFailed);
-                        s.error = Some(Message::from_error(&e));
+                        super::failure::show(crate::i18n::user_error(&e), cx);
                         cx.notify();
                     }
                 }
@@ -340,7 +366,8 @@ impl Session {
                 });
                 if let Err(e) = result {
                     maintenance::record(&s.store.root, maintenance::Event::IndexFailed);
-                    s.error = Some(Message::from_error(&e).context("无法更新索引 · {0}"));
+                    let error = Message::from_error(&e).context("无法更新索引 · {0}");
+                    super::failure::show(error.to_string(), cx);
                 }
                 cx.notify();
             });
@@ -374,7 +401,8 @@ impl Session {
                 });
                 if let Err(err) = result {
                     maintenance::record(&s.store.root, maintenance::Event::CacheFailed);
-                    s.error = Some(Message::from_error(&err).context("无法写入索引 · {0}"));
+                    let error = Message::from_error(&err).context("无法写入索引 · {0}");
+                    super::failure::show(error.to_string(), cx);
                     cx.notify();
                 }
             });
@@ -453,10 +481,11 @@ impl Session {
         self.cache_flush = None;
         Arc::make_mut(&mut self.hints).forget(&paths);
         if let Err(e) = maintenance::clean(&self.store.root, false) {
-            self.error = Some(Message::from_error(&e));
+            maintenance::record(&self.store.root, maintenance::Event::CacheFailed);
+            super::failure::show(crate::i18n::user_error(&e), cx);
         }
         maintenance::record(&self.store.root, maintenance::Event::Removed);
-        self.persist();
+        self.persist(cx);
         self.refresh_if_listed(cx);
         cx.emit(Removed(paths));
     }
@@ -658,6 +687,7 @@ impl Note {
                             &s.session.read(cx).store.root,
                             maintenance::Event::LoadFailed,
                         );
+                        super::failure::show(crate::i18n::user_error(&e), cx);
                         s.error = Some(Message::from_error(&e));
                         cx.emit(Change::State);
                     }
@@ -743,6 +773,7 @@ impl Note {
                             maintenance::Event::SaveFailed,
                         );
                         s.pending = None;
+                        super::failure::show(crate::i18n::user_error(&e), cx);
                         s.error = Some(Message::from_error(&e));
                         cx.emit(Change::State);
                     }

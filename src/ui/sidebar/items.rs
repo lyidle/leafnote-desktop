@@ -1,6 +1,8 @@
 //! Both layouts virtualize rows. A grid row builds only the visible cards,
 //! including a final partial row with the same column widths.
 use super::*;
+use crate::domain::appearance::blend;
+use crate::ui::popup::MenuHint as _;
 use index::{Entry, Kind};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -20,7 +22,9 @@ impl Layout {
         } else {
             1
         };
-        let height = if tiles {
+        let height = if tiles && sticky {
+            72
+        } else if tiles {
             102
         } else if sticky {
             41
@@ -83,7 +87,17 @@ fn details(entry: &Entry, search: Option<&Path>, tile: bool) -> String {
 }
 
 impl Room {
-    pub(super) fn sidebar_row(&self, line: usize, layout: Layout, i: Ink, cx: &Cx) -> Div {
+    pub(super) fn sidebar_row(
+        &self,
+        line: usize,
+        layout: Layout,
+        i: Ink,
+        w: &mut Window,
+        cx: &Cx,
+    ) -> Div {
+        if !cx.has_active_drag() {
+            self.sidebar.flip.borrow_mut().clear();
+        }
         let mut strip = row()
             .w_full()
             .h(px(layout.height as f32))
@@ -94,8 +108,51 @@ impl Room {
         for column in 0..layout.columns {
             let k = line * layout.columns + column;
             let mut cell = grow();
-            if let Some(entry) = self.sidebar.item(k, self.book.read(cx)) {
-                cell = cell.child(self.library_item(k, entry, layout, i, cx));
+            let book = self.book.read(cx);
+            let idx = self.sidebar.flip.borrow().projected(k);
+            if let Some(original) = self.sidebar.item(k, book)
+                && let Some(entry) = self.sidebar.item(idx, book)
+            {
+                let width = self
+                    .sidebar
+                    .scroll
+                    .0
+                    .borrow()
+                    .base_handle
+                    .bounds()
+                    .size
+                    .width;
+                let stride = point(
+                    (width - px(if layout.tiles { 12. } else { 9. })) / layout.columns as f32,
+                    px(layout.height as f32),
+                );
+                let shift = self.sidebar.flip.borrow_mut().offset(
+                    entry.path.clone(),
+                    k,
+                    layout.columns,
+                    stride,
+                    w,
+                    cx,
+                );
+                let placeholder = self
+                    .sidebar
+                    .flip
+                    .borrow()
+                    .slots()
+                    .is_some_and(|(_, to)| k == to);
+                let card = div()
+                    .relative()
+                    .w_full()
+                    .top(shift.y)
+                    .left(shift.x)
+                    .when(placeholder, |d| d.opacity(0.20))
+                    .child(self.library_item(idx, entry, layout, i, cx));
+                let slot = div()
+                    .w_full()
+                    .h(px(layout.height as f32))
+                    .id(("file-slot", k))
+                    .child(card);
+                cell = cell.child(self.draggable(slot, original, k, layout, i, cx));
             }
             strip = strip.child(cell);
         }
@@ -109,7 +166,6 @@ impl Room {
             .h(px(28.))
             .px(px(1.))
             .rounded(px(6.))
-            .bg(rgb(i.hover()))
             .invisible()
             .group_hover("library-item", |v| v.visible());
         for (id, glyph, name) in [
@@ -146,7 +202,6 @@ impl Room {
             i.sub
         };
         let filtered = self.sidebar.result.is_some();
-        let manual = book.config.sort == Sort::Manual && !filtered;
         let glyph = match entry.kind {
             Kind::Folder => "folder",
             Kind::Note => "file-text",
@@ -167,6 +222,14 @@ impl Room {
             layout.tiles,
         );
         let mut target = hit(format!("file-{k}"), i)
+            .hover(move |s| {
+                let c = if selected {
+                    blend(i.tint(), i.accent, 7)
+                } else {
+                    blend(i.bg, i.accent, 8)
+                };
+                s.bg(rgb(c))
+            })
             .group("library-item")
             .relative()
             .w_full()
@@ -174,7 +237,7 @@ impl Room {
             .aria_label(label_text.clone())
             .justify_start()
             .px(px(9.));
-        let mut actions = self.item_actions(k, path, i, cx);
+        let actions_top;
         if layout.tiles {
             let tip = path
                 .strip_prefix(&book.folder)
@@ -191,8 +254,10 @@ impl Room {
                 .rounded(px(9.))
                 .border_color(rgb(if selected { i.accent } else { i.border }))
                 .bg(rgb(if self.sticky { i.bg } else { i.paper }))
-                .tooltip(move |w, cx| component::tooltip::Tooltip::new(tip.clone()).build(w, cx))
-                .child(icon(glyph, 24., brush).mb(px(4.)))
+                .menu_hint(move |w, cx| component::tooltip::Tooltip::new(tip.clone()).build(w, cx))
+                .when(!self.sticky, |v| {
+                    v.child(icon(glyph, 24., brush).mb(px(4.)))
+                })
                 .child(name.w_full().line_height(px(20.)))
                 .child(
                     label(detail, 12., i.sub)
@@ -200,41 +265,28 @@ impl Room {
                         .truncate()
                         .line_height(px(17.)),
                 );
-            if manual && book.config.browser.manual_drag {
-                target = target.child(
-                    div()
-                        .absolute()
-                        .right(px(7.))
-                        .top(px(9.))
-                        .group_hover("library-item", |v| v.invisible())
-                        .child(icon("grip-vertical", 14., i.sub)),
-                );
-            }
-            actions = actions.top(px(5.));
+            actions_top = 5.;
         } else {
             let h = (layout.height - 3) as f32;
             target = target.gap(px(8.)).h(px(h));
-            if manual && book.config.browser.manual_drag {
-                target = target.child(icon("grip-vertical", 13., i.sub));
+            if !self.sticky {
+                target = target.child(icon(glyph, 17., brush));
             }
-            target = target.child(icon(glyph, 17., brush));
             if self.sticky {
-                target = target.child(name.flex_1()).child(
-                    label(detail, 13., i.sub)
-                        .max_w(px(172.))
-                        .truncate()
-                        .group_hover("library-item", |v| v.invisible()),
-                );
+                target = target
+                    .child(name.flex_1())
+                    .child(label(detail, 13., i.sub).max_w(relative(0.48)).truncate());
             } else {
                 target = target.child(
                     col()
                         .min_w_0()
                         .flex_1()
+                        .group_hover("library-item", |v| v.pr(px(50.)))
                         .child(name)
                         .child(label(detail, 12., i.sub).truncate()),
                 );
             }
-            actions = actions.top(px((h - 28.) / 2.));
+            actions_top = (h - 28.) / 2.;
         }
         if selected {
             target = target.bg(rgb(i.tint()));
@@ -243,15 +295,23 @@ impl Room {
         let menu_path = path.clone();
         let weak = cx.weak_entity();
         let item = target
-            .child(actions)
+            .when(!self.sticky, |v| {
+                v.child(self.item_actions(k, path, i, cx).top(px(actions_top)))
+            })
             .on_click(cx.listener(move |s, _, w, cx| {
                 s.sidebar.dir.cursor = None;
                 s.browse(go.clone(), w, cx);
             }));
-        self.draggable(item, entry, layout, i, cx)
-            .context_menu(move |m, _, _| {
-                Self::path_menu(m, weak.clone(), menu_path.clone(), None, !filtered)
-            })
-            .into_any_element()
+        item.on_mouse_down(MouseButton::Right, move |e, w, cx| {
+            cx.stop_propagation();
+            popup::open(
+                e.position,
+                Self::path_menu(weak.clone(), menu_path.clone(), None, !filtered),
+                i.menu(),
+                w,
+                cx,
+            );
+        })
+        .into_any_element()
     }
 }

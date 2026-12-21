@@ -158,6 +158,28 @@ impl Wizard {
             .child(force)
     }
 
+    #[cfg(target_os = "macos")]
+    pub(super) fn replacements(
+        &mut self,
+        mut groups: Vec<links::Extensions>,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        let Some(group) = groups.pop() else {
+            self.check_running(false, cx);
+            return;
+        };
+        ui::picker::Picker::open(
+            crate::i18n::tf("为 {0} 选择其他默认应用", &[&links::label(&group)]),
+            &["app"],
+        )
+        .at("/Applications")
+        .pick(w, cx, move |s, path, w, cx| {
+            s.release.release.extend_from_slice(&group);
+            s.release.replacements.push((group, path));
+            s.replacements(groups, w, cx);
+        });
+    }
     pub(super) fn check_running(&mut self, force: bool, cx: &mut Cx) {
         if self.locked() || self.force_delay.is_some() {
             return;
@@ -193,6 +215,8 @@ impl Wizard {
         };
         let spec = self.spec.clone();
         let selection = self.selection;
+        #[cfg(target_os = "macos")]
+        let release = self.release.clone();
         let displayed = self.profile.clone().unwrap_or_default();
         self.error = None;
         self.step = Step::Checking;
@@ -240,7 +264,15 @@ impl Wizard {
                     {
                         return;
                     }
-                    deploy::uninstall(spec, selection, displayed, cx.background_executor()).await
+                    deploy::uninstall(
+                        spec,
+                        selection,
+                        displayed,
+                        #[cfg(target_os = "macos")]
+                        release,
+                        cx.background_executor(),
+                    )
+                    .await
                 }
             };
             let _ = this.update(cx, |s, cx| {

@@ -173,7 +173,7 @@ impl Room {
         )));
         self.focus.focus(w, cx);
         self.notice = None;
-        self.clear_reveal(w);
+        self.dissolve(w, cx);
         cx.notify();
     }
 
@@ -187,7 +187,7 @@ impl Room {
             return false;
         }
         self.focus.focus(w, cx);
-        self.clear_reveal(w);
+        self.dissolve(w, cx);
         self.notice = None;
         cx.notify();
         true

@@ -24,100 +24,134 @@ impl Room {
     }
 
     pub(super) fn pick_external(&mut self, w: &mut Window, cx: &mut Cx) {
-        let dialog = rfd::FileDialog::new()
-            .set_title(tr("打开笔记"))
-            .set_directory(self.sidebar_folder(cx))
-            .add_filter(tr("Markdown · 纯文本"), index::EXTENSIONS);
+        let picker = picker::Picker::open(
+            format!("{}  ·  {}", tr("打开笔记"), tr("Markdown · 纯文本")),
+            index::EXTENSIONS,
+        )
+        .at(self.sidebar_folder(cx));
         if self.sticky {
-            if let Some(path) = dialog.pick_file() {
-                self.browse(path, w, cx);
-            }
-        } else if let Some(paths) = dialog.pick_files() {
-            self.open_many(paths, w, cx);
+            picker.pick(w, cx, |s, path, w, cx| s.browse(path, w, cx));
+        } else {
+            picker.many(w, cx, |s, paths, w, cx| s.open_many(paths, w, cx));
         }
     }
 
     pub(super) fn path_menu(
-        mut menu: PopupMenu,
         view: WeakEntity<Self>,
         path: PathBuf,
         tab: Option<usize>,
         can_reorder: bool,
-    ) -> PopupMenu {
-        let item = |name: &'static str, action: Rc<ItemAction>| {
-            let path = path.clone();
-            let handle = view.clone();
-            PopupMenuItem::new(name).on_click(move |_, w, cx| {
-                let _ = handle.update(cx, |s, cx| action(s, path.clone(), w, cx));
-            })
-        };
+    ) -> Vec<popup::Item> {
+        let item =
+            |id: &'static str, icon: &'static str, name: &'static str, action: Rc<ItemAction>| {
+                let path = path.clone();
+                let handle = view.clone();
+                popup::Item::new(id, icon, name, move |w, cx| {
+                    let _ = handle.update(cx, |s, cx| action(s, path.clone(), w, cx));
+                })
+            };
+        let mut rows = vec![];
         let folder = path.is_dir();
         let note = !folder && index::supported(&path);
         if tab.is_none() && (folder || note) {
-            menu = menu.item(item(tr("打开"), Rc::new(|s, p, w, cx| s.browse(p, w, cx))));
+            rows.push(item(
+                "path-open",
+                if folder { "folder-open" } else { "file-text" },
+                tr("打开"),
+                Rc::new(|s, p, w, cx| s.browse(p, w, cx)),
+            ));
         }
         if note {
-            menu = menu.item(item(
+            rows.push(item(
+                "path-sticky",
+                "sticky-note",
                 tr("用新便签打开"),
                 Rc::new(|s, p, _, cx| launch(s.book.clone(), true, vec![p], None, cx)),
             ));
         }
         if folder {
-            menu = menu
-                .item(item(
-                    tr("在此新建笔记"),
-                    Rc::new(|s, p, w, cx| s.create(Some(p), w, cx)),
-                ))
-                .item(item(
-                    tr("新建子文件夹"),
-                    Rc::new(|s, p, w, cx| s.new_folder(p, w, cx)),
-                ));
+            rows.push(item(
+                "path-note",
+                "file-plus",
+                tr("在此新建笔记"),
+                Rc::new(|s, p, w, cx| s.create(Some(p), w, cx)),
+            ));
+            rows.push(item(
+                "path-folder",
+                "folder-plus",
+                tr("新建子文件夹"),
+                Rc::new(|s, p, w, cx| s.new_folder(p, w, cx)),
+            ));
         }
-        menu = menu
-            .separator()
-            .item(item(
-                tr("重命名…"),
-                Rc::new(|s, p, w, cx| s.rename(p, w, cx)),
-            ))
-            .item(item(
-                Cmd::Reveal.label(),
-                Rc::new(|s, p, _, cx| s.result(platform::reveal(&p, false), "", cx)),
-            ))
-            .item(item(
-                tr("复制路径"),
-                Rc::new(|s, p, _, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(p.display().to_string()));
-                    s.msg(tr("已复制路径"), cx);
-                }),
-            ));
+        let rename = item(
+            "path-name",
+            "pencil",
+            tr("重命名…"),
+            Rc::new(|s, p, w, cx| s.rename(p, w, cx)),
+        );
+        rows.push(if rows.is_empty() {
+            rename
+        } else {
+            rename.separate()
+        });
+        rows.push(item(
+            "path-reveal",
+            "external-link",
+            Cmd::Reveal.label(),
+            Rc::new(|s, p, _, cx| s.result(platform::reveal(&p, false), "", cx)),
+        ));
+        rows.push(item(
+            "path-copy",
+            "copy",
+            tr("复制路径"),
+            Rc::new(|s, p, _, cx| {
+                cx.write_to_clipboard(ClipboardItem::new_string(p.display().to_string()));
+                s.msg(tr("已复制路径"), cx);
+            }),
+        ));
         if let Some(k) = tab {
-            menu = menu.separator().item(item(
-                tr("关闭页签"),
-                Rc::new(move |s, _, w, cx| s.close_tab(k, w, cx)),
-            ));
+            rows.push(
+                item(
+                    "path-close",
+                    "x",
+                    tr("关闭页签"),
+                    Rc::new(move |s, p, w, cx| {
+                        if s.tabs.get(k).is_some_and(|t| t.path == p) {
+                            s.close_tab(k, w, cx);
+                        }
+                    }),
+                )
+                .separate(),
+            );
         } else if can_reorder {
-            for (text, up) in [
-                (tr("自定义顺序 · 上移"), true),
-                (tr("自定义顺序 · 下移"), false),
+            for (id, icon, label, up) in [
+                ("path-up", "arrow-up", tr("自定义顺序 · 上移"), true),
+                ("path-down", "arrow-down", tr("自定义顺序 · 下移"), false),
             ] {
-                menu = menu.item(item(
-                    text,
+                rows.push(item(
+                    id,
+                    icon,
+                    label,
                     Rc::new(move |s, p, _, cx| s.move_item(&p, up, cx)),
                 ));
             }
         }
-        menu.separator().item(
+        rows.push(
             item(
+                "path-delete",
+                "trash",
                 tr("永久删除…"),
                 Rc::new(|s, p, w, cx| s.request_removal(p, w, cx)),
             )
-            .danger(),
-        )
+            .danger()
+            .separate(),
+        );
+        rows
     }
     pub(super) fn request_removal(&mut self, path: PathBuf, w: &mut Window, cx: &mut Cx) {
         let book = self.book.read(cx);
         if let Err(e) = book.store.protect_anchor(&path) {
-            self.msg(crate::i18n::user_error(&e), cx);
+            self.failure(crate::i18n::user_error(&e), cx);
             return;
         }
         if book.protected(&path, cx) {
@@ -145,7 +179,7 @@ impl Room {
                         s.dialog = Some(Dialog::Delete(plan));
                         s.focus.focus(w, cx);
                     }
-                    Err(e) => s.msg(crate::i18n::user_error(&e), cx),
+                    Err(e) => s.failure(crate::i18n::user_error(&e), cx),
                 }
                 cx.notify();
             });

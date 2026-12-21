@@ -175,7 +175,7 @@ impl Room {
         if self.dock.motion.is_none()
             && let Err(e) = dock::clip(w, saved, *next, true)
         {
-            self.msg(e.to_string(), cx);
+            self.failure(e.to_string(), cx);
             return;
         }
         *slot = next;
@@ -238,7 +238,7 @@ impl Room {
         if anchor.frame != now.frame {
             if let Err(e) = dock::snap(w, now, anchor) {
                 self.dock.anchor = None;
-                self.msg(e.to_string(), cx);
+                self.failure(e.to_string(), cx);
                 return;
             }
             self.queue_dock(LEAVE, true, w, cx);
@@ -272,7 +272,7 @@ impl Room {
                 self.clear_reveal(w);
                 self.start_motion(true, w, cx);
             }
-            Err(e) => self.msg(e.to_string(), cx),
+            Err(e) => self.failure(e.to_string(), cx),
         }
     }
 
@@ -309,7 +309,7 @@ impl Room {
         let shape = grip.at_progress(anchor.frame, t);
         if let Err(e) = dock::clip(w, saved, shape, parked) {
             self.finish_unfold(w, cx);
-            self.msg(e.to_string(), cx);
+            self.failure(e.to_string(), cx);
             return;
         }
         d.progress = t;
@@ -332,7 +332,7 @@ impl Room {
         };
         self.dock.motion = None;
         if let Err(e) = dock::expand(w, saved) {
-            self.msg(e.to_string(), cx);
+            self.failure(e.to_string(), cx);
             return;
         }
         self.dock.folded = None;

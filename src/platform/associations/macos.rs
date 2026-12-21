@@ -144,17 +144,12 @@ pub(super) async fn request(exe: &Path, changes: &Changes) -> Result<String> {
         if !autoreleasepool(|_| status(app, group.clone()))?.ours {
             continue;
         }
-        let path = rfd::AsyncFileDialog::new()
-            .set_directory("/Applications")
-            .set_title(crate::i18n::tf(
-                "为 {0} 选择其他默认应用",
-                &[&label(&group)],
-            ))
-            .add_filter(crate::i18n::tr("应用程序"), &["app"])
-            .pick_file()
-            .await
+        let path = changes
+            .replacements
+            .iter()
+            .find(|(exts, _)| exts == &group)
+            .map(|(_, path)| path)
             .context(crate::i18n::tr("已取消，保留原有打开方式"))?
-            .path()
             .canonicalize()?;
         ensure!(
             path != app

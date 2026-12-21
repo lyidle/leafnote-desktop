@@ -18,6 +18,8 @@ pub type Extensions = Vec<&'static str>;
 pub struct Changes {
     pub bind: Extensions,
     pub release: Extensions,
+    #[cfg(target_os = "macos")]
+    pub replacements: Vec<(Extensions, PathBuf)>,
 }
 
 impl Changes {

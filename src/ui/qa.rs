@@ -171,21 +171,24 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
         ]
     };
     cx.spawn_in(w, async move |this, cx| {
+        if !sticky {
+            cx.update(|_, cx| super::tray::capture(dest(), cx))
+                .unwrap()
+                .await;
+        }
         use crate::i18n::Language;
         let original = i18n::tag();
-        let (picked, menu_y) = if original == "en" {
-            (Language::Japanese, 132.)
+        let picked = if original == "en" {
+            Language::Japanese
         } else {
-            (Language::English, 105.)
+            Language::English
         };
         for &name in names {
             // Drive the real palette controls inside this hidden window.
             let _ = cx.update(|w, cx| match name {
                 "title-languages" | "sticky-languages" => tap_control("title-language", w, cx),
                 "title-language-selected" | "sticky-language-selected" => {
-                    let button = cx.global::<positions::Positions>().0
-                        [&w.window_handle().window_id()]["title-language"];
-                    scene::tap(w, cx, f32::from(button.center().x) - 32., menu_y);
+                    tap_control(&format!("lang-{}", picked as usize), w, cx);
                 }
                 "color-picker" => {
                     w.draw(cx).clear(cx);
@@ -244,6 +247,50 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                 {
                     return;
                 }
+            }
+            if name == "welcome" {
+                cx.update(|w, cx| {
+                    super::reveal::samples::rapid_switch(
+                        &this.upgrade().unwrap(),
+                        &dest(),
+                        w,
+                        cx,
+                        |w, cx| tap_control("theme", w, cx),
+                    );
+                })
+                .unwrap();
+            }
+            if matches!(name, "live" | "sticky-picker") {
+                let sort = this
+                    .update(cx, |s, cx| {
+                        let cfg = &s.book.read(cx).config;
+                        let old = (cfg.sort, cfg.descending);
+                        s.sort_by(crate::storage::index::Sort::Manual, false, cx);
+                        old
+                    })
+                    .unwrap();
+                cx.update(|w, cx| {
+                    w.draw(cx).clear(cx);
+                    let bounds = cx.global::<positions::Positions>().0
+                        [&w.window_handle().window_id()]["file-1"];
+                    w.simulate_mouse_move(bounds.center(), cx);
+                    w.draw(cx).clear(cx);
+                    w.draw(cx).clear(cx);
+                    let file = if sticky {
+                        "sticky-file-hover.png"
+                    } else {
+                        "file-hover.png"
+                    };
+                    w.render_to_image()
+                        .unwrap()
+                        .save(dest().join(file))
+                        .unwrap();
+                    w.simulate_mouse_move(point(px(12.), px(10.)), cx);
+                })
+                .unwrap();
+                this.update(cx, |s, cx| s.sort_by(sort.0, sort.1, cx))
+                    .unwrap();
+                cx.update(|w, cx| w.draw(cx).clear(cx)).unwrap();
             }
             let step = this.update_in(cx, move |s, w, cx| {
                 let frame = w.render_to_image().expect("render a window");
@@ -345,7 +392,7 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                     }
                     "language-switch" => {
                         use crate::i18n::Language;
-                        s.book.update(cx, |b, _| b.persist());
+                        s.book.update(cx, |b, cx| b.persist(cx));
                         let book = s.book.read(cx);
                         let bytes = fs::read(book.store.root.join("settings.json")).unwrap();
                         let saved = serde_json::from_slice::<Settings>(&bytes).unwrap();
@@ -452,7 +499,7 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
     .detach();
 }
 
-fn tap_control(id: &str, w: &mut Window, cx: &mut App) {
+pub(crate) fn tap_control(id: &str, w: &mut Window, cx: &mut App) {
     let at = cx.global::<positions::Positions>().0[&w.window_handle().window_id()][id].center();
     scene::tap(w, cx, f32::from(at.x), f32::from(at.y));
 }

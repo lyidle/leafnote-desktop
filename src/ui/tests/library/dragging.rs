@@ -186,7 +186,9 @@ fn settings_persist_and_change_drag_actions_in_sticky_and_main(cx: &mut TestAppC
     main.click("library-view-Tiles");
     main.click("manual-drag");
     main.click("drag-copy");
+    main.click("prefs-Keys");
     main.click("drag-modifier-Shift");
+    main.click("prefs-Library");
     main.click("sort-trigger");
     main.click("sort-choice-type");
     main.click("leave-settings");
@@ -201,7 +203,7 @@ fn settings_persist_and_change_drag_actions_in_sticky_and_main(cx: &mut TestAppC
     assert_eq!(options(&mut sticky), cfg);
     assert!(sticky.get(|s, _| s.sidebar.columns()) > 2);
     assert_eq!(main.get(|s, cx| s.book.read(cx).config.sort), Sort::Name);
-    main.act(|s, _, cx| s.book.update(cx, |b, _| b.persist()));
+    main.act(|s, _, cx| s.book.update(cx, |b, cx| b.persist(cx)));
     let profile = main.get(|s, cx| s.book.read(cx).store.root.clone());
     let saved: crate::domain::settings::Settings =
         serde_json::from_slice(&fs::read(profile.join("settings.json")).unwrap()).unwrap();
@@ -348,4 +350,59 @@ fn directory_drag_copies_subtree_and_moves_loaded_note_as_a_unit(cx: &mut TestAp
     );
     assert!(archive.join("A/湖.md").is_file());
     assert_eq!(current(&mut d), note);
+}
+
+#[gpui_kit::test]
+fn manual_sidebar_offsets_move_on_screen_and_reverse_without_a_jump(cx: &mut TestAppContext) {
+    use crate::ui::flip::FRAME;
+    let mut d = Desk::new(cx, false);
+    let root = root(&mut d);
+    for i in 0..6 {
+        fs::write(root.join(format!("{i}.md")), "sample").unwrap();
+    }
+    d.click("side-refresh");
+    d.act(|s, _, cx| s.sort_by(Sort::Manual, false, cx));
+    let before = ordered(&mut d);
+    let start = d.bounds("file-1").center();
+    let origin = d.bounds("file-2").top();
+    let low = d.bounds("file-4");
+    let high = d.bounds("file-0");
+    let dest = point(low.center().x, low.bottom() - px(6.));
+    let back = point(high.center().x, high.top() + px(6.));
+    let left = MouseButton::Left;
+    let frame = std::time::Instant::now();
+    // Most Desk tests disable motion so order checks settle at once.
+    d.window.update(|_, cx| cx.set_reduce_motion(false));
+    FRAME.set(Some(frame));
+    d.window
+        .simulate_mouse_down(start, left, Default::default());
+    d.window
+        .simulate_mouse_move(point(start.x + px(9.), start.y), left, Default::default());
+    d.draw();
+    d.window.simulate_mouse_move(dest, left, Default::default());
+    d.draw();
+    let y = d.bounds("file-2").top();
+    assert!(
+        (y - origin).abs() < px(1.),
+        "jump on first frame {y:?} {origin:?}"
+    );
+    FRAME.set(Some(frame + std::time::Duration::from_millis(55)));
+    d.draw();
+    let mid = d.bounds("file-2").top();
+    assert!(
+        mid < origin - px(5.) && mid > origin - low.size.height + px(4.),
+        "mid {origin:?} {mid:?}"
+    );
+    d.window.simulate_mouse_move(back, left, Default::default());
+    d.draw();
+    let y = d.bounds("file-2").top();
+    assert!((y - mid).abs() < px(1.), "jump on reverse {y:?} {mid:?}");
+    assert_eq!(ordered(&mut d), before);
+    FRAME.set(None);
+    d.window.update(|_, cx| cx.set_reduce_motion(true));
+    d.window.simulate_mouse_up(back, left, Default::default());
+    d.draw();
+    let mut expected = before;
+    expected.swap(0, 1);
+    assert_eq!(ordered(&mut d), expected);
 }

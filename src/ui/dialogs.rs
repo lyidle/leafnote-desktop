@@ -13,6 +13,7 @@ pub(super) enum Dialog {
     Clear(bool),
     ChangeData(PathBuf),
     ResetKeys,
+    ClearKeys,
 }
 impl Room {
     pub(super) fn dismiss(&mut self, w: &mut Window, cx: &mut Cx) {
@@ -48,7 +49,7 @@ impl Room {
         let plan = match Rename::inspect(&book.folder, &path, &book.store.root, external) {
             Ok(plan) => plan,
             Err(e) => {
-                self.msg(crate::i18n::user_error(&e), cx);
+                self.failure(crate::i18n::user_error(&e), cx);
                 return;
             }
         };
@@ -120,7 +121,11 @@ impl Room {
                     cx,
                 );
             }
-            Dialog::ResetKeys => self.config(|cfg| cfg.keys = Default::default(), cx),
+            Dialog::ResetKeys | Dialog::ClearKeys => {
+                if let Err(e) = self.reset_keys(matches!(d, Dialog::ClearKeys), cx) {
+                    self.failure(e.to_string(), cx);
+                }
+            }
             Dialog::ChangeData(parent) => {
                 let result = self.book.update(cx, |b, cx| {
                     anyhow::ensure!(storage::normal_path(&parent)? == parent, tr("路径已改变"));
@@ -237,7 +242,7 @@ impl Room {
                 (
                     tr("同步窗口样式？"),
                     tf(
-                        "{0}。将覆盖目标窗口的配色、排版和默认阅读方式。{1}明暗模式单独控制。",
+                        "{0}。将复制配色、文字间距、提示块和代码样式。{1}打开模式保持独立，笔记内容不变。",
                         &[&direction, &detail],
                     ),
                     tr("确认同步"),
@@ -265,6 +270,12 @@ impl Room {
                 tr("清除"),
                 true,
             ),
+            Dialog::ClearKeys => (
+                tr("清空全部"),
+                tr("将清空应用内和全局快捷键。可通过“恢复默认”重新启用。").into(),
+                tr("清空全部"),
+                true,
+            ),
             Dialog::ResetKeys => (
                 tr("恢复默认快捷键？"),
                 tr("所有自定义快捷键将被重置。").into(),
@@ -290,7 +301,7 @@ impl Room {
             );
         }
         if let Dialog::Rename(_, field) | Dialog::Folder(_, field) = d {
-            body = body.child(Input::new(field));
+            body = body.child(crate::ui::popup::field(field));
         }
         let mut footer = row().flex_shrink_0().gap(px(8.));
         if let Dialog::Unsaved(closing) = d {

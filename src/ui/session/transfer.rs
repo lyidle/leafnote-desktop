@@ -119,7 +119,7 @@ impl Session {
         }
         self.config.renamed(old, &new);
         self.settings_dirty = true;
-        self.persist();
+        self.persist(cx);
         maintenance::record(&self.store.root, log);
         cx.emit(Renamed {
             old: old.to_owned(),

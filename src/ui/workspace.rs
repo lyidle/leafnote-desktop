@@ -1,6 +1,7 @@
 use super::*;
 use crate::domain::appearance::blend;
 use crate::i18n::tr;
+use crate::ui::popup::MenuHint as _;
 
 mod bars;
 
@@ -12,11 +13,12 @@ impl Room {
         let title = path.display().to_string();
         let weak = cx.weak_entity();
         let mut d = hit(format!("tab-{k}"), i)
+            .hover(move |s| s.bg(rgb(i.hover())))
             .px(px(8.))
             .gap(px(6.))
             .h(px(34.))
             .w(tab.width() - px(3.))
-            .tooltip(move |w, cx| component::tooltip::Tooltip::new(title.clone()).build(w, cx))
+            .menu_hint(move |w, cx| component::tooltip::Tooltip::new(title.clone()).build(w, cx))
             .child(icon(
                 "file-text",
                 14.,
@@ -47,8 +49,15 @@ impl Room {
                 cx.listener(move |s, _, w, cx| s.close_tab(k, w, cx)),
             )
             .on_click(cx.listener(move |s, _, w, cx| s.activate(k, w, cx)))
-            .context_menu(move |m, _, _| {
-                Self::path_menu(m, weak.clone(), path.clone(), Some(k), false)
+            .on_mouse_down(MouseButton::Right, move |e, w, cx| {
+                cx.stop_propagation();
+                popup::open(
+                    e.position,
+                    Self::path_menu(weak.clone(), path.clone(), Some(k), false),
+                    i.menu(),
+                    w,
+                    cx,
+                );
             });
         row().w(tab.width()).h(px(42.)).child(item)
     }
@@ -181,6 +190,7 @@ impl Room {
         ] {
             let shortcut = book.config.keys.key(cmd);
             let mut item = hit(id, i)
+                .hover(move |s| s.bg(rgb(i.hover())))
                 .w_full()
                 .justify_start()
                 .pl(px(14.))
@@ -202,6 +212,7 @@ impl Room {
                 let file = path.clone();
                 card = card.child(
                     hit(format!("recent-{k}"), i)
+                        .hover(move |s| s.bg(rgb(i.hover())))
                         .h(px(29.))
                         .px(px(6.))
                         .gap(px(9.))
@@ -369,11 +380,7 @@ impl Render for Room {
                     .child(panel(i).child(label(text.clone(), 16., i.text))),
             );
         }
-        let error = self.book.read(cx).error.as_ref().map(ToString::to_string);
-        if let Some(notice) = error
-            .as_ref()
-            .or_else(|| self.notice.as_ref().map(|(s, _)| s))
-        {
+        if let Some((notice, _)) = &self.notice {
             layout = layout.child(
                 row()
                     .absolute()
@@ -395,10 +402,6 @@ impl Render for Room {
                             .child(icon("x", 14., i.paper))
                             .cursor_pointer()
                             .on_click(cx.listener(|s, _, _, cx| {
-                                s.book.update(cx, |b, cx| {
-                                    b.error = None;
-                                    cx.notify();
-                                });
                                 s.notice = None;
                                 cx.notify();
                             })),
@@ -411,6 +414,6 @@ impl Render for Room {
         if let Some(overlay) = self.dock_transition(i, w, cx) {
             layout = layout.child(overlay);
         }
-        layout
+        layout.child(popup::layer(w, cx))
     }
 }

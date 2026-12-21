@@ -1,4 +1,5 @@
 mod library;
+pub mod transfer;
 
 use super::{
     appearance::{Mode, Profile},
@@ -95,8 +96,8 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language: Default::default(),
-            profiles: [Profile::default(), Profile::sticky()],
-            sync: false,
+            profiles: Default::default(),
+            sync: true,
             sync_mode: true,
             auto_hide: true,
             grip: GripSize::default(),
@@ -127,7 +128,9 @@ impl Settings {
         for p in &mut self.profiles {
             p.normalize();
         }
-        if self.sync_mode {
+        if self.sync {
+            self.copy_from(0);
+        } else if self.sync_mode {
             self.profiles[1].mode = self.profiles[0].mode;
         }
     }
@@ -202,6 +205,8 @@ impl Settings {
     }
     pub fn copy_from(&mut self, target: usize) {
         let mut copy = self.profiles[target].clone();
+        // A document can open in a different view even with linked styling.
+        copy.view = self.profiles[1 - target].view;
         if !self.sync_mode {
             copy.mode = self.profiles[1 - target].mode;
         }
@@ -280,8 +285,23 @@ mod tests {
         }
     }
     #[test]
-    fn independent_copy_and_live_sync() {
+    fn linked_styles_leave_open_modes_independent() {
         let mut s = Settings::default();
+        assert!(s.sync && s.sync_mode);
+        let t = &s.profiles[0].typography;
+        assert!(t.page.linked && t.callout.linked && t.inline.linked);
+        s.change_profile(1, |p| p.view = crate::domain::appearance::View::Edit);
+        s.change_profile(0, |p| p.typography.size = 22);
+        s.normalize();
+        assert_ne!(s.profiles[0].view, s.profiles[1].view);
+        assert_eq!(s.profiles[1].typography.size, 22);
+    }
+    #[test]
+    fn independent_copy_and_live_sync() {
+        let mut s = Settings {
+            sync: false,
+            ..Default::default()
+        };
         s.change_profile(1, |p| p.typography.size = 25);
         assert_ne!(s.profiles[0].typography.size, 25);
         s.copy_from(1);

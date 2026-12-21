@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::popup::MenuHint as _;
 use component::Sizable;
 
 impl Picker {
@@ -102,11 +103,11 @@ impl Picker {
                 cell = cell.child(label(channel, 12., i.sub));
             }
             if invalid {
-                cell = cell.tooltip(|w, cx| {
+                cell = cell.menu_hint(|w, cx| {
                     component::tooltip::Tooltip::new(tr("颜色值超出范围或格式有误")).build(w, cx)
                 });
             }
-            let input = Input::new(field)
+            let input = crate::ui::popup::field(field)
                 .aria_label(if hex {
                     tr("六位十六进制颜色")
                 } else {

@@ -49,6 +49,28 @@ impl FileLinks {
         self.rows = Some(rows);
         self.error = None;
     }
+    pub(super) fn stage(&mut self, selected: &[String]) {
+        self.edits.clear();
+        for row in self.rows.iter().flatten() {
+            let on = row
+                .extensions
+                .iter()
+                .any(|e| selected.iter().any(|v| v == e));
+            if row.ours != on {
+                self.edits.insert(row.extensions[0], on);
+            }
+        }
+    }
+    pub(super) fn selected(&self) -> Option<Vec<String>> {
+        Some(
+            self.rows
+                .as_ref()?
+                .iter()
+                .filter(|r| self.checked(r))
+                .flat_map(|r| r.extensions.iter().map(|s| s.to_string()))
+                .collect(),
+        )
+    }
     fn changes(&self) -> Changes {
         let mut changes = Changes::default();
         for row in self.rows.iter().flatten() {
@@ -100,10 +122,16 @@ impl Room {
                     .filter(|p| p.page == Page::Associations)
                 {
                     match result {
-                        Ok(rows) => p.links.receive(rows),
+                        Ok(rows) => {
+                            p.links.receive(rows);
+                            if let Some(wanted) = p.pending_links.take() {
+                                p.links.stage(&wanted);
+                            }
+                        }
                         Err(e) => {
-                            p.links.error =
-                                Some(tf("读取失败 · {0}", &[&crate::i18n::user_error(&e)]))
+                            let message = tf("读取失败 · {0}", &[&crate::i18n::user_error(&e)]);
+                            p.links.error = Some(message.clone());
+                            s.failure(message, cx);
                         }
                     }
                     cx.notify();
@@ -111,6 +139,36 @@ impl Room {
             });
         }));
         cx.notify();
+    }
+
+    fn request_links(&mut self, changes: Changes, _w: &mut Window, cx: &mut Cx) {
+        #[cfg(target_os = "macos")]
+        if let Some(row) = self
+            .preferences
+            .as_ref()
+            .and_then(|p| p.links.rows.as_ref())
+            .and_then(|rows| {
+                rows.iter().find(|r| {
+                    r.ours
+                        && r.extensions.iter().any(|e| changes.release.contains(e))
+                        && !changes.replacements.iter().any(|(k, _)| *k == r.extensions)
+                })
+            })
+        {
+            let group = row.extensions.clone();
+            picker::Picker::open(
+                tf("为 {0} 选择其他默认应用", &[&links::label(&group)]),
+                &["app"],
+            )
+            .at("/Applications")
+            .pick(_w, cx, move |s, path, w, cx| {
+                let mut next = changes;
+                next.replacements.push((group, path));
+                s.request_links(next, w, cx);
+            });
+            return;
+        }
+        self.change_links(Change::Request(changes), cx)
     }
 
     fn change_links(&mut self, change: Change, cx: &mut Cx) {
@@ -139,7 +197,10 @@ impl Room {
             };
             let _ = this.update(cx, |s, cx| {
                 s.activity = None;
-                s.msg(result.unwrap_or_else(|e| crate::i18n::user_error(&e)), cx);
+                match result {
+                    Ok(done) => s.msg(done, cx),
+                    Err(e) => s.failure(crate::i18n::user_error(&e), cx),
+                }
                 s.refresh_links(cx);
             });
         })
@@ -169,9 +230,9 @@ impl Room {
             if changed.is_empty() {
                 save = save.opacity(0.45).cursor_default();
             } else {
-                save = save.on_click(cx.listener(move |s, _, _, cx| {
-                    s.change_links(Change::Request(changed.clone()), cx)
-                }));
+                save = save.on_click(
+                    cx.listener(move |s, _, w, cx| s.request_links(changed.clone(), w, cx)),
+                );
             }
             header = header.child(save);
         }

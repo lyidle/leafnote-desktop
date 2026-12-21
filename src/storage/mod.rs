@@ -88,6 +88,9 @@ pub struct Store {
     profile_lock: Option<fs::File>,
 }
 impl Store {
+    pub fn mark_running(&self) -> bool {
+        crate::incident::mark(&self.root, &self._lock)
+    }
     pub fn open(root: PathBuf) -> Result<(Self, Settings)> {
         Self::open_for(root, &env::current_exe()?)
     }
@@ -101,18 +104,8 @@ impl Store {
             .then(|| location::lock(&root))
             .transpose()?;
         maintenance::validate_existing(&root)?;
-        let path = root.join("settings.json");
-        let mut settings: Settings = if location::regular(&path)? {
-            ensure!(
-                path.metadata()?.len() < 16 * 1024 * 1024,
-                Message::new("设置文件过大，请先备份并检查设置")
-            );
-            serde_json::from_slice(&fs::read(&path)?).with_context(|| {
-                Message::value("无法读取设置，原文件已保留 · {0}", path.display())
-            })?
-        } else {
-            Settings::default()
-        };
+        let mut settings = Self::read_settings(&root)
+            .inspect_err(|_| maintenance::record(&root, maintenance::Event::Error))?;
         settings.normalize();
         // A portable profile may have been moved or cloned. A user-level
         // registration tied to the old executable cannot start this copy.
@@ -140,6 +133,21 @@ impl Store {
             },
             settings,
         ))
+    }
+    fn read_settings(root: &Path) -> Result<Settings> {
+        let path = root.join("settings.json");
+        let settings = if location::regular(&path)? {
+            ensure!(
+                path.metadata()?.len() < 16 * 1024 * 1024,
+                Message::new("设置文件过大，请先备份并检查设置")
+            );
+            serde_json::from_slice(&fs::read(&path)?).with_context(|| {
+                Message::value("无法读取设置，原文件已保留 · {0}", path.display())
+            })?
+        } else {
+            Settings::default()
+        };
+        Ok(settings)
     }
     pub fn save(&self, settings: &Settings) -> Result<()> {
         file::atomic_write(
@@ -306,6 +314,7 @@ mod tests {
         assert!(Store::open(root.clone()).is_err());
         s.remember(new_note(&store.notes, false)?);
         assert_ne!(s.recent[0], new_note(&store.notes, false)?);
+        s.sync = false;
         s.profiles[1].typography.gap = 27;
         store.save(&s)?;
         drop(store);

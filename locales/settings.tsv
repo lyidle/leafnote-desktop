@@ -1,11 +1,9 @@
 zh-CN	en	ja
-通用	General	一般
 主题配色	Theme colors	テーマカラー
 文字与间距	Text & spacing	文字と余白
 提示块	Callouts	コールアウト
 代码样式	Code style	コードの書式
 快捷键	Shortcuts	ショートカット
-数据与索引	Data & index	データと索引
 文件关联	File types	関連付け
 文件与拖拽	File handling	ファイル操作
 关于墨页	About	アプリ情報
@@ -20,7 +18,6 @@ zh-CN	en	ja
 编辑和实时预览中自动补全括号，可用标记包裹选中文本。	In Edit and Live preview, close brackets automatically and wrap selected text in Markdown markers.	編集とライブプレビューで閉じ括弧を自動入力します。選択した文字を記号で囲むこともできます。
 允许网络图片	Allow remote images	リモート画像を許可
 打开后，显示图片时会向图片所在的网站发出请求。本地图片不受影响。	Displaying a remote image sends a request to its host site. Local images are unaffected.	有効にすると、画像の表示時に配信元のサイトへリクエストを送信します。ローカル画像には影響しません。
-笔记文件夹	Notes folder	ノートフォルダー
 复制到便签	Copy to sticky note	付箋にコピー
 复制到主窗口	Copy to main window	メインウィンドウにコピー
 联动样式	Link styles	スタイルを連動
@@ -36,7 +33,6 @@ zh-CN	en	ja
 {0}–{1} px，从屏幕边缘向内延伸的距离。	{0}–{1} px. How far the strip extends from the edge of the screen.	{0}～{1} px。画面の端から内側に向かう長さです。
 恢复默认尺寸	Reset size	標準サイズに戻す
 同步明暗	Sync modes	明暗を同期
-还原颜色	Reset colors	配色をリセット
 颜色格式	Color format	カラーフォーマット
 色相	Hue	色相
 饱和度与亮度	Saturation and brightness	彩度と明度
@@ -78,19 +74,11 @@ Catppuccin	Catppuccin	Catppuccin
 四边联动	Link all sides	四辺を連動
 分别调整	Adjust separately	個別に調整
 联动时采用上边距的值。按住 Shift 点击加减，每次调整 5 像素。	Linking applies the top value to all sides. Hold Shift and click + or − to adjust by 5 pixels at a time.	連動すると上の値が四辺に適用されます。Shift を押しながら ＋ または − をクリックすると、5 ピクセルずつ調整できます。
-检测通过  ·  {0}  已绑定「{1}」	Test passed  ·  {0}  is assigned to “{1}”	テスト成功  ·  {0}  は「{1}」に割り当てられています
-{0}  当前绑定「{1}」	{0}  is assigned to “{1}”	{0}  は現在「{1}」に割り当てられています
-{0}  尚未分配	{0}  is unassigned	{0}  は未割り当てです
-已清除快捷键	Shortcut cleared	ショートカットを解除しました
-已更新快捷键	Shortcut updated	ショートカットを更新しました
-请按键检测…	Press keys to test…	テストするキーを押す…
 请按新快捷键…	Press a new shortcut…	新しいキーを押す…
 未绑定	Unassigned	未割り当て
 点击录制	Click to record	クリックで記録
-检测	Test	テスト
 重置为 {0}	Reset to {0}	{0} に戻す
 搜索命令或快捷键	Search commands or shortcuts	コマンドやショートカットを検索
-点击录制后按下新组合键。检测只检查按键，不执行命令。按 Esc 取消。	Click a shortcut and press a new key combination. Test checks the keys without running the command. Press Esc to cancel.	ショートカット欄をクリックし、新しいキーの組み合わせを押します。「テスト」ではコマンドを実行せずに割り当てを確認できます。Esc でキャンセルします。
 没有匹配的命令	No matching commands	該当するコマンドはありません
 文件位置	File locations	ファイルの場所
 选择文件夹	Choose folder	フォルダーを選択
@@ -154,3 +142,5 @@ LXGW WenKai Regular 1.530  ·  SIL Open Font License 1.1	LXGW WenKai Regular 1.5
 卸载向导	Uninstall wizard	アンインストール
 请先完成文件操作、保存笔记并关闭其他窗口	Finish file operations, save your notes and close other windows first.	先にファイル操作を完了し、ノートを保存してほかのウィンドウを閉じてください。
 无法启动卸载向导 · {0}	Couldn’t start the uninstall wizard · {0}	アンインストールウィザードを起動できません · {0}
+{0}。将复制配色、文字间距、提示块和代码样式。{1}打开模式保持独立，笔记内容不变。	{0}. This copies the palette, typography, callouts and code styles. {1}Opening modes stay separate. Your notes are unchanged.	{0}。配色、文字と間隔、コールアウト、コードのスタイルをコピーします。{1}開くモードは個別のままで、ノートの内容は変わりません。
+外观设置	Appearance	外観

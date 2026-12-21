@@ -1,10 +1,12 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod domain;
 mod i18n;
+mod incident;
 mod installer;
 mod markdown;
 #[cfg(test)]
 mod metrics;
+mod native_report;
 mod packed;
 mod platform;
 mod storage;
@@ -27,15 +29,20 @@ fn report_error(error: &anyhow::Error) {
     if env::var_os("LEAFNOTE_NO_ACTIVATE").as_deref() == Some(std::ffi::OsStr::new("1")) {
         return;
     }
-    rfd::MessageDialog::new()
-        .set_title(i18n::tr(ui::NAME))
-        .set_level(rfd::MessageLevel::Error)
-        .set_description(i18n::user_error(error))
-        .show();
+    if !incident::silent() {
+        native_report::show(
+            i18n::tr(ui::NAME),
+            &i18n::user_error(error),
+            i18n::tr("关闭窗口"),
+        );
+    }
 }
 
 fn start() -> Result<()> {
     i18n::Language::System.activate();
+    if incident::init() {
+        return Ok(());
+    }
     let args: Vec<_> = env::args_os().skip(1).collect();
     let has = |key: &str| args.iter().any(|arg| arg == key);
     #[cfg(all(feature = "qa", debug_assertions))]

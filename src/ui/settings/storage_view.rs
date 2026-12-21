@@ -76,13 +76,12 @@ impl Room {
         cx: &mut Cx,
     ) -> Div {
         let session = self.book.read(cx);
-        let general = p.page == Page::Basics;
         let (slot, id, input_id, choose_id, current) = match kind {
             Location::Library => (
                 0,
                 "home",
                 "path-home",
-                if general { "pick-root" } else { "change-home" },
+                "change-home",
                 session.folder.clone(),
             ),
             Location::Data => (
@@ -103,11 +102,7 @@ impl Room {
         let draft = slot.get_or_insert_with(|| Draft::new(kind, current.clone(), w, cx));
         let field = &draft.input;
         let dirty = field.read(cx).value().as_ref() != current.to_string_lossy();
-        let title = if general {
-            tr("笔记文件夹")
-        } else {
-            kind.title()
-        };
+        let title = kind.title();
         let mut heading = row()
             .h(px(30.))
             .gap(px(6.))
@@ -124,21 +119,22 @@ impl Room {
                     })),
             );
         }
-        if !general {
-            heading = heading.child(self.path_actions(id, current, i, cx));
-        }
+        heading = heading.child(self.path_actions(id, current, i, cx));
         let browse = field.clone();
         let choose = path_field::folder_button(choose_id, tr("选择文件夹"), i).on_click(
-            cx.listener(move |s, _, w, cx| {
+            cx.listener(move |_, _, w, cx| {
                 let text = browse.read(cx).value();
-                match kind.pick(Path::new(text.as_ref()), &s.book.read(cx).store.root) {
-                    Ok(Some(target)) => {
-                        path_field::set(&browse, &target, w, cx);
-                        cx.notify();
-                    }
-                    Ok(None) => {}
-                    Err(e) => s.msg(crate::i18n::user_error(&e), cx),
-                }
+                let field = browse.clone();
+                kind.picker(Path::new(text.as_ref()))
+                    .pick(w, cx, move |s, path, w, cx| {
+                        match kind.picked(path, &s.book.read(cx).store.root) {
+                            Ok(target) => {
+                                path_field::set(&field, &target, w, cx);
+                                cx.notify();
+                            }
+                            Err(e) => s.failure(crate::i18n::user_error(&e), cx),
+                        }
+                    })
             }),
         );
         let mut apply = button(format!("apply-{id}"), tr("应用"), "", i, dirty);
@@ -146,7 +142,7 @@ impl Room {
             let field = field.clone();
             apply = path_field::keyboard(apply, i).on_click(cx.listener(move |s, _, w, cx| {
                 if let Err(error) = s.apply_location(kind, &field, w, cx) {
-                    s.msg(crate::i18n::user_error(&error), cx);
+                    s.failure(crate::i18n::user_error(&error), cx);
                 }
             }));
         } else {
@@ -198,6 +194,27 @@ impl Room {
                 )),
             )
     }
+    pub(super) fn stage_locations(
+        &self,
+        p: &mut Preferences,
+        locations: &Locations,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        let book = self.book.read(cx);
+        let current = [book.folder.clone(), book.store.root.clone()];
+        for (n, (kind, wanted)) in [
+            (Location::Library, &locations.folder),
+            (Location::Data, &locations.root),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let draft = Draft::new(kind, current[n].clone(), w, cx);
+            path_field::set(&draft.input, wanted, w, cx);
+            p.locations[n] = Some(draft);
+        }
+    }
     pub(super) fn data_settings(
         &self,
         p: &mut Preferences,
@@ -205,25 +222,38 @@ impl Room {
         w: &mut Window,
         cx: &mut Cx,
     ) -> Div {
-        let mut folders = panel(i)
-            .child(strong(tr("文件位置"), 18., i.text))
-            .child(self.location_setting(p, Location::Library, i, w, cx))
-            .child(self.location_setting(p, Location::Data, i, w, cx));
+        if p.storage_tab == 0 {
+            return self.transfer_panel(p, i, cx);
+        }
+        if p.storage_tab == 1 {
+            let mut folders = panel(i)
+                .child(
+                    row()
+                        .child(strong(tr("文件位置"), 18., i.text))
+                        .child(grow())
+                        .child(self.transfer_actions(Part::Locations, 0, i, cx)),
+                )
+                .child(self.location_setting(p, Location::Library, i, w, cx))
+                .child(self.location_setting(p, Location::Data, i, w, cx));
+            let session = self.book.read(cx);
+            if session.store.notes != session.folder {
+                let notes = &session.store.notes;
+                folders =
+                    folders.child(
+                        line(tr("默认笔记"), notes.display().to_string(), i)
+                            .child(self.path_actions("notes", notes.clone(), i, cx)),
+                    );
+            }
+            return col().gap(px(16.)).child(folders).child(label(
+                tr("手动迁移前，请先保存笔记并退出所有窗口。外部笔记库需要单独复制。"),
+                14.,
+                i.sub,
+            ));
+        }
         let session = self.book.read(cx);
         let root = &session.store.root;
         let cache = maintenance::cache(root);
         let logs = maintenance::logs(root);
-        if session.store.notes != session.folder {
-            let notes = &session.store.notes;
-            folders = folders.child(
-                line(tr("默认笔记"), notes.display().to_string(), i).child(self.path_actions(
-                    "notes",
-                    notes.clone(),
-                    i,
-                    cx,
-                )),
-            );
-        }
         let status = if !session.indexed {
             tr("按需加载 · 开启正文搜索时读取索引").to_owned()
         } else if session.indexing {
@@ -279,15 +309,30 @@ impl Room {
             let mut controls = row().gap(px(6.)).child(self.path_actions(id, dir, i, cx));
             if is_log {
                 controls = controls.child(
-                    pill(
+                    tool("export-app-log", "download", tr("导出运行日志"), i).on_click(
+                        cx.listener(|_, _, w, cx| {
+                            picker::Picker::save(tr("导出运行日志"), "LeafNote.log").pick(
+                                w,
+                                cx,
+                                |s, dest, _, cx| {
+                                    let root = s.book.read(cx).store.root.clone();
+                                    let result = maintenance::export(&root, &dest);
+                                    s.result(result, tr("运行日志已导出"), cx);
+                                },
+                            );
+                        }),
+                    ),
+                );
+                controls = controls.child(
+                    tool(
                         "show-log",
+                        if p.logs.is_some() { "eye-off" } else { "eye" },
                         if p.logs.is_some() {
                             tr("收起")
                         } else {
                             tr("查看")
                         },
                         i,
-                        true,
                     )
                     .on_click(cx.listener(|s, _, _, cx| {
                         if let Some(p) = &mut s.preferences {
@@ -302,15 +347,15 @@ impl Room {
                 );
             } else {
                 controls = controls.child(
-                    pill(
+                    tool(
                         "show-cache",
+                        if p.show_cache { "eye-off" } else { "eye" },
                         if p.show_cache {
                             tr("收起")
                         } else {
                             tr("查看")
                         },
                         i,
-                        true,
                     )
                     .on_click(cx.listener(|s, _, _, cx| {
                         if let Some(p) = &mut s.preferences {
@@ -321,13 +366,13 @@ impl Room {
                 );
             }
             controls = controls.child(
-                pill(format!("purge-{id}"), tr("清除"), i, false)
-                    .text_color(rgb(i.danger()))
-                    .on_click(cx.listener(move |s, _, w, cx| {
+                tool(format!("purge-{id}"), "trash", tr("清除"), i).on_click(cx.listener(
+                    move |s, _, w, cx| {
                         s.dialog = Some(Dialog::Clear(is_log));
                         s.focus.focus(w, cx);
                         cx.notify();
-                    })),
+                    },
+                )),
             );
             body = body
                 .child(rule(i))
@@ -367,10 +412,6 @@ impl Room {
                 .line_height(px(23.)),
             );
         }
-        col().gap(px(16.)).child(folders).child(body).child(label(
-            tr("手动迁移前，请先保存笔记并退出所有窗口。外部笔记库需要单独复制。"),
-            14.,
-            i.sub,
-        ))
+        body
     }
 }

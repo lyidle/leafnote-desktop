@@ -1,6 +1,7 @@
 //! App title bar and controls shared with setup. GPUI handles Windows caption
 //! hit tests and AppKit owns the traffic lights.
 use super::*;
+use crate::ui::popup::MenuHint as _;
 use crate::{
     domain::settings::Startup,
     i18n::{Language, tr},
@@ -8,8 +9,8 @@ use crate::{
 use component::{
     Disableable, Sizable,
     button::{Button, ButtonCustomVariant, ButtonVariants},
-    menu::DropdownMenu,
 };
+use gpui_kit::prelude::FluentBuilder;
 
 /// On an actual page change, fade in the new surface without capturing
 /// a second frame. No task, polling or animation on first paint or edits.
@@ -67,15 +68,18 @@ fn menu_button(
         .custom(
             ButtonCustomVariant::new(cx)
                 .foreground(rgb(i.sub).into())
-                .hover_foreground(rgb(i.highlight()).into())
-                .hover(rgb(i.hover()).into()),
+                .hover_foreground(rgb(i.highlight()).into()),
         )
         .small()
         .compact()
         .cursor_pointer()
         .accessibility_label(hint)
-        .tooltip(hint)
-        .child(icon(glyph, 16., i.sub))
+        .child(
+            div()
+                .id("hint")
+                .child(icon(glyph, 16., i.sub))
+                .menu_hint(move |w, cx| component::tooltip::Tooltip::new(hint).build(w, cx)),
+        )
 }
 
 pub(crate) fn language_menu<F: Fn(Language, &mut Window, &mut App) + Clone + 'static>(
@@ -103,17 +107,25 @@ pub(crate) fn language_menu<F: Fn(Language, &mut Window, &mut App) + Clone + 'st
         return button.disabled(true).into_any_element();
     }
     button
-        .dropdown_menu_with_anchor(Anchor::TopRight, move |mut menu, _, _| {
-            menu = menu.min_w(px(152.)).max_h(px(280.)).scrollable(true);
-            for language in Language::ALL {
-                let choose = choose.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(language.label())
-                        .checked(language == selected)
-                        .on_click(move |_, w, cx| choose(language, w, cx)),
-                );
-            }
-            menu
+        .on_click(move |e, w, cx| {
+            let items = Language::ALL
+                .into_iter()
+                .enumerate()
+                .map(|(k, language)| {
+                    let choose = choose.clone();
+                    popup::Item::new(
+                        format!("lang-{k}"),
+                        "languages",
+                        language.label(),
+                        move |w, cx| choose(language, w, cx),
+                    )
+                    .checked(language == selected)
+                })
+                .collect();
+            let mut anchor = e.position();
+            anchor.x -= px(180.);
+            anchor.y += px(16.);
+            popup::open(anchor, items, i.menu(), w, cx);
         })
         .into_any_element()
 }
@@ -151,11 +163,28 @@ pub(crate) fn title_bar(
                 .control_id("caption-divider"),
         );
     }
+    let title = title.into();
+    // Keep short captions on the window centreline. A long sticky name can
+    // borrow the unused space after the pin before it needs an ellipsis.
+    let title_width = if sticky && !mac {
+        let font_size = if compact { 14. } else { 16. };
+        title
+            .chars()
+            .take(80)
+            .map(|ch| if ch.is_ascii() { 0.59 } else { 1.0 })
+            .sum::<f32>()
+            * font_size
+            + 5.
+    } else {
+        0.
+    };
     let caption = row()
         .min_w_0()
         .overflow_hidden()
         .gap(px(if compact { 4. } else { 7. }))
-        .child(brand(i, if compact { 19. } else { 23. }))
+        .when(!sticky, |d| {
+            d.child(brand(i, if compact { 19. } else { 23. }))
+        })
         .child(
             strong(title, if compact { 14. } else { 16. }, i.text)
                 .min_w_0()
@@ -182,9 +211,14 @@ pub(crate) fn title_bar(
         let tools = if compact { 72. } else { 98. };
         native + tools + gap + 2. * margin + 1.
     };
-    let available = (w.viewport_size().width - px(2. * right)).max(px(0.));
+    let leading_width = if sticky && !mac {
+        (f32::from(w.viewport_size().width) - right - title_width).clamp(80., right)
+    } else {
+        right
+    };
+    let available = (w.viewport_size().width - px(right + leading_width)).max(px(0.));
     bar.child(
-        left.w(px(right))
+        left.w(px(leading_width))
             .flex_shrink_0()
             .pl(px(if mac { 80. } else { 9. })),
     )

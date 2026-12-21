@@ -1,6 +1,7 @@
 //! Single-line paths shared by setup and the two location settings.
 use super::*;
 use crate::i18n::tr;
+use crate::ui::popup::MenuHint as _;
 use anyhow::{Context as _, ensure};
 use std::path::Component;
 
@@ -56,27 +57,20 @@ impl Location {
         Ok(path)
     }
 
-    pub fn pick(self, current: &Path, data_root: &Path) -> Result<Option<PathBuf>> {
+    pub fn picker(self, current: &Path) -> super::picker::Picker {
         let title = match self {
             Self::Program => tr("选择父文件夹，将创建 LeafNote"),
             Self::Library => tr("选择笔记文件夹"),
             Self::Data => tr("选择父文件夹，将创建 LeafNote Data"),
         };
-        let mut dialog = rfd::FileDialog::new().set_title(title);
-        if current.is_absolute()
-            && let Some(dir) = current.ancestors().find(|p| p.is_dir())
-        {
-            dialog = dialog.set_directory(dir);
-        }
-        let Some(path) = dialog.pick_folder() else {
-            return Ok(None);
-        };
+        super::picker::Picker::folder(title).at(current)
+    }
+    pub fn picked(self, path: PathBuf, data_root: &Path) -> Result<PathBuf> {
         let path = storage::normal_path(&path)?;
         self.target(
             path.to_str().context(tr("请输入有效的绝对路径"))?,
             data_root,
         )
-        .map(Some)
     }
 }
 
@@ -131,13 +125,13 @@ pub fn input(
         .flex_1()
         .min_w_0()
         .h(px(35.))
-        .tooltip(move |w, cx| {
+        .menu_hint(move |w, cx| {
             component::tooltip::Tooltip::new(text.clone())
                 .max_w((w.viewport_size().width - px(48.)).min(px(580.)))
                 .build(w, cx)
         })
         .child(
-            Input::new(field)
+            crate::ui::popup::field(field)
                 .aria_label(title)
                 .accessibility_id(id)
                 .readonly(readonly)

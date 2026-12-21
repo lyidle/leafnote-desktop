@@ -155,6 +155,8 @@ fn settings_offer_independent_locations_and_rollback_on_cancel(cx: &mut TestAppC
         left = button.right() + px(2.);
     }
     desk.click("prefs-Storage");
+    desk.bounds("export-settings");
+    desk.click("storage-location");
     desk.bounds("change-home");
     desk.bounds("change-prefs");
     desk.act(|s, w, cx| s.switch_folder(library.clone(), w, cx));
@@ -196,8 +198,9 @@ fn path_drafts_only_apply_on_request(cx: &mut TestAppContext) {
         d.key("ctrl-a ctrl-v");
     };
     d.click("settings");
-    d.bounds("pick-root");
+    assert!(d.position("path-home").is_none());
     d.click("prefs-Storage");
+    d.click("storage-location");
     for (id, choose, apply) in [
         ("path-home", "change-home", "apply-home"),
         ("path-prefs", "change-prefs", "apply-prefs"),
@@ -212,8 +215,9 @@ fn path_drafts_only_apply_on_request(cx: &mut TestAppContext) {
     d.key("tab");
     assert_eq!(d.get(|s, cx| s.book.read(cx).folder.clone()), original);
     d.click("prefs-Basics");
-    d.bounds("reset-home");
+    assert!(d.position("reset-home").is_none());
     d.click("prefs-Storage");
+    d.bounds("reset-home");
     d.click("apply-home");
     assert_eq!(d.get(|s, cx| s.book.read(cx).folder.clone()), library);
     paste(&mut d, "path-prefs", &base);
@@ -344,6 +348,24 @@ fn sticky_actions_match_the_workspace_and_stay_on_one_line(cx: &mut TestAppConte
         d.click("find-close");
         assert_eq!(check_short(&mut d).0, bar);
     }
+}
+
+#[cfg(windows)]
+#[gpui_kit::test]
+fn narrow_sticky_uses_free_space_for_long_titles(cx: &mut TestAppContext) {
+    let mut d = Desk::sized(cx, true, 426., 286.);
+    let file = d.get(|s, cx| {
+        s.book
+            .read(cx)
+            .folder
+            .join("New sticky note with a long name.md")
+    });
+    fs::write(&file, "text").unwrap();
+    d.act(|s, w, cx| s.open(file, w, cx));
+    let caption = d.bounds("window-caption");
+    assert!(caption.size.width > px(120.), "{caption:?}");
+    assert!(d.bounds("pin").right() < caption.left());
+    assert!(caption.right() <= d.bounds("title-language").left());
 }
 
 #[gpui_kit::test]

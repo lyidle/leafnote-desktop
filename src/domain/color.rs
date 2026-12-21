@@ -2,12 +2,14 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct Tuning {
     pub tone: u8,
     pub flip: bool,
     pub contrast: i16,
     pub format: u8,
+    /// Text, accent, muted text, selection, backdrop, paper, in light and dark mode.
+    pub overrides: [[Option<u32>; 6]; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

@@ -102,6 +102,9 @@ impl Store {
             file::atomic_write(&path, &pointer)?;
         }
         self.root = target;
+        if !crate::incident::silent() {
+            crate::incident::attach(&self.root);
+        }
         self.profile_lock = Some(lock);
         Ok(())
     }

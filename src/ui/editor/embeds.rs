@@ -3,6 +3,7 @@
 //! for the portion of that row intersecting GPUI's current list clip.
 use super::*;
 use crate::ui::images::error_tooltip;
+use crate::ui::popup::MenuHint as _;
 
 const GAP: f32 = 4.;
 
@@ -96,7 +97,7 @@ impl Editor {
                                 .line_height(px(20.))
                                 .line_clamp(2),
                         )
-                        .tooltip(error_tooltip(err));
+                        .menu_hint(error_tooltip(err));
                     px(56.)
                 }
                 Picture::Ready(pic) => {

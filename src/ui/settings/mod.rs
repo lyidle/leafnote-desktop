@@ -8,12 +8,14 @@ mod library;
 mod spacing;
 mod sticky;
 mod storage_view;
+mod transfer;
 use super::*;
+use crate::domain::settings::transfer::{Locations, Part, Payload};
 use crate::domain::{
     appearance::{Mode, Profile},
     settings::Startup,
 };
-use crate::i18n::{Language, tf, tr};
+use crate::i18n::{tf, tr};
 use gpui_kit::prelude::FluentBuilder;
 use std::{cell::OnceCell, collections::HashMap};
 
@@ -31,17 +33,49 @@ pub(super) enum Page {
     About,
 }
 const PAGES: [(Page, &str, &str); 10] = [
-    (Page::Basics, "通用", "settings-2"),
-    (Page::Theme, "主题配色", "palette"),
+    (Page::Basics, "常规设置", "settings-2"),
+    (Page::Theme, "外观设置", "palette"),
     (Page::Space, "文字与间距", "type"),
     (Page::Callouts, "提示块", "quote"),
     (Page::Code, "代码样式", "square-code"),
     (Page::Keys, "快捷键", "keyboard"),
-    (Page::Storage, "数据与索引", "hard-drive"),
+    (Page::Storage, "存储与迁移", "hard-drive"),
     (Page::Associations, "文件关联", "link"),
     (Page::Library, "文件与拖拽", "folder"),
     (Page::About, "关于墨页", "info"),
 ];
+fn action(
+    id: impl Into<SharedString>,
+    name: &'static str,
+    glyph: &'static str,
+    fg: u32,
+    hover: u32,
+) -> Stateful<Div> {
+    let id = id.into();
+    let mut a = row()
+        .control_id(id.clone())
+        .role(Role::Button)
+        .aria_label(name)
+        .group(id.clone())
+        .cursor_pointer()
+        .justify_center()
+        .flex_shrink_0()
+        .rounded(px(7.))
+        .h(px(30.))
+        .px(px(8.))
+        .gap(px(5.))
+        .text_size(px(12.))
+        .text_color(rgb(fg))
+        .hover(move |s| s.text_color(rgb(hover)));
+    if !glyph.is_empty() {
+        a = a.child(icon(glyph, 14., fg).group_hover(id, move |s| s.text_color(rgb(hover))));
+    }
+    if !name.is_empty() {
+        a = a.child(div().min_w_0().truncate().child(name));
+    }
+    a
+}
+
 impl Page {
     fn targeted(self) -> bool {
         matches!(
@@ -58,11 +92,14 @@ pub(super) struct Preferences {
     pub(super) page: Page,
     target: usize,
     dark: bool,
-    pub record: Option<(Cmd, bool)>,
+    pub record: Option<Cmd>,
+    pub global_keys: bool,
+    pub key_error: Option<(Cmd, String)>,
     picker: Option<color::Picker>,
     draft: Option<Box<color::Draft>>,
     color_group: Option<usize>,
     color_scroll: OnceCell<UniformListScrollHandle>,
+    code_name: OnceCell<Entity<InputState>>,
     callout_fields: OnceCell<[Entity<InputState>; 2]>,
     keys: OnceCell<hotkeys::Fields>,
     locations: [Option<storage_view::Draft>; 2],
@@ -74,6 +111,8 @@ pub(super) struct Preferences {
     license: Option<(bool, SharedString)>,
     installed: OnceCell<bool>,
     links: associations::FileLinks,
+    storage_tab: usize,
+    pending_links: Option<Vec<String>>,
     _activation: Subscription,
 }
 impl Preferences {
@@ -86,6 +125,7 @@ impl Preferences {
         self.license = None;
         self.show_cache = false;
         self.record = None;
+        self.key_error = None;
     }
 }
 fn explanation(title: &'static str, more: impl Into<SharedString>, i: Ink) -> Div {
@@ -121,7 +161,7 @@ fn settings_input(
     if state.read(cx).presentation().placeholder().as_ref() != hint {
         state.update(cx, |input, cx| input.set_placeholder(hint, w, cx));
     }
-    Input::new(state)
+    crate::ui::popup::field(state)
 }
 impl Room {
     pub(super) fn settings_for(&mut self, target: usize, w: &mut Window, cx: &mut Cx) {
@@ -134,6 +174,8 @@ impl Room {
             },
             target,
             record: None,
+            global_keys: false,
+            key_error: None,
             dark: self.book.read(cx).config.profiles[target]
                 .mode
                 .dark(system_dark(w)),
@@ -141,6 +183,7 @@ impl Room {
             draft: None,
             color_group: None,
             color_scroll: OnceCell::new(),
+            code_name: OnceCell::new(),
             callout_fields: OnceCell::new(),
             keys: OnceCell::new(),
             locations: Default::default(),
@@ -152,6 +195,8 @@ impl Room {
             license: None,
             installed: OnceCell::new(),
             links: Default::default(),
+            storage_tab: 0,
+            pending_links: None,
             _activation: cx.observe_window_activation(w, |s, w, cx| {
                 if w.is_window_active() {
                     s.refresh_links(cx);
@@ -208,34 +253,7 @@ impl Room {
         .detach();
         cx.notify();
     }
-    fn language_picker(&self, i: Ink, cx: &Cx) -> Div {
-        let current = self.book.read(cx).config.language;
-        let title = tr("界面语言");
-        let mut options = row()
-            .id("language-options")
-            .role(Role::RadioGroup)
-            .aria_label(title)
-            .flex_wrap()
-            .gap(px(3.));
-        for lang in Language::ALL {
-            options = options.child(
-                choice(
-                    format!("language-{lang:?}"),
-                    lang.label(),
-                    i,
-                    lang == current,
-                )
-                .px(px(8.))
-                .on_click(cx.listener(move |s, _, w, cx| s.change_language(lang, w, cx))),
-            );
-        }
-        row()
-            .flex_wrap()
-            .gap(px(9.))
-            .child(label(title, 15., i.sub))
-            .child(options)
-    }
-    fn basics(&self, p: &mut Preferences, i: Ink, w: &mut Window, cx: &mut Cx) -> Div {
+    fn basics(&self, i: Ink, w: &mut Window, cx: &mut Cx) -> Div {
         let cfg = &self.book.read(cx).config;
         let minimize = cfg.minimize_to_tray;
         let target = cx.weak_entity();
@@ -244,14 +262,7 @@ impl Room {
         });
         let mut open = panel(i).child(strong(tr("打开笔记时"), 18., i.text));
         for (n, p) in cfg.profiles.iter().enumerate() {
-            let mut modes = row().gap(px(3.));
-            for (view, name, _) in View::ALL {
-                modes = modes.child(
-                    pill(format!("initial-{n}-{view:?}"), tr(name), i, p.view == view).on_click(
-                        cx.listener(move |s, _, _, cx| s.profile(n, |p| p.view = view, cx)),
-                    ),
-                );
-            }
+            let modes = Self::view_switch(Some(n), p.view, 300., i, cx);
             open = open.child(
                 row()
                     .child(label(
@@ -337,13 +348,6 @@ impl Room {
                     ),
             )
             .child(open)
-            .child(panel(i).child(self.location_setting(
-                p,
-                path_field::Location::Library,
-                i,
-                w,
-                cx,
-            )))
     }
     fn target_header(&self, p: &Preferences, i: Ink, cx: &Cx) -> Div {
         let sync = self.book.read(cx).config.sync;
@@ -424,7 +428,13 @@ impl Room {
         let mut p = self.preferences.take().expect("settings open");
         let mut side = col()
             .id("settings-nav")
-            .w(px(181.))
+            .w(px(
+                if i18n::tag() == "en" && w.viewport_size().width >= px(1024.) {
+                    224.
+                } else {
+                    181.
+                },
+            ))
             .h_full()
             .overflow_y_scroll()
             .p(px(13.))
@@ -453,13 +463,20 @@ impl Room {
             }
             let text = if active { i.highlight() } else { i.text };
             let mut item = hit(format!("prefs-{page:?}"), i)
+                .hover(move |s| s.bg(rgb(i.hover())))
                 .justify_start()
                 .h(px(40.))
                 .pl(px(14.))
                 .pr(px(5.))
                 .gap(px(11.))
                 .child(icon(glyph, 17., text))
-                .child(label(name, 15., text))
+                .child(
+                    label(name, 15., text)
+                        .min_w_0()
+                        .flex_1()
+                        .line_height(px(17.))
+                        .line_clamp(2),
+                )
                 .on_click(cx.listener(move |s, _, w, cx| {
                     if let Some(p) = &mut s.preferences {
                         p.page = page;
@@ -476,17 +493,16 @@ impl Room {
             }
             side = side.child(item);
         }
-        let heading = strong(title, 26., i.text);
-        let heading = if p.page == Page::Basics {
-            row()
-                .flex_wrap()
-                .justify_between()
-                .gap(px(8.))
-                .child(heading)
-                .child(self.language_picker(i, cx))
-        } else {
-            heading
-        };
+        let mut heading = row()
+            .w_full()
+            .h(px(38.))
+            .gap(px(9.))
+            .flex_shrink_0()
+            .child(strong(title, 23., i.text).min_w_0().truncate())
+            .child(grow());
+        if let Some(part) = p.page.part() {
+            heading = heading.child(self.transfer_actions(part, p.target, i, cx));
+        }
         let mut content = col()
             .mx_auto()
             .w_full()
@@ -494,17 +510,23 @@ impl Room {
             .px(px(26.))
             .py(px(24.))
             .gap(px(17.))
-            .when(p.page == Page::Theme, |content| content.min_w_0())
+            .min_w_0()
+            .min_h_0()
+            .h_full()
+            .flex_1()
             .when(p.page != Page::Theme, |content| content.child(heading));
         if p.page.targeted() && p.page != Page::Theme {
             content = content.child(self.target_header(&p, i, cx));
         }
+        if p.page == Page::Storage {
+            content = content.child(self.storage_tabs(&p, cx));
+        }
         let body = match p.page {
-            Page::Basics => self.basics(&mut p, i, w, cx),
+            Page::Basics => self.basics(i, w, cx),
             Page::Theme => self.theme_view(&p, i, w, cx),
             Page::Space => self.spacing(&p, i, cx),
             Page::Callouts => self.callouts(&mut p, i, w, cx),
-            Page::Code => self.code_colors(&p, i, cx),
+            Page::Code => self.code_colors(&p, i, w, cx),
             Page::Keys => self.keys_page(&p, i, w, cx),
             Page::Storage => self.data_settings(&mut p, i, w, cx),
             Page::Associations => self.file_links(&p.links, i, cx),
@@ -519,7 +541,7 @@ impl Room {
                 .flex_1()
                 .bg(rgb(i.bg))
                 .child(side)
-                .child(content.min_h_0().h_full().flex_1().child(body));
+                .child(content.child(body));
         }
         let scroll =
             self.preferences.as_ref().unwrap().scroll[page as usize].get_or_init(ScrollHandle::new);
@@ -528,17 +550,63 @@ impl Room {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(scroll)
-            .child(content.flex_shrink_0().child(body.flex_shrink_0()));
-        row()
-            .min_h_0()
-            .flex_1()
-            .bg(rgb(i.bg))
-            .child(side)
-            .child(with_bar(
-                grow().h_full().relative().overflow_hidden().child(panel),
+            .child(body.w_full().pr(px(10.)).pb(px(4.)).flex_shrink_0());
+        row().min_h_0().flex_1().bg(rgb(i.bg)).child(side).child(
+            content.child(with_bar(
+                col()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .overflow_hidden()
+                    .child(panel),
                 "settings-scroll",
                 scroll,
                 i,
-            ))
+            )),
+        )
     }
+}
+
+fn group_heading(name: &'static str, count: usize, i: Ink) -> Div {
+    col()
+        .w_full()
+        .h(px(44.))
+        .bg(rgb(i.paper))
+        .border_x_1()
+        .border_color(rgb(i.border))
+        .justify_center()
+        .rounded_t(px(13.))
+        .border_t_1()
+        .px(px(9.))
+        .child(
+            row()
+                .px(px(13.))
+                .gap(px(9.))
+                .child(strong(name, 14., i.accent))
+                .child(label(count.to_string(), 12., i.sub)),
+        )
+}
+
+fn pinned_heading(
+    offset: Pixels,
+    step: Pixels,
+    start: usize,
+    count: usize,
+    name: &'static str,
+    i: Ink,
+) -> Option<Div> {
+    let start = step * start as f32;
+    let bottom = start + step * (count.max(1) + 1) as f32;
+    let h = px(44.);
+    (offset > start + step - h && offset < bottom).then(|| {
+        div()
+            .absolute()
+            .left_0()
+            .right(px(RAIL))
+            .top((bottom - offset - h).min(px(0.)))
+            .h(h)
+            .bg(rgb(i.bg))
+            .block_mouse_except_scroll()
+            .child(group_heading(name, count, i))
+    })
 }

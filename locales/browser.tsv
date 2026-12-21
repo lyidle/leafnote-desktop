@@ -76,7 +76,6 @@ zh-CN	en	ja
 之后编辑任意一方都会同时更新另一方。	Future changes in either window will apply to both.	以後はどちらで変更しても、もう一方に反映されます。
 复制后仍然可以分别修改。	You can still edit each style separately after copying.	コピー後もそれぞれのスタイルを個別に変更できます。
 同步窗口样式？	Sync window styles?	スタイルを同期しますか？
-{0}。将覆盖目标窗口的配色、排版和默认阅读方式。{1}明暗模式单独控制。	{0}. This will replace the target window’s colors, typography and default view. {1} Light and dark modes are set separately.	{0}。コピー先の配色、書式、既定の表示モードを上書きします。{1}ライトモードとダークモードは別に設定できます。
 确认同步	Sync	同期
 清除运行日志？	Clear logs?	動作ログを消去しますか？
 只移除墨页生成的运行日志，保留笔记和设置。	Only LeafNote’s logs will be deleted. Your notes and settings will be kept.	リーフノートの動作ログだけを削除します。ノートと設定は残ります。

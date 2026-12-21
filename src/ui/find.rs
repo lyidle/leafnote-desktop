@@ -184,7 +184,7 @@ impl Room {
                     }
                     Ok(_) => Status::Renamed,
                     Err(e) => {
-                        s.msg(tf("查找失败 · {0}", &[&i18n::Message::from_error(&e)]), cx);
+                        s.failure(tf("查找失败 · {0}", &[&i18n::Message::from_error(&e)]), cx);
                         Status::Failed
                     }
                 };

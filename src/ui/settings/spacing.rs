@@ -117,11 +117,10 @@ impl Room {
                                 s.profile(
                                     n,
                                     |p| {
-                                        p.typography = if n == 1 {
-                                            Profile::sticky().typography
-                                        } else {
-                                            Typography::default()
-                                        }
+                                        let defaults = Typography::default();
+                                        p.typography.size = defaults.size;
+                                        p.typography.leading = defaults.leading;
+                                        p.typography.gap = defaults.gap;
                                     },
                                     cx,
                                 );
@@ -194,6 +193,7 @@ impl Room {
                             .child(grow())
                             .child(
                                 hit(format!("link-{area:?}"), i)
+                                    .hover(move |s| s.bg(rgb(i.hover())))
                                     .h(px(30.))
                                     .gap(px(7.))
                                     .px(px(7.))
@@ -215,6 +215,20 @@ impl Room {
                                     .on_click(cx.listener(move |s, _, _, cx| {
                                         s.profile(n, |p| area.inset(&mut p.typography).toggle(), cx)
                                     })),
+                            )
+                            .child(
+                                pill(format!("reset-{area:?}"), tr("重置"), i, false).on_click(
+                                    cx.listener(move |s, _, _, cx| {
+                                        s.profile(
+                                            n,
+                                            |p| {
+                                                *area.inset(&mut p.typography) =
+                                                    *area.inset(&mut Typography::default())
+                                            },
+                                            cx,
+                                        )
+                                    }),
+                                ),
                             ),
                     )
                     .child(fields),

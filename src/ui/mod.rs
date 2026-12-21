@@ -2,13 +2,19 @@ pub(crate) mod chrome;
 mod dialogs;
 mod docking;
 mod editor;
+mod failure;
 mod files;
 mod find;
+mod flip;
 pub(crate) mod font;
 mod gallery;
 mod images;
 mod lifecycle;
+mod motion;
+mod native_keys;
 pub(crate) mod path_field;
+pub(crate) mod picker;
+pub(crate) mod popup;
 #[cfg(any(test, all(feature = "qa", debug_assertions)))]
 #[path = "qa/positions.rs"]
 mod positions;
@@ -20,6 +26,7 @@ mod settings;
 mod shortcuts;
 mod sidebar;
 pub(crate) mod style;
+mod swatch;
 mod tabs;
 #[cfg(test)]
 mod tests;
@@ -42,7 +49,6 @@ use gpui_kit::{
     component::{
         TitleBar,
         input::{Input, InputEvent, InputState},
-        menu::{ContextMenuExt, PopupMenu, PopupMenuItem},
     },
     *,
 };
@@ -94,6 +100,10 @@ struct Room {
 pub fn run(store: Store, cfg: Settings, files: Vec<PathBuf>, sticky: bool, early: bool) {
     use storage::dispatch::{self, Event, Request};
     cfg.language.activate();
+    let interrupted = store.mark_running();
+    if interrupted {
+        storage::maintenance::record(&store.root, storage::maintenance::Event::Interrupted);
+    }
     let (tx, rx) = async_channel::bounded(64);
     let urls = tx.clone();
     let reopen = tx.clone();
@@ -122,7 +132,13 @@ pub fn run(store: Store, cfg: Settings, files: Vec<PathBuf>, sticky: bool, early
         let book = cx.new(|_| Session::new(store, cfg));
         let closing = book.clone();
         cx.on_app_quit(move |cx| {
-            closing.update(cx, |s, _| s.persist());
+            // GPUI is exiting. A deferred application window would never render.
+            if let Err(err) = closing.update(cx, |s, _| s.save_pending())
+                && !crate::incident::silent()
+            {
+                crate::native_report::show(i18n::tr(NAME), &err.to_string(), i18n::tr("关闭窗口"));
+            }
+            crate::incident::finish();
             async {}
         })
         .detach();
@@ -133,7 +149,17 @@ pub fn run(store: Store, cfg: Settings, files: Vec<PathBuf>, sticky: bool, early
         })
         .detach();
         lifecycle::install(book.clone(), cx);
+        if activate_on_open() {
+            let keys = book.read(cx).config.keys.clone();
+            let session = book.clone();
+            native_keys::install(&keys, cx, move |cmd, cx| {
+                shortcuts::global(&session, cmd, cx)
+            });
+        }
         launch(book.clone(), sticky, files, None, cx);
+        if interrupted {
+            failure::interrupted(cx);
+        }
         let root = book.read(cx).store.anchor.clone();
         let watcher = dispatch::listen(&root, tx);
         if watcher.is_err() {
@@ -235,7 +261,12 @@ fn launch(
             platform::background_window(w);
         }
         let room = cx.new(|cx| Room::new(book.clone(), sticky, files, w, cx));
-        if !sticky {
+        if sticky {
+            book.update(cx, |s, _| {
+                s.stickies.retain(|(v, _)| v.upgrade().is_some());
+                s.stickies.push((room.downgrade(), w.window_handle()));
+            });
+        } else {
             book.update(cx, |s, _| {
                 s.main = Some((room.downgrade(), w.window_handle()))
             });
@@ -452,7 +483,7 @@ impl Room {
         if !cx.is_test()
             && let Err(e) = platform::pin(w, pinned)
         {
-            self.msg(i18n::tf("无法更改置顶状态 · {0}", &[&e]), cx);
+            self.failure(i18n::tf("无法更改置顶状态 · {0}", &[&e]), cx);
             return;
         }
         self.pinned = pinned;
@@ -492,10 +523,23 @@ impl Room {
         ));
         cx.notify();
     }
+    #[track_caller]
+    fn failure(&mut self, detail: String, cx: &mut Cx) {
+        storage::maintenance::record(
+            &self.book.read(cx).store.root,
+            storage::maintenance::Event::Error,
+        );
+        if crate::incident::silent() {
+            self.msg(detail, cx);
+        } else {
+            failure::show(detail, cx);
+        }
+    }
+    #[track_caller]
     fn result(&mut self, r: Result<()>, ok: &str, cx: &mut Cx) {
         match r {
             Ok(()) if !ok.is_empty() => self.msg(ok, cx),
-            Err(e) => self.msg(crate::i18n::user_error(&e), cx),
+            Err(e) => self.failure(crate::i18n::user_error(&e), cx),
             _ => {}
         }
     }

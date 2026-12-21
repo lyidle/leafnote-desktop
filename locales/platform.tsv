@@ -30,7 +30,6 @@ zh-CN	en	ja
 未更改 {0} 的默认应用	The default app for {0} didn’t change.	{0} の既定のアプリは変更されませんでした。
 请核对 {0} 的系统默认应用	Check the system default app for {0}.	{0} の既定のアプリを確認してください。
 为 {0} 选择其他默认应用	Choose a different default app for {0}	{0} の既定のアプリを選択
-应用程序	Applications	アプリケーション
 已取消，保留原有打开方式	Canceled. The default app is unchanged.	キャンセルしました。既定のアプリは変更されていません。
 请选择其他应用程序	Select another app.	別のアプリを選択してください。
 已核对默认应用	Default apps checked.	既定のアプリを確認しました。
@@ -42,7 +41,6 @@ macOS · Apple 芯片	macOS · Apple silicon	macOS · Apple シリコン
 许可数据不完整	The license data is incomplete.	ライセンス情報が不完全です。
 应用许可数据不完整	The app license is incomplete.	アプリのライセンス情報が不完全です。
 导出全部许可	Export all licenses	すべてのライセンスを書き出す
-文本文档	Text file	テキストファイル
 请使用有效的程序路径	Use a valid app path.	有効なアプリのパスを指定してください。
 无法开始文件关联事务	Couldn’t start the file association update.	ファイルの関連付けの更新を開始できません。
 保存文件关联失败	Couldn’t save file associations.	ファイルの関連付けを保存できません。

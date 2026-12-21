@@ -1,6 +1,6 @@
 use super::*;
 use crate::i18n::tf;
-use gpui_kit::component::menu::{ContextMenuExt, PopupMenuItem};
+use crate::ui::popup;
 
 impl Editor {
     fn line(&self, index: usize, ink: Ink, dark: bool, w: &mut Window, cx: &mut Cx) -> AnyElement {
@@ -175,77 +175,84 @@ impl Render for Editor {
             raw
         };
         let raw = with_bar(raw, "markdown-scroll", &self.list, ink);
-        raw.context_menu(move |mut m, window, context| {
-            if edit {
-                m = callouts::menu(m, &menu, window, context);
+        raw.on_mouse_down(MouseButton::Right, move |event, w, cx| {
+            cx.stop_propagation();
+            let mut items = vec![];
+            if edit && let Some(types) = callouts::menu(&menu, event.position, cx) {
+                items.push(types);
             }
-            for cmd in [
-                Cmd::Undo,
-                Cmd::Redo,
-                Cmd::Cut,
-                Cmd::Copy,
-                Cmd::Paste,
-                Cmd::SelectAll,
-                Cmd::Bold,
-                Cmd::Italic,
-                Cmd::Code,
-                Cmd::Link,
-                Cmd::InsertImage,
-                Cmd::Task,
-                Cmd::Save,
+            let Ok(bindings) = menu.read_with(cx, |s, cx| s.session.read(cx).config.keys.clone())
+            else {
+                return;
+            };
+            let item = |cmd: Cmd, icon| {
+                let target = menu.clone();
+                let row =
+                    popup::Item::new(format!("edit-{cmd:?}"), icon, cmd.label(), move |w, cx| {
+                        let _ = target.update(cx, |s, cx| {
+                            s.focus.focus(w, cx);
+                            if matches!(cmd, Cmd::Save | Cmd::InsertImage) {
+                                cx.emit(Action::Command(cmd));
+                            } else {
+                                s.command(cmd, w, cx);
+                            }
+                        });
+                    });
+                if bindings.key(cmd).is_empty() {
+                    row
+                } else {
+                    row.hint(bindings.key(cmd).to_owned())
+                }
+            };
+            for (cmd, icon) in [
+                (Cmd::Undo, "undo"),
+                (Cmd::Redo, "redo"),
+                (Cmd::Cut, "scissors"),
+                (Cmd::Copy, "copy"),
+                (Cmd::Paste, "clipboard"),
+                (Cmd::SelectAll, "square"),
+                (Cmd::Bold, "bold"),
+                (Cmd::Italic, "italic"),
+                (Cmd::Code, "code"),
+                (Cmd::Link, "link"),
+                (Cmd::InsertImage, "image-plus"),
+                (Cmd::Task, "list-checks"),
+                (Cmd::Save, "save"),
             ] {
                 if !edit && !matches!(cmd, Cmd::Copy | Cmd::SelectAll) {
                     continue;
                 }
-                if matches!(cmd, Cmd::Cut | Cmd::Bold | Cmd::Save) {
-                    m = m.separator();
-                }
-                let target = menu.clone();
-                m = m.item(PopupMenuItem::new(cmd.label()).on_click(move |_, w, cx| {
-                    let _ = target.update(cx, |s, cx| {
-                        s.focus.focus(w, cx);
-                        if matches!(cmd, Cmd::Save | Cmd::InsertImage) {
-                            cx.emit(Action::Command(cmd));
-                        } else {
-                            s.command(cmd, w, cx);
-                        }
-                    });
-                }));
-            }
-            if edit {
-                let editor = menu.clone();
-                m = m.submenu(
-                    tr("段落格式"),
-                    window,
-                    context,
-                    move |mut list, _, _| {
-                        for cmd in [
-                            Cmd::Heading1,
-                            Cmd::Heading2,
-                            Cmd::Heading3,
-                            Cmd::Heading4,
-                            Cmd::Heading5,
-                            Cmd::Heading6,
-                            Cmd::Bullets,
-                            Cmd::Numbers,
-                            Cmd::Quote,
-                            Cmd::Fence,
-                        ] {
-                            let view = editor.clone();
-                            list = list.item(PopupMenuItem::new(cmd.label()).on_click(
-                                move |_, w, cx| {
-                                    let _ = view.update(cx, |s, cx| {
-                                        s.focus.focus(w, cx);
-                                        s.command(cmd, w, cx);
-                                    });
-                                },
-                            ));
-                        }
-                        list
+                let row = item(cmd, icon);
+                items.push(
+                    if matches!(cmd, Cmd::Cut | Cmd::Bold | Cmd::Save)
+                        || cmd == Cmd::Undo && !items.is_empty()
+                    {
+                        row.separate()
+                    } else {
+                        row
                     },
                 );
             }
-            m
+            if edit {
+                let rows = [
+                    (Cmd::Heading1, "heading"),
+                    (Cmd::Heading2, "heading"),
+                    (Cmd::Heading3, "heading"),
+                    (Cmd::Heading4, "heading"),
+                    (Cmd::Heading5, "heading"),
+                    (Cmd::Heading6, "heading"),
+                    (Cmd::Bullets, "list"),
+                    (Cmd::Numbers, "list-ordered"),
+                    (Cmd::Quote, "quote"),
+                    (Cmd::Fence, "square-code"),
+                ]
+                .map(|(cmd, icon)| item(cmd, icon))
+                .into();
+                items.push(
+                    popup::Item::new("paragraph", "type", tr("段落格式"), |_, _| {}).submenu(rows),
+                );
+            }
+            popup::open(event.position, items, ink.menu(), w, cx);
         })
     }
 }

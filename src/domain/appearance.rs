@@ -1,5 +1,5 @@
 use super::{
-    color::{Hsb, Tuning},
+    color::Tuning,
     presets::{Library, Preset},
 };
 use crate::i18n::tr;
@@ -36,6 +36,7 @@ impl View {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Padding {
     /// Top, right, bottom, left in logical pixels.
     pub sides: [u8; 4],
@@ -46,12 +47,6 @@ impl Padding {
         Self {
             sides: [n; 4],
             linked: true,
-        }
-    }
-    pub fn pair(y: u8, x: u8) -> Self {
-        Self {
-            sides: [y, x, y, x],
-            linked: false,
         }
     }
     pub fn set(&mut self, at: usize, value: u8) {
@@ -69,6 +64,7 @@ impl Padding {
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Typography {
     pub size: u8,
     pub leading: u8,
@@ -84,8 +80,8 @@ impl Default for Typography {
             leading: 10,
             gap: 9,
             page: Padding::all(28),
-            callout: Padding::pair(12, 16),
-            inline: Padding::pair(2, 5),
+            callout: Padding::all(12),
+            inline: Padding::all(2),
         }
     }
 }
@@ -112,31 +108,9 @@ impl Typography {
 
 pub use super::color::blend;
 
-pub fn luminance(c: u32) -> f32 {
-    let f = |n: u32| {
-        let v = ((c >> n) & 255) as f32 / 255.;
-        if v <= 0.04045 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    0.2126 * f(16) + 0.7152 * f(8) + 0.0722 * f(0)
-}
-
+pub use super::tones::{luminance, on_color};
 fn ratio(x: f32, y: f32) -> f32 {
     (x.max(y) + 0.05) / (x.min(y) + 0.05)
-}
-
-pub fn on_color(c: u32) -> u32 {
-    let l = luminance(c);
-    if ratio(l, luminance(0x10131a)) >= 4.5 {
-        0x10131a
-    } else if ratio(l, 1.) >= 4.5 {
-        0xffffff
-    } else {
-        0
-    }
 }
 
 fn adjust(fg: u32, bg: u32, target: u32, minimum: f32) -> u32 {
@@ -175,54 +149,16 @@ impl Ink {
     /// Use the same seed, dark preset samples and tone curves as Waveleaf.
     /// The stored seed stays exact even for white, black or pastel colors.
     pub fn seed(color: u32, tune: Tuning, reference: Option<Preset>, dark: bool) -> Self {
-        let sample = reference.filter(|p| p.seed == color);
-        let origin = if dark {
-            sample.map_or(color, |p| p.sample[1])
-        } else {
-            color
-        };
-        let color = Hsb::from_rgb(origin).themed(tune).rgb();
-        let neutral = if dark { 0xffffff } else { 0 };
-        let paper = if dark { 0x1d202a } else { 0xffffff };
-        let accent = adjust(color, paper, neutral, 4.6);
-        let mut tint = blend(paper, color, if dark { 20 } else { 10 });
-        let mut bg = blend(
-            if dark { 0x11141c } else { 0xf7f8fb },
-            color,
-            if dark { 3 } else { 1 },
-        );
-        if let Some(p) = sample
-            && tune.tone == 0
-            && !tune.flip
-        {
-            let [base, _, secondary] = p.sample;
-            tint = blend(tint, secondary, if dark { 12 } else { 6 });
-            bg = blend(bg, base, if dark { 26 } else { 1 });
-        }
-        let mut text = if dark { 0xe8eaf1 } else { 0x192236 };
-        let mut sub = if dark { 0xa5adbf } else { 0x657188 };
-        let mut border = if dark { 0x323744 } else { 0xe4e8ef };
-        let amount = u32::from(tune.contrast.unsigned_abs().min(100));
-        if tune.contrast >= 0 {
-            text = blend(text, neutral, amount);
-            sub = blend(sub, text, amount * 55 / 100);
-            border = blend(border, text, amount / 3);
-            bg = blend(bg, if dark { 0 } else { 0xdce2ec }, amount * 2 / 3);
-            tint = blend(tint, accent, amount / 10);
-        } else {
-            text = blend(text, paper, amount / 5);
-            sub = blend(sub, paper, amount / 10);
-            border = blend(border, paper, amount / 2);
-            bg = blend(bg, paper, amount / 2);
-            tint = blend(tint, paper, amount / 4);
-        }
-        // A neutral seed can be identical to the paper. Keep selected items
-        // distinguishable even when the shade has no chroma.
-        if ratio(luminance(tint), luminance(paper)) < 1.08 {
-            tint = blend(paper, accent, if dark { 19 } else { 10 });
-        }
-        let highlight = adjust(accent, tint, neutral, 4.5);
-        let sub = adjust(sub, paper, neutral, 4.5);
+        let super::tones::Surface {
+            bg,
+            paper,
+            text,
+            sub,
+            accent,
+            tint,
+            border,
+        } = super::tones::Surface::new(color, tune, reference, dark);
+        let highlight = adjust(accent, tint, on_color(tint), 4.5);
         let mut code = Code::preset(0, dark);
         code.area.bg = blend(code.area.bg, accent, 4);
         code.area.fg = text;
@@ -256,7 +192,7 @@ impl Ink {
     }
     pub fn danger(self) -> u32 {
         readable(
-            if self.paper == 0xffffff {
+            if luminance(self.paper) > 0.5 {
                 0xc1424d
             } else {
                 0xff858b
@@ -267,11 +203,13 @@ impl Ink {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Paint {
     pub fg: u32,
     pub bg: u32,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Code {
     pub area: Paint,
     pub keyword: u32,
@@ -299,6 +237,7 @@ impl Code {
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Callout {
     pub key: String,
     pub label: String,
@@ -355,6 +294,7 @@ fn callouts() -> Vec<Callout> {
         .collect()
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Syntax {
     pub code: Option<Code>,
     pub inline: Option<Paint>,
@@ -374,12 +314,27 @@ impl Syntax {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CodeTheme {
+    pub name: String,
+    pub styles: [Syntax; 2],
+}
+impl CodeTheme {
+    pub fn valid_name(value: &str) -> bool {
+        value == value.trim()
+            && (1..=32).contains(&value.chars().count())
+            && !value.chars().any(char::is_control)
+    }
+}
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Profile {
     pub mode: Mode,
     pub view: View,
     pub typography: Typography,
     pub colors: Library,
     pub syntax: [Syntax; 2],
+    pub code_themes: Vec<CodeTheme>,
     pub callouts: Vec<Callout>,
 }
 impl Default for Profile {
@@ -390,16 +345,37 @@ impl Default for Profile {
             typography: Typography::default(),
             colors: Library::default(),
             syntax: Default::default(),
+            code_themes: Vec::new(),
             callouts: callouts(),
         }
     }
 }
 impl Profile {
-    pub fn sticky() -> Self {
-        let mut p = Self::default();
-        p.typography.page = Padding::all(16);
-        p.typography.size = 17;
-        p
+    pub fn save_code_theme(&mut self, name: &str) -> Result<()> {
+        let name = name.trim();
+        ensure!(
+            CodeTheme::valid_name(name),
+            "{}",
+            tr("请输入 1–32 字的主题名称")
+        );
+        ensure!(
+            !self
+                .code_themes
+                .iter()
+                .any(|t| t.name.eq_ignore_ascii_case(name)),
+            "{}",
+            tr("主题名称已存在")
+        );
+        ensure!(
+            self.code_themes.len() < 100,
+            "{}",
+            tr("最多支持 100 个代码主题")
+        );
+        self.code_themes.push(CodeTheme {
+            name: name.into(),
+            styles: self.syntax.clone(),
+        });
+        Ok(())
     }
     pub fn add_callout(&mut self, key: &str, label: &str) -> Result<()> {
         let (key, label) = (key.trim(), label.trim());
@@ -432,6 +408,10 @@ impl Profile {
         self.callouts
             .retain(|c| Callout::valid_key(&c.key) && seen.insert(c.key.to_ascii_lowercase()));
         self.callouts.truncate(100);
+        seen.clear();
+        self.code_themes
+            .retain(|t| CodeTheme::valid_name(&t.name) && seen.insert(t.name.to_ascii_lowercase()));
+        self.code_themes.truncate(100);
     }
 }
 
@@ -480,7 +460,7 @@ mod tests {
                                     tone,
                                     flip,
                                     contrast,
-                                    format: 0,
+                                    ..Default::default()
                                 },
                                 None,
                                 dark,
@@ -496,8 +476,6 @@ mod tests {
     fn presets_and_window_variants_are_independent() {
         let mut p = Profile::default();
         assert_eq!(PRESETS.len(), 17);
-        assert_eq!(p.colors, Profile::sticky().colors);
-        assert_eq!(p.mode, Profile::sticky().mode);
         for seed in PRESETS {
             p.colors.select(seed.name).unwrap();
             for dark in [false, true] {
@@ -507,6 +485,22 @@ mod tests {
         assert!(p.add_callout("NOTE", "重复").is_err());
         assert!(p.add_callout("????", "标记").is_err());
         assert!(p.add_callout("todo", "待办").is_ok());
+    }
+    #[test]
+    fn custom_code_themes_retain_both_variants_and_dont_mutate_the_current_style() {
+        let mut p = Profile::default();
+        p.syntax[1].code = Some(Code::preset(1, true));
+        p.syntax[0].inline = Some(Paint {
+            fg: 0x000012,
+            bg: 0xefeedd,
+        });
+        let styles = p.syntax.clone();
+        p.save_code_theme("  Paper ").unwrap();
+        assert!(p.save_code_theme("paper").is_err());
+        assert!(p.save_code_theme("").is_err());
+        p.syntax = Default::default();
+        assert_eq!(p.code_themes.pop().unwrap().styles, styles);
+        assert_ne!(p.syntax, styles);
     }
     #[test]
     fn linked_and_separate_insets() {

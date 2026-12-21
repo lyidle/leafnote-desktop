@@ -41,9 +41,7 @@ fn fixture(cx: &mut TestAppContext, base: &Path) -> (Entity<Wizard>, VisualTestC
     let program = base.join("Apps").join("LeafNote");
     let spec = Install {
         dir: program.clone(),
-        data: None,
-        desktop: false,
-        menu: false,
+        ..Install::suggested().unwrap()
     };
     let mut view = None;
     let handle = cx.open_window(size(px(714.), px(539.)), |w, cx| {
@@ -57,6 +55,8 @@ fn fixture(cx: &mut TestAppContext, base: &Path) -> (Entity<Wizard>, VisualTestC
             existing: Vec::new(),
             remove: false,
             selection: Default::default(),
+            #[cfg(target_os = "macos")]
+            release: Default::default(),
             force_delay: None,
             instance: None,
             step: Step::Options,
@@ -288,6 +288,27 @@ fn paths_follow_only_the_default_notebook_and_finish_readonly(cx: &mut TestAppCo
     let temp = tempfile::tempdir().unwrap();
     let base = storage::normal_path(temp.path()).unwrap();
     let (view, mut window) = fixture(cx, &base);
+    // Turn off just the desktop link. Editing paths and revisiting this step
+    // must preserve the choice, even after an unsuccessful validation.
+    let links = |window: &mut VisualTestContext| {
+        window.update(|_, cx| {
+            let spec = &view.read(cx).spec;
+            (spec.desktop, spec.menu)
+        })
+    };
+    if cfg!(windows) {
+        assert_eq!(links(&mut window), (true, true));
+        for (id, expected) in [
+            ("shortcut-true", (false, true)),
+            ("shortcut-false", (false, false)),
+            ("shortcut-true", (true, false)),
+            ("shortcut-false", (true, true)),
+            ("shortcut-true", (false, true)),
+        ] {
+            click(&mut window, id);
+            assert_eq!(links(&mut window), expected);
+        }
+    }
     let initial = base.join("system-profile");
     let program = base.join("Apps").join("LeafNote");
     let parent = base.join("文档 和 设置");
@@ -356,6 +377,7 @@ fn paths_follow_only_the_default_notebook_and_finish_readonly(cx: &mut TestAppCo
         assert!(s.choices.library.is_none());
     });
     click(&mut window, "back");
+    assert_eq!(links(&mut window), (false, cfg!(windows)));
     assert_eq!(read(&mut window, Data), data);
     assert!(!program.exists() && !data.exists());
 

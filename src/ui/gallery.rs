@@ -1,6 +1,7 @@
 //! Document-scoped lightbox. The toolkit CarouselState owns selection; a
 //! window-sized strip requests only the thumbnails around the active item.
 use super::*;
+use crate::ui::popup::MenuHint as _;
 use crate::{
     i18n::{Message, tf, tr},
     markdown::media::{self, Media, Source},
@@ -110,7 +111,7 @@ impl Room {
                     }
                     Err(e) => {
                         s.end_gallery(w, cx);
-                        s.msg(Message::from_error(&e).to_string(), cx);
+                        s.failure(Message::from_error(&e).to_string(), cx);
                     }
                 }
             });
@@ -299,7 +300,7 @@ impl Room {
                             .line_height(px(20.))
                             .line_clamp(2)
                             .id("gallery-image-error")
-                            .tooltip(error_tooltip(e)),
+                            .menu_hint(error_tooltip(e)),
                     )
                     .child(
                         button("retry", tr("重新载入"), "refresh-cw", i, false).on_click(
@@ -348,7 +349,7 @@ impl Room {
                 tool("gallery-reveal", "folder-open", tr("打开图片所在位置"), i).on_click(
                     cx.listener(move |s, _, _, cx| {
                         if let Err(e) = platform::reveal(&path, false) {
-                            s.msg(Message::from_error(&e).to_string(), cx);
+                            s.failure(Message::from_error(&e).to_string(), cx);
                         }
                     }),
                 ),
@@ -397,7 +398,7 @@ impl Room {
                 Picture::Ready(p) => thumb.child(img(p).size_full().object_fit(ObjectFit::Cover)),
                 Picture::Error(e) => thumb
                     .aria_label(e.to_string())
-                    .tooltip(error_tooltip(e))
+                    .menu_hint(error_tooltip(e))
                     .child(icon("image", 16., i.sub)),
                 Picture::Loading => thumb.child(icon("image", 16., i.sub)),
             };

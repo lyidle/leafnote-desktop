@@ -95,7 +95,7 @@ impl Install {
         Ok(Self {
             dir,
             data: None,
-            desktop: false,
+            desktop: cfg!(windows),
             menu: cfg!(windows),
         })
     }
@@ -186,6 +186,13 @@ pub(crate) fn installed_data(home: &Path) -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn new_install_defaults_to_both_windows_shortcuts() -> Result<()> {
+        let spec = Install::suggested()?;
+        assert_eq!((spec.desktop, spec.menu), (cfg!(windows), cfg!(windows)));
+        Ok(())
+    }
+
     #[test]
     fn suggested_paths_use_native_separators() -> Result<()> {
         let spec = Install::suggested()?;

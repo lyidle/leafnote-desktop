@@ -5,6 +5,9 @@
 mod i18n;
 #[cfg(any(target_os = "macos", test))]
 mod mac_bundle;
+#[cfg(target_os = "macos")]
+#[path = "../native_report.rs"]
+mod native_report;
 
 #[cfg(target_os = "macos")]
 use crate::i18n::tr;
@@ -131,11 +134,7 @@ fn launch() -> Result<()> {
 #[cfg(target_os = "macos")]
 fn main() {
     if let Err(error) = launch() {
-        rfd::MessageDialog::new()
-            .set_title(tr("墨页"))
-            .set_level(rfd::MessageLevel::Error)
-            .set_description(error.to_string())
-            .show();
+        native_report::show(tr("墨页"), &error.to_string(), tr("关闭窗口"));
         std::process::exit(1);
     }
 }

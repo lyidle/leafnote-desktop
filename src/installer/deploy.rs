@@ -329,6 +329,7 @@ pub(super) async fn uninstall(
     spec: Install,
     selection: Removal,
     displayed: PathBuf,
+    #[cfg(target_os = "macos")] release: crate::platform::associations::Changes,
     pool: &gpui_kit::BackgroundExecutor,
 ) -> Result<Install> {
     let (receipt, plan) = pool
@@ -343,17 +344,9 @@ pub(super) async fn uninstall(
     // AppKit needs the main thread and a user-chosen replacement for a
     // current default. Cancellation leaves the program and profile intact.
     #[cfg(target_os = "macos")]
-    if selection.system {
-        use crate::platform::associations::{self, Changes};
-        associations::request(
-            executable(&receipt.spec.dir),
-            Changes {
-                release: storage::index::EXTENSIONS.to_vec(),
-                ..Default::default()
-            },
-            pool,
-        )
-        .await?;
+    if selection.system && !release.is_empty() {
+        crate::platform::associations::request(executable(&receipt.spec.dir), release, pool)
+            .await?;
     }
     pool.spawn(async move {
         check(&receipt)?;

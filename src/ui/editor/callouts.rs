@@ -1,7 +1,7 @@
 //! The menu changes only the key inside the existing [!TYPE] marker. Both
 //! typing and choosing from the menu therefore use the normal undo stack.
 use super::*;
-use component::menu::{PopupMenu, PopupMenuItem};
+use crate::ui::popup;
 
 #[derive(Clone)]
 struct Target {
@@ -58,45 +58,35 @@ impl Editor {
 }
 
 pub(super) fn menu(
-    m: PopupMenu,
     editor: &WeakEntity<Editor>,
-    w: &mut Window,
-    cx: &mut Context<PopupMenu>,
-) -> PopupMenu {
-    let pos = w.mouse_position();
-    let Ok(Some((target, choices))) = editor.read_with(cx, |s, cx| {
-        let byte = s.byte_at(pos)?;
-        let target = s.callout_at(byte, cx)?;
-        let profile = &s.session.read(cx).config.profiles[s.sticky as usize];
-        let choices = profile
-            .callouts
-            .iter()
-            .map(|c| (c.key.clone(), c.display_label().to_owned()))
-            .collect::<Vec<_>>();
-        Some((target, choices))
-    }) else {
-        return m;
-    };
+    pos: Point<Pixels>,
+    cx: &App,
+) -> Option<popup::Item> {
+    let (target, choices) = editor
+        .read_with(cx, |s, cx| {
+            let target = s.callout_at(s.byte_at(pos)?, cx)?;
+            let choices = s.session.read(cx).config.profiles[s.sticky as usize]
+                .callouts
+                .clone();
+            Some((target, choices))
+        })
+        .ok()??;
     if choices.is_empty() {
-        return m;
+        return None;
     }
-    let editor = editor.clone();
-    m.submenu(tr("更改提示块类型"), w, cx, move |mut list, _, _| {
-        list = list.scrollable(true).max_h(px(330.));
-        for (key, name) in &choices {
-            let key = key.clone();
-            let editor = editor.clone();
+    let rows = choices
+        .into_iter()
+        .map(|entry| {
             let target = target.clone();
-            let title = format!("{name}   [!{}]", key.to_ascii_uppercase());
-            list = list.item(
-                PopupMenuItem::new(title)
-                    .checked(target.key.eq_ignore_ascii_case(&key))
-                    .on_click(move |_, w, cx| {
-                        let _ = editor.update(cx, |s, cx| s.switch_callout(&target, &key, w, cx));
-                    }),
-            );
-        }
-        list
-    })
-    .separator()
+            let editor = editor.clone();
+            let title = entry.display_label().to_owned();
+            let key = entry.key;
+            let selected = target.key.eq_ignore_ascii_case(&key);
+            popup::Item::new(format!("callout-{key}"), "quote", title, move |w, cx| {
+                let _ = editor.update(cx, |s, cx| s.switch_callout(&target, &key, w, cx));
+            })
+            .checked(selected)
+        })
+        .collect();
+    Some(popup::Item::new("types", "quote", tr("更改提示块类型"), |_, _| {}).submenu(rows))
 }

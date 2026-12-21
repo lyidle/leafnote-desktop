@@ -1,0 +1,20 @@
+zh-CN	en	ja
+文件名	File name	ファイル名
+筛选当前文件夹	Filter this folder	このフォルダを絞り込む
+新文件夹名称	New folder name	新しいフォルダ名
+请输入完整路径	Enter a full path.	フルパスを入力してください。
+无法读取目录，请检查路径和访问权限	Can’t open this folder. Check the path and access permissions.	フォルダを開けません。パスとアクセス権を確認してください。
+请填写有效的名称	Enter a valid name.	有効な名前を入力してください。
+无法新建文件夹，请检查同名项和权限	Can’t create the folder. Check for a name conflict or missing permissions.	フォルダを作成できません。名前の重複とアクセス権を確認してください。
+该位置不能保存文件	You can’t save files here.	この場所には保存できません。
+文件已存在，再次确认将覆盖原文件	A file with this name exists. Confirm again to replace it.	同名のファイルがあります。もう一度確認すると上書きします。
+请先选择文件	Select a file first.	ファイルを選択してください。
+上一级	Up one level	一つ上へ
+前往	Go	移動
+主目录	Home	ホーム
+正在读取…	Loading…	読み込み中…
+没有匹配项	No matches	一致する項目がありません
+已选择	Selected	選択済み
+单击多选，Shift 连选	Click to select, Shift for a range	クリックで複数選択、Shift で範囲選択
+选择当前文件夹	Choose this folder	このフォルダを選択
+确认覆盖	Replace file	上書きする

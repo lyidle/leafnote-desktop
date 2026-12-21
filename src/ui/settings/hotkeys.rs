@@ -1,12 +1,18 @@
 use super::*;
+use crate::domain::settings::DragModifier;
 use crate::domain::shortcuts::{self, Bindings};
+use crate::ui::popup::MenuHint as _;
+use gpui_kit::component::{
+    Sizable,
+    tab::{Tab, TabBar},
+};
 pub(super) struct Fields {
     filter: Entity<InputState>,
     scroll: UniformListScrollHandle,
 }
 
 enum Entry {
-    Group(&'static str),
+    Group(&'static str, usize),
     Binding(Cmd),
 }
 
@@ -18,7 +24,7 @@ fn search_text(text: &str) -> String {
 
 impl Room {
     pub(in crate::ui) fn record(&mut self, k: &Keystroke, cx: &mut Cx) {
-        let Some((cmd, test)) = self.preferences.as_ref().and_then(|p| p.record) else {
+        let Some(cmd) = self.preferences.as_ref().and_then(|p| p.record) else {
             return;
         };
         if k.is_modifier_key() {
@@ -30,74 +36,70 @@ impl Room {
         if escape && cmd != Cmd::Dismiss {
             return;
         }
-        let m = k.modifiers;
-        let tab = matches!(cmd, Cmd::Indent | Cmd::Outdent) && k.key == "tab";
-        let soft = cmd == Cmd::SoftBreak && k.key == "enter" && m.shift;
-        let list = cmd.list_only()
-            && matches!(
-                k.key.as_str(),
-                "up" | "down" | "left" | "right" | "enter" | "delete"
-            );
-        let key = if escape
-            || ((cmd.image_only() || tab || soft || list) && !m.control && !m.alt && !m.platform)
-        {
+        let key = if cmd.plain_allowed(k) {
             shortcuts::chord(k).ok_or_else(|| anyhow::anyhow!("{}", tr("需要一个主键")))
         } else {
             shortcuts::validate(k)
         };
-        let key = match key {
-            Ok(key) => key,
-            Err(e) => {
-                self.msg(e.to_string(), cx);
-                return;
-            }
-        };
-        let keys = &self.book.read(cx).config.keys;
-        if test {
-            let result = match keys.lookup(&key, cmd.image_only()) {
-                Some(hit) if hit == cmd => {
-                    tf("检测通过  ·  {0}  已绑定「{1}」", &[&key, &hit.label()])
-                }
-                Some(hit) => tf("{0}  当前绑定「{1}」", &[&key, &hit.label()]),
-                None => tf("{0}  尚未分配", &[&key]),
-            };
-            self.msg(result, cx);
-        } else {
-            self.assign(cmd, key, cx);
+        match key {
+            Ok(key) => self.assign(cmd, key, cx),
+            Err(error) => self.key_error(cmd, error.to_string(), cx),
         }
     }
-    fn assign(&mut self, cmd: Cmd, key: String, cx: &mut Cx) {
-        let mut keys = self.book.read(cx).config.keys.clone();
-        let empty = key.is_empty();
-        match keys.set(cmd, key) {
-            Ok(()) => {
-                self.config(|c| c.keys = keys, cx);
-                if let Some(p) = &mut self.preferences {
-                    p.record = None;
-                }
-                self.msg(
-                    if empty {
-                        tr("已清除快捷键")
-                    } else {
-                        tr("已更新快捷键")
-                    },
-                    cx,
-                );
-            }
-            Err(e) => self.msg(e.to_string(), cx),
-        }
-    }
-    fn listen_key(&mut self, c: Cmd, test: bool, w: &mut Window, cx: &mut Cx) {
-        if test && let Err(e) = self.book.read(cx).config.keys.check(c) {
-            self.msg(e.to_string(), cx);
-            return;
-        }
+    fn key_error(&mut self, cmd: Cmd, why: String, cx: &mut Cx) {
         if let Some(p) = &mut self.preferences {
-            p.record = if p.record == Some((c, test)) {
-                None
-            } else {
-                Some((c, test))
-            };
+            p.record = None;
+            p.key_error = Some((cmd, why));
+        }
+        cx.notify();
+    }
+    pub(in crate::ui) fn reset_keys(&mut self, clear: bool, cx: &mut Cx) -> Result<()> {
+        let mut next = self.book.read(cx).config.clone();
+        next.keys = if clear {
+            Bindings::cleared()
+        } else {
+            Bindings::default()
+        };
+        self.book.read(cx).store.save(&next)?;
+        let issue = native_keys::saved(&next.keys, cx).map(|cmd| {
+            (
+                cmd,
+                tf("系统无法注册 {0}，请更换快捷键", &[&next.keys.key(cmd)]),
+            )
+        });
+        self.book.update(cx, |book, cx| book.installed(next, cx));
+        if let Some(p) = &mut self.preferences {
+            p.record = None;
+            p.key_error = issue;
+            if p.key_error.is_some() {
+                p.global_keys = true;
+                if let Some(fields) = p.keys.get() {
+                    fields.scroll.scroll_to_item(0, ScrollStrategy::Top);
+                }
+            }
+        }
+        Ok(())
+    }
+    fn set_keys(&mut self, keys: Bindings, cx: &mut Cx) -> Result<()> {
+        let mut next = self.book.read(cx).config.clone();
+        next.keys = keys;
+        self.install_config(next, cx)?;
+        if let Some(p) = &mut self.preferences {
+            p.record = None;
+            p.key_error = None;
+        }
+        Ok(())
+    }
+    pub(in crate::ui) fn assign(&mut self, cmd: Cmd, key: String, cx: &mut Cx) {
+        let mut keys = self.book.read(cx).config.keys.clone();
+        if let Err(error) = keys.set(cmd, key).and_then(|_| self.set_keys(keys, cx)) {
+            self.key_error(cmd, error.to_string(), cx);
+        }
+    }
+    fn listen_key(&mut self, c: Cmd, w: &mut Window, cx: &mut Cx) {
+        if let Some(p) = &mut self.preferences {
+            p.record = (p.record != Some(c)).then_some(c);
+            p.key_error = None;
         }
         self.focus.focus(w, cx);
         cx.notify();
@@ -112,36 +114,47 @@ impl Room {
         cx: &Cx,
     ) -> Div {
         let key = keys.key(c);
-        let state = p.record.filter(|(cmd, _)| *cmd == c);
-        let text = match state {
-            Some((_, true)) => tr("请按键检测…"),
-            Some(_) => tr("请按新快捷键…"),
-            None => {
-                if key.is_empty() {
-                    tr("未绑定")
-                } else {
-                    key
-                }
-            }
-        }
-        .to_owned();
-        let mut record = hit(format!("bind-{c:?}"), i)
-            .min_w(px(175.))
+        let active = p.record == Some(c);
+        let blocked = native_keys::blocked(c, keys, cx);
+        let problem = p.key_error.as_ref().is_some_and(|e| e.0 == c) || blocked;
+        let title = if active {
+            tr("请按新快捷键…")
+        } else if key.is_empty() {
+            tr("未绑定")
+        } else {
+            key
+        };
+        let tip = if blocked {
+            tr("系统占用，当前仅在应用内可用")
+        } else {
+            tr("点击录制")
+        };
+        let record = hit(format!("bind-{c:?}"), i)
+            .role(Role::Button)
+            .aria_label(format!("{}  {title}", c.label()))
+            .w(px(if compact { 177. } else { 236. }))
             .h(px(34.))
-            .gap(px(8.))
-            .px(px(10.))
+            .px(px(7.))
             .border_1()
-            .border_color(rgb(if state.is_some() { i.accent } else { i.border }))
-            .bg(rgb(if state.is_some() { i.tint() } else { i.bg }))
-            .child(label(text, 14., i.text));
-        if state.is_none() {
-            let hint = tr("点击录制");
-            record = if compact {
-                record.tooltip(move |w, cx| component::tooltip::Tooltip::new(hint).build(w, cx))
+            .border_color(rgb(if problem {
+                i.danger()
+            } else if active {
+                i.accent
             } else {
-                record.child(label(hint, 13., i.sub))
-            };
-        }
+                i.border
+            }))
+            .bg(rgb(if active { i.tint() } else { i.bg }))
+            .child(
+                label(
+                    title.to_string(),
+                    if compact { 13. } else { 14. },
+                    if problem { i.danger() } else { i.text },
+                )
+                .min_w_0()
+                .truncate(),
+            )
+            .menu_hint(move |w, cx| component::tooltip::Tooltip::new(tip).build(w, cx))
+            .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, w, cx)));
         row()
             .gap(px(6.))
             .w_full()
@@ -152,14 +165,10 @@ impl Room {
                     .line_height(px(20.))
                     .line_clamp(2),
             )
-            .child(record.on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, false, w, cx))))
+            .child(record)
             .child(
-                pill(format!("clear-{c:?}"), tr("清除"), i, false)
+                tool(format!("clear-{c:?}"), "x", tr("清除"), i)
                     .on_click(cx.listener(move |s, _, _, cx| s.assign(c, String::new(), cx))),
-            )
-            .child(
-                pill(format!("test-{c:?}"), tr("检测"), i, true)
-                    .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, true, w, cx))),
             )
             .child(
                 tool(
@@ -187,55 +196,154 @@ impl Room {
         });
         let filter = settings_input(&fields.filter, tr("搜索命令或快捷键"), w, cx);
         let keys = &self.book.read(cx).config.keys;
-        let content = col()
+        let browser = self.book.read(cx).config.browser;
+        let mut modifiers = row().gap(px(3.));
+        for &key in DragModifier::ALL {
+            modifiers = modifiers.child(
+                choice(
+                    format!("drag-modifier-{key:?}"),
+                    key.label(),
+                    i,
+                    browser.modifier == key,
+                )
+                .on_click(
+                    cx.listener(move |s, _, _, cx| s.config(|c| c.browser.modifier = key, cx)),
+                ),
+            );
+        }
+        let alternate = if browser.copy_by_default {
+            tr("移动")
+        } else {
+            tr("复制")
+        };
+        let drag = line(
+            tr("切换操作的按键"),
+            tf(
+                "按住 {0} 拖动，临时改为{1}。",
+                &[&browser.modifier.label(), &alternate],
+            ),
+            i,
+        )
+        .child(modifiers);
+        let handle = fields.scroll.clone();
+        let scopes = TabBar::new("shortcut-tabs")
+            .underline()
+            .small()
+            .max_width(px(185.))
+            .w_full()
+            .min_w_0()
+            .flex_shrink_0()
+            .children(
+                [(false, tr("应用内快捷键")), (true, tr("全局快捷键"))]
+                    .into_iter()
+                    .map(|(global, name)| {
+                        Tab::new()
+                            .cursor_pointer()
+                            .aria_label(name)
+                            .child(div().control_id(format!("scope-{global}")).child(name))
+                    }),
+            )
+            .selected_index(usize::from(p.global_keys))
+            .on_click(cx.listener(move |s, n: &usize, _, cx| {
+                if let Some(p) = &mut s.preferences {
+                    p.global_keys = *n == 1;
+                    p.record = None;
+                    p.key_error = None;
+                }
+                handle.scroll_to_item(0, ScrollStrategy::Top);
+                cx.notify()
+            }));
+        let bulk = |id: &'static str, clear: bool| {
+            let (name, glyph, hover) = if clear {
+                (tr("清空全部"), "eraser", i.danger())
+            } else {
+                (tr("恢复默认"), "rotate-ccw", i.highlight())
+            };
+            action(id, name, glyph, i.sub, hover).on_click(cx.listener(move |s, _, w, cx| {
+                if let Some(p) = &mut s.preferences {
+                    p.record = None;
+                }
+                s.focus.focus(w, cx);
+                s.dialog = Some(if clear {
+                    Dialog::ClearKeys
+                } else {
+                    Dialog::ResetKeys
+                });
+                cx.notify();
+            }))
+        };
+        let actions = row()
+            .gap(px(4.))
+            .child(bulk("clear-keys", true))
+            .child(bulk("restore-all", false));
+        let mut content = col()
             .min_h_0()
             .flex_1()
-            .gap(px(16.))
-            .child(
+            .gap(px(10.))
+            .child(scopes.suffix(actions))
+            .child(filter.cleanable(true));
+        if let Some((cmd, error)) = &p.key_error {
+            content = content.child(
                 row()
-                    .gap(px(12.))
-                    .child(grow().child(filter.cleanable(true)))
+                    .rounded(px(7.))
+                    .px(px(10.))
+                    .py(px(6.))
+                    .bg(rgb(crate::domain::color::blend(i.paper, i.danger(), 8)))
+                    .gap(px(8.))
+                    .child(icon("circle-alert", 15., i.danger()))
                     .child(
-                        button("restore-all", tr("恢复默认"), "rotate-ccw", i, false).on_click(
-                            cx.listener(|s, _, w, cx| {
-                                if let Some(p) = &mut s.preferences {
-                                    p.record = None;
-                                }
-                                s.focus.focus(w, cx);
-                                s.dialog = Some(Dialog::ResetKeys);
-                                cx.notify();
-                            }),
-                        ),
+                        label(format!("{} · {}", cmd.label(), error), 13., i.danger())
+                            .min_w_0()
+                            .flex_1()
+                            .line_height(px(18.)),
                     ),
-            )
-            .child(label(
-                tr("点击录制后按下新组合键。检测只检查按键，不执行命令。按 Esc 取消。"),
-                14.,
+            );
+        } else {
+            content = content.child(label(
+                if p.global_keys {
+                    tr("应用在后台时也可用。红框表示系统占用，点击重新录制。")
+                } else {
+                    tr("点击快捷键录制，按 Esc 取消。冲突时保留原快捷键。")
+                },
+                13.,
                 i.sub,
             ));
+        }
+        if !p.global_keys {
+            content = content.child(drag);
+        }
         let query = search_text(&fields.filter.read(cx).value());
         let mut groups = Vec::new();
         let mut rows = Vec::with_capacity(Cmd::ALL.len() + 10);
         for &cmd in Cmd::ALL {
-            if !groups.contains(&cmd.group()) {
+            if cmd.global() == p.global_keys && !groups.contains(&cmd.group()) {
                 groups.push(cmd.group());
             }
         }
+        let state = fields.scroll.0.borrow();
+        let step = state.last_item_size.map_or(px(49.), |s| s.item.height);
+        let offset = -state.base_handle.offset().y;
+        drop(state);
+        let mut sticky: Option<Div> = None;
         for group in groups {
             let matches_group = query.is_empty() || search_text(group).contains(&query);
-            let mut found = false;
-            for &c in Cmd::ALL.iter().filter(|c| c.group() == group) {
+            let start = rows.len();
+            for &c in Cmd::ALL
+                .iter()
+                .filter(|c| c.global() == p.global_keys && c.group() == group)
+            {
                 if !matches_group
                     && !search_text(c.label()).contains(&query)
                     && !search_text(keys.key(c)).contains(&query)
                 {
                     continue;
                 }
-                if !found {
-                    rows.push(Entry::Group(group));
-                    found = true;
-                }
                 rows.push(Entry::Binding(c));
+            }
+            let count = rows.len() - start;
+            if count > 0 {
+                sticky = sticky.or_else(|| pinned_heading(offset, step, start, count, group, i));
+                rows.insert(start, Entry::Group(group, count));
             }
         }
         if rows.is_empty() {
@@ -251,9 +359,18 @@ impl Room {
                         let active = s.preferences.as_ref()?;
                         let line = row().h(px(49.)).w_full().px(px(12.));
                         Some(match rows.get(k)? {
-                            Entry::Group(name) => line.child(strong(*name, 17., i.text)),
+                            Entry::Group(name, count) => col()
+                                .h(px(49.))
+                                .w_full()
+                                .justify_end()
+                                .child(group_heading(name, *count, i)),
                             Entry::Binding(c) => line
                                 .bg(rgb(i.paper))
+                                .border_x_1()
+                                .border_color(rgb(i.border))
+                                .when(!matches!(rows.get(k + 1), Some(Entry::Binding(_))), |d| {
+                                    d.rounded_b(px(13.)).border_b_1()
+                                })
                                 .child(s.binding(*c, active, keys, i, compact, cx)),
                         })
                     })
@@ -263,7 +380,12 @@ impl Room {
         .track_scroll(&fields.scroll)
         .size_full();
         content.child(with_bar(
-            grow().relative().overflow_hidden().pr(px(RAIL)).child(list),
+            grow()
+                .relative()
+                .overflow_hidden()
+                .pr(px(RAIL))
+                .child(list)
+                .children(sticky),
             "keys-scroll",
             &fields.scroll,
             i,

@@ -1,6 +1,7 @@
 //! User-facing checks for the shared folder list. All data lives under Desk's
 //! fresh temporary profile, including any delete and rename candidates.
 use super::*;
+use gpui_kit::MouseButton;
 mod dragging;
 use crate::storage::index::Sort;
 use std::path::{Path, PathBuf};
@@ -149,14 +150,25 @@ fn untouched_item_can_be_renamed_and_deleted_without_activating_a_tab(cx: &mut T
     let after = dir.join("风景.png");
     fs::write(&before, b"fixture").unwrap();
     d.click("sticky-open");
-    row_action(&mut d, "file-1", "rename-1");
+    let menu_action = |d: &mut Desk, id: &'static str| {
+        d.hover("file-1");
+        assert!(d.position("rename-1").is_none() && d.position("remove-1").is_none());
+        let at = d.bounds("file-1").center();
+        d.window
+            .simulate_mouse_down(at, MouseButton::Right, Default::default());
+        d.window
+            .simulate_mouse_up(at, MouseButton::Right, Default::default());
+        d.draw();
+        d.click(id);
+    };
+    menu_action(&mut d, "path-name");
     name(&mut d, "风景");
     assert!(after.is_file() && !before.exists());
     assert_eq!(current(&mut d), active);
-    row_action(&mut d, "file-1", "remove-1");
+    menu_action(&mut d, "path-delete");
     d.click("cancel");
     assert!(after.is_file());
-    row_action(&mut d, "file-1", "remove-1");
+    menu_action(&mut d, "path-delete");
     d.click("confirm");
     assert!(!after.exists());
     assert!(d.get(|s, _| s.sidebar.open && s.tabs.len() == 1));

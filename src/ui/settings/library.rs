@@ -1,5 +1,5 @@
 use super::*;
-use crate::domain::settings::{DragModifier, LibraryView};
+use crate::domain::settings::LibraryView;
 
 impl Room {
     pub(super) fn library_settings(&self, i: Ink, cx: &Cx) -> Div {
@@ -57,46 +57,14 @@ impl Room {
                 )),
             );
         }
-        let mut modifiers = row().gap(px(3.));
-        for &key in DragModifier::ALL {
-            modifiers = modifiers.child(
-                choice(
-                    format!("drag-modifier-{key:?}"),
-                    key.label(),
-                    i,
-                    browser.modifier == key,
-                )
-                .on_click(
-                    cx.listener(move |s, _, _, cx| s.config(|c| c.browser.modifier = key, cx)),
-                ),
-            );
-        }
-        let alternate = if browser.copy_by_default {
-            tr("移动")
-        } else {
-            tr("复制")
-        };
-        let drag = panel(i)
-            .child(
-                line(
-                    tr("默认拖动操作"),
-                    tr("拖到文件夹中央可移入，拖到顶部路径可移出。"),
-                    i,
-                )
-                .child(actions),
+        let drag = panel(i).child(
+            line(
+                tr("默认拖动操作"),
+                tr("拖到文件夹中央可移入，拖到顶部路径可移出。"),
+                i,
             )
-            .child(rule(i))
-            .child(
-                line(
-                    tr("切换操作的按键"),
-                    tf(
-                        "按住 {0} 拖动，临时改为{1}。",
-                        &[&browser.modifier.label(), &alternate],
-                    ),
-                    i,
-                )
-                .child(modifiers),
-            );
+            .child(actions),
+        );
         col().gap(px(16.)).child(layout).child(drag)
     }
 }

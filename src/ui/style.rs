@@ -1,5 +1,6 @@
 use super::font;
 use crate::domain::appearance::{Ink, blend};
+use crate::ui::popup::MenuHint as _;
 use gpui_kit::{
     component::{Theme, ThemeMode, tooltip::Tooltip},
     *,
@@ -10,6 +11,7 @@ use gpui_kit::{
 gpui_kit::assets::icon_assets!(
     pub Icons,
     [
+        Undo, Redo, Heading, ListOrdered, ArrowUpDown, Scissors, Clipboard,
         ArrowDown,
         ArrowDownWideNarrow,
         ArrowLeft,
@@ -30,6 +32,7 @@ gpui_kit::assets::icon_assets!(
         Copy,
         Delete,
         Download,
+        Eraser,
         ExternalLink,
         Eye,
         EyeOff,
@@ -94,11 +97,25 @@ gpui_kit::assets::icon_assets!(
         WindowMaximize,
         WindowMinimize,
         WindowRestore,
+        CircleAlert,
         X,
         ZoomIn,
         ZoomOut,
     ]
 );
+impl Ink {
+    pub(crate) fn menu(self) -> super::popup::Colors {
+        super::popup::Colors {
+            paper: self.paper,
+            text: self.text,
+            sub: self.sub,
+            hover: self.tint(),
+            accent: self.highlight(),
+            border: self.border,
+            danger: self.danger(),
+        }
+    }
+}
 pub fn system_dark(w: &Window) -> bool {
     matches!(
         w.appearance(),
@@ -131,20 +148,89 @@ pub fn apply(i: Ink, dark: bool, cx: &mut App) {
         );
     }
     cx.set_global(Applied(i, dark));
+    cx.set_global(i.menu());
     Theme::update(cx, |theme| {
         theme.font_family = font::FAMILY.into();
         theme.mono_font_family = font::FAMILY.into();
+        let (paper, bg, fg, sub, border, accent, tint, on) = (
+            i.paper,
+            i.bg,
+            i.text,
+            i.sub,
+            i.border,
+            i.accent,
+            i.tint(),
+            i.inverse(),
+        );
+
         let c = &mut theme.colors;
-        c.title_bar = rgb(i.paper).into();
-        c.title_bar_border = rgb(i.border).into();
-        c.primary = rgb(i.accent).into();
-        c.primary_foreground = rgb(i.inverse()).into();
-        c.ring = rgb(i.accent).into();
-        c.foreground = rgb(i.text).into();
-        c.background = rgb(i.paper).into();
-        c.border = rgb(i.border).into();
-        c.tab_foreground = rgb(i.sub).into();
-        c.tab_active_foreground = rgb(i.accent).into();
+        let surface = rgb(paper).into();
+        let base = rgb(bg).into();
+        let text = rgb(fg).into();
+        let edge = rgb(border).into();
+        let action = rgb(accent).into();
+        let label = rgb(on).into();
+        let highlight = rgb(tint).into();
+        let quiet = rgb(sub).into();
+        let hover = rgb(blend(paper, accent, 7)).into();
+        c.title_bar = surface;
+        c.title_bar_border = edge;
+        c.window_border = edge;
+        c.primary = action;
+        c.primary_foreground = label;
+        c.ring = action;
+        c.caret = action;
+        c.background = surface;
+        c.foreground = text;
+        c.border = edge;
+        c.input = edge;
+        c.tab = base;
+        c.tab_bar = base;
+        c.tab_active = surface;
+        c.tab_foreground = quiet;
+        c.tab_bar_segmented = base;
+        c.tab_active_foreground = action;
+        c.accent = highlight;
+        c.accent_foreground = action;
+        c.muted = base;
+        c.muted_foreground = quiet;
+        c.secondary = base;
+        c.secondary_foreground = text;
+        c.secondary_active = highlight;
+        c.secondary_hover = hover;
+        c.button = surface;
+        c.button_foreground = text;
+        c.button_hover = hover;
+        c.button_active = highlight;
+        c.button_primary = action;
+        c.button_primary_foreground = label;
+        c.button_primary_hover = rgb(blend(accent, on, 8)).into();
+        c.button_primary_active = rgb(blend(accent, fg, 13)).into();
+        c.button_secondary = base;
+        c.button_secondary_hover = hover;
+        c.button_secondary_active = highlight;
+        c.button_secondary_foreground = text;
+        c.popover = surface;
+        c.popover_foreground = text;
+        c.group_box = surface;
+        c.group_box_foreground = text;
+        c.list = surface;
+        c.list_head = base;
+        c.list_hover = hover;
+        c.list_active = highlight;
+        c.list_active_border = edge;
+        c.list_highlight_foreground = action;
+        c.sidebar = base;
+        c.sidebar_border = edge;
+        c.sidebar_foreground = text;
+        c.sidebar_accent = highlight;
+        c.sidebar_accent_foreground = action;
+        c.progress_bar = action;
+        c.slider_bar = action;
+        c.slider_thumb = action;
+        c.scrollbar_thumb = rgb(blend(paper, sub, 48)).into();
+        c.scrollbar_thumb_hover = quiet;
+        c.selection = rgb(accent).opacity(0.22).into();
     });
 }
 pub fn row() -> Div {
@@ -163,6 +249,13 @@ pub fn strong(s: impl Into<SharedString>, n: f32, c: u32) -> Div {
     label(s, n, c).font_weight(FontWeight::SEMIBOLD)
 }
 pub fn icon(s: &str, n: f32, c: u32) -> Svg {
+    #[cfg(any(test, all(feature = "qa", debug_assertions)))]
+    assert!(
+        Icons
+            .load(&format!("icons/{s}.svg"))
+            .is_ok_and(|data| data.is_some()),
+        "Missing UI icon {s}"
+    );
     svg()
         .path(format!("icons/{s}.svg"))
         .size(px(n))
@@ -197,8 +290,14 @@ impl ControlId for Div {
         control.debug_selector(|| id.to_string())
     }
 }
-pub fn hit(id: impl Into<SharedString>, i: Ink) -> Stateful<Div> {
-    interactive(id, i.hover())
+pub fn hit(id: impl Into<SharedString>, _i: Ink) -> Stateful<Div> {
+    row()
+        .control_id(id)
+        .role(Role::Button)
+        .cursor_pointer()
+        .flex_shrink_0()
+        .justify_center()
+        .rounded(px(7.))
 }
 fn interactive(id: impl Into<SharedString>, hover: u32) -> Stateful<Div> {
     row()
@@ -217,11 +316,13 @@ pub fn tool(
     i: Ink,
 ) -> Stateful<Div> {
     let hint = hint.into();
-    hit(id, i)
+    let id = id.into();
+    hit(id.clone(), i)
+        .group(id.clone())
         .size(px(30.))
         .aria_label(hint.clone())
-        .tooltip(move |w, cx| Tooltip::new(hint.clone()).build(w, cx))
-        .child(icon(glyph, 16., i.sub))
+        .menu_hint(move |w, cx| Tooltip::new(hint.clone()).build(w, cx))
+        .child(icon(glyph, 16., i.sub).group_hover(id, move |s| s.text_color(rgb(i.highlight()))))
 }
 pub fn button(
     id: impl Into<SharedString>,
@@ -260,6 +361,7 @@ pub fn pill(
 ) -> Stateful<Div> {
     let fg = if on { i.highlight() } else { i.sub };
     let mut d = hit(id, i)
+        .hover(move |s| s.text_color(rgb(if on { i.text } else { i.highlight() })))
         .h(px(30.))
         .px(px(11.))
         .text_size(px(14.))

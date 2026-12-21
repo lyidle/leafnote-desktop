@@ -20,7 +20,10 @@ macro_rules! commands {
                     static KEYS: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
                         Cmd::ALL.iter().map(|&cmd| {
                             let key = cmd.original_key();
-                            if cmd == Cmd::DeleteItem { "Cmd + Backspace".into() }
+                            if cmd == Cmd::Redo { "Cmd + Shift + Z".into() }
+                            else if cmd == Cmd::NewSticky { "Ctrl + Shift + Space".into() }
+                            else if cmd.global() { key.to_owned() }
+                            else if cmd == Cmd::DeleteItem { "Cmd + Backspace".into() }
                             else if matches!(cmd, Cmd::Next | Cmd::Previous) { key.to_owned() }
                             else { key.replace("Ctrl + ", "Cmd + ").replace("Alt + ", "Option + ") }
                         }).collect()
@@ -35,6 +38,9 @@ macro_rules! commands {
 }
 
 commands! {
+    NewSticky, "全局快捷键","新建便签","Ctrl + Space";
+    ToggleMain, "全局快捷键","显示或隐藏主窗口","Ctrl + Shift + Z";
+    ToggleStickies, "全局快捷键","显示或隐藏全部便签","Ctrl + Shift + A";
     New, "文件","新建笔记","Ctrl + N";
     Open, "文件","打开文件","Ctrl + O";
     Folder, "文件","打开文件夹","Ctrl + Shift + O";
@@ -43,7 +49,6 @@ commands! {
     Rename, "文件","重命名","F2";
     Reload, "文件","重新载入","Ctrl + R";
     Close, "文件","关闭当前页签或便签","Ctrl + W";
-    NewSticky, "便签","新建便签","Ctrl + Shift + N";
     Float, "便签","在便签打开当前笔记","Ctrl + Shift + M";
     Pin, "便签","切换便签置顶","Ctrl + Shift + P";
     Main, "便签","显示主窗口","Ctrl + Shift + H";
@@ -104,13 +109,31 @@ commands! {
     Outdent, "格式","减少缩进","Shift + Tab";
     Quote, "格式","引用","Ctrl + Shift + Q";
     Undo, "文本","撤销","Ctrl + Z";
-    Redo, "文本","重做","Ctrl + Shift + Z";
+    Redo, "文本","重做","Ctrl + Y";
     Copy, "文本","复制","Ctrl + C";
     Cut, "文本","剪切","Ctrl + X";
     Paste, "文本","粘贴","Ctrl + V";
     SelectAll, "文本","全选","Ctrl + A";
 }
 impl Cmd {
+    pub fn global(self) -> bool {
+        matches!(
+            self,
+            Self::NewSticky | Self::ToggleMain | Self::ToggleStickies
+        )
+    }
+    pub fn plain_allowed(self, k: &Keystroke) -> bool {
+        let m = k.modifiers;
+        let tab = matches!(self, Self::Indent | Self::Outdent) && k.key == "tab";
+        let soft = self == Self::SoftBreak && k.key == "enter" && m.shift;
+        let list = self.list_only()
+            && matches!(
+                k.key.as_str(),
+                "up" | "down" | "left" | "right" | "enter" | "delete"
+            );
+        (self == Self::Dismiss && k.key == "escape" && !m.modified())
+            || ((self.image_only() || tab || soft || list) && !m.control && !m.platform && !m.alt)
+    }
     pub fn list_only(self) -> bool {
         matches!(
             self,
@@ -235,6 +258,16 @@ pub fn validate(key: &Keystroke) -> Result<String> {
 #[serde(transparent)]
 pub struct Bindings(BTreeMap<Cmd, String>);
 impl Bindings {
+    // A missing entry inherits its default. Preserve explicit unbindings on disk.
+    pub fn cleared() -> Self {
+        Self(
+            Cmd::ALL
+                .iter()
+                .copied()
+                .map(|cmd| (cmd, String::new()))
+                .collect(),
+        )
+    }
     pub fn key(&self, c: Cmd) -> &str {
         self.0
             .get(&c)
@@ -276,6 +309,46 @@ impl Bindings {
         }
         Ok(())
     }
+
+    pub fn validate_all(&self) -> Result<()> {
+        for &cmd in Cmd::ALL {
+            let key = self.key(cmd);
+            if key.is_empty() {
+                continue;
+            }
+            self.check(cmd)?;
+            if key == cmd.default_key() {
+                continue;
+            }
+            let mut stroke = Keystroke::default();
+            let mut parts = key.rsplit(" + ");
+            let base = parts.next().unwrap_or("");
+            ensure!(
+                !base.is_empty() && base.len() <= 32 && !base.chars().any(char::is_whitespace),
+                "{}",
+                tr("快捷键格式无效")
+            );
+            stroke.key = base.to_ascii_lowercase();
+            for p in parts {
+                match p {
+                    "Ctrl" => stroke.modifiers.control = true,
+                    "Shift" => stroke.modifiers.shift = true,
+                    "Cmd" | "Win" => stroke.modifiers.platform = true,
+                    "Alt" | "Option" => stroke.modifiers.alt = true,
+                    _ => bail!("{}", tr("快捷键格式无效")),
+                }
+            }
+            ensure!(
+                chord(&stroke).as_deref() == Some(key),
+                "{}",
+                tr("快捷键格式无效")
+            );
+            if !cmd.plain_allowed(&stroke) {
+                validate(&stroke)?;
+            }
+        }
+        Ok(())
+    }
     pub fn check(&self, cmd: Cmd) -> Result<()> {
         let k = self.key(cmd);
         ensure!(!k.is_empty(), "{}", tr("未绑定快捷键"));
@@ -287,9 +360,32 @@ impl Bindings {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clear_all_survives_reload_and_restoring_one_keeps_the_rest_unbound() {
+        let saved = serde_json::to_string(&Bindings::cleared()).unwrap();
+        let cleared: Bindings = serde_json::from_str(&saved).unwrap();
+        cleared.validate_all().unwrap();
+        assert!(Cmd::ALL.iter().all(|&cmd| cleared.key(cmd).is_empty()));
+        for global in [false, true] {
+            let mut restored = cleared.clone();
+            let cmd = Cmd::ALL
+                .iter()
+                .copied()
+                .find(|c| c.global() == global && !c.default_key().is_empty())
+                .unwrap();
+            restored.set(cmd, cmd.default_key().to_owned()).unwrap();
+            restored.validate_all().unwrap();
+            for &c in Cmd::ALL {
+                assert_eq!(restored.key(c), if cmd == c { c.default_key() } else { "" });
+            }
+        }
+    }
     #[test]
     fn all_commands_reachable_without_ambiguity() {
         let mut b = Bindings::default();
+        b.validate_all().unwrap();
+        assert_ne!(b.key(Cmd::Redo), b.key(Cmd::ToggleMain));
         for c in Cmd::ALL {
             assert_eq!(b.lookup(b.key(*c), c.image_only()), Some(*c));
             assert!(b.check(*c).is_ok());

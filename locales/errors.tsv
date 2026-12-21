@@ -12,3 +12,10 @@ zh-CN	en	ja
 文件内容不完整或格式无效	The file is incomplete or its format is invalid.	ファイルが不完全か、形式が正しくありません。
 操作超时，请重试	The operation timed out. Try again.	タイムアウトしました。もう一度お試しください。
 系统无法完成此操作（错误代码 {0}）	The system couldn’t complete this action (error {0}).	操作を完了できませんでした（エラーコード {0}）。
+程序发生异常。重新打开后，可在「存储与迁移」中导出运行日志。	The app stopped unexpectedly. Reopen it and export the log from Storage & migration.	アプリが予期せず終了しました。再起動後、「保存と移行」からログを書き出せます。
+上次运行未正常结束，可能发生了强制退出或断电。可在「存储与迁移」中导出日志。	The previous session ended unexpectedly, possibly due to a forced quit or power loss. You can export logs from Storage & migration.	前回は正常に終了しませんでした。強制終了や電源断の可能性があります。「保存と移行」からログを書き出せます。
+操作未完成	Couldn’t complete the action	操作を完了できませんでした
+复制详情	Copy details	詳細をコピー
+上次未正常退出	Unexpected exit	前回の異常終了
+程序异常	App error	アプリエラー
+操作失败	Action failed	操作失敗

@@ -124,3 +124,45 @@ LEAFNOTE_DATA 需要使用绝对路径	LEAFNOTE_DATA must be an absolute path.	L
 已清理删除项及搜索索引	Removed deleted items and cleared the search index	削除済みの項目と検索インデックスをクリアしました
 载入笔记失败	Couldn’t load the note	ノートを読み込めませんでした
 保存笔记失败，已保留内存中的更改	Couldn’t save the note. Your changes are still in memory	ノートを保存できませんでした。変更内容はメモリに保持されています
+请选择文件位置	Choose where to save the file.	保存先を選択してください。
+请选择日志目录以外的位置	Choose a location outside the log folder.	ログフォルダ以外の保存先を選択してください。
+全部配置	All settings	すべての設定
+导出配置	Export settings	設定を書き出す
+请选择其他文件	Choose a different file.	別のファイルを選択してください。
+配置已导出	Settings exported	設定を書き出しました
+导入配置	Import settings	設定を読み込む
+将替换当前的{0}，其他配置保持不变。	This replaces {0} only. All other settings stay as they are.	「{0}」を置き換えます。他の設定は変わりません。
+配置已导入	Settings imported	設定を読み込みました
+也将本机的登录启动方式改为“{0}”？	Also change launch at login on this device to “{0}”?	このデバイスのログイン時の起動方法も「{0}」に変更しますか？
+导入与导出	Import & export	読み込みと書き出し
+本机存储	Local storage	ローカル保存
+导入	Import	読み込む
+存储与迁移	Storage & migration	保存と移行
+常规设置	General	一般設定
+文件不是对应的墨页配置	This is not a matching LeafNote settings file.	対応するリーフノートの設定ファイルではありません。
+配置内容无效	Invalid settings	設定の内容が無効です
+文件位置无效	Invalid file location	ファイルの場所が無効です
+将替换两套窗口样式和应用偏好。文件位置与文件关联仅填入待应用项，不移动笔记。	This replaces both window styles and app preferences. Check and apply locations and file associations separately. No notes will be moved.	両方のウィンドウのスタイルとアプリ設定を置き換えます。保存先とファイルの関連付けは確認後に適用できます。ノートは移動しません。
+导入后请检查选项并手动应用。当前系统设置保持不变。	Review and apply the options after import. Importing leaves system settings unchanged.	読み込み後に内容を確認して適用してください。システム設定は変わりません。
+导入代码主题「{0}」？同名主题将被替换。	Import the code theme “{0}”? This replaces any theme with the same name.	コードテーマ「{0}」を読み込みますか？同名のテーマを置き換えます。
+导入提示块「{0}」？同类型样式将被替换。	Import “{0}”? This replaces the style for this callout type.	「{0}」を読み込みますか？同じ種類のコールアウトのスタイルを置き換えます。
+ 将允许加载网络图片。	 Remote images will be enabled.	 ネットワーク画像の読み込みが有効になります。
+ 将开启自动保存。	 Autosave will be enabled.	 自動保存が有効になります。
+ 将同步到主窗口与便签。	 Changes will apply to the main window and sticky notes.	 メインウィンドウと付箋に反映されます。
+ 仅应用于便签。	 Applies only to sticky notes.	 付箋だけに適用されます。
+ 仅应用于主窗口。	 Applies only to the main window.	 メインウィンドウだけに適用されます。
+空间管理	Manage space	容量の管理
+包含主窗口与便签的偏好、路径和关联选项，不含笔记内容、索引或日志。	Includes preferences, paths and file associations for both windows. Excludes notes, indexes and logs.	両ウィンドウの設定、パス、関連付けを含みます。ノート、索引、ログは含みません。
+语言、启动项、编辑偏好与便签收起方式。	Language, startup, editing and sticky note behavior.	言語、起動、編集、付箋の折りたたみ方法。
+在外观设置中可单独导出一种配色。	Export one palette from Appearance.	「外観」で個別に配色を書き出せます。
+字号、行距、页面和代码内边距。	Font size, line spacing, page and code padding.	文字サイズ、行間、ページとコードの余白。
+类型、名称与明暗配色。	Types, names, light and dark colors.	種類、名前、ライトとダークの配色。
+当前样式与自定义代码主题。	Current styles and custom code themes.	現在のスタイルとカスタムコードテーマ。
+包含应用内、全局快捷键与拖拽修饰键。	App and global shortcuts, plus the drag modifier.	アプリ内とグローバルのショートカット、ドラッグ時の修飾キー。
+文件布局、排序与拖拽行为。	File layout, sort order and dragging.	ファイル表示、並び順、ドラッグ操作。
+导入后请检查路径并手动应用。	Review and apply paths after importing.	読み込み後にパスを確認し、適用してください。
+导入后请核对文件类型并手动应用。	Review and apply file types after importing.	読み込み後にファイル形式を確認し、適用してください。
+分项导入与导出	Import or export a section	項目別の読み込みと書き出し
+样式目标	Apply styles to	スタイルの適用先
+导出运行日志	Export log	ログを書き出す
+运行日志已导出	Log exported	ログを書き出しました

@@ -254,15 +254,20 @@ impl Wizard {
                 let draft = s.paths.as_mut().unwrap();
                 let text = draft.entry(kind).input.read(cx).value();
                 s.checking = None;
-                match kind.pick(Path::new(text.as_ref()), &draft.data.default) {
-                    Ok(Some(path)) => {
-                        draft.set(kind, &path, w, cx);
-                        s.error = None;
-                    }
-                    Ok(None) => {}
-                    Err(e) => s.error = Some(crate::i18n::user_error(&e)),
-                }
-                cx.notify();
+                kind.picker(Path::new(text.as_ref()))
+                    .pick(w, cx, move |s, path, w, cx| {
+                        let Some(draft) = s.paths.as_mut() else {
+                            return;
+                        };
+                        match kind.picked(path, &draft.data.default) {
+                            Ok(path) => {
+                                draft.set(kind, &path, w, cx);
+                                s.error = None;
+                            }
+                            Err(e) => s.error = Some(crate::i18n::user_error(&e)),
+                        }
+                        cx.notify();
+                    });
             }));
         let edit = row()
             .w_full()

@@ -9,13 +9,12 @@ zh-CN	en	ja
 名称已被使用，请更换名称	That name is already taken.	別の名前を入力してください。
 预设配色只能重置	Presets can only be reset.	プリセットはリセットのみ可能です。
 配色文件不能超过 512 KB	Palette files must be 512 KB or smaller.	配色ファイルは 512 KB 以下にしてください。
-请选择墨页配色 JSON 文件	Select a LeafNote palette JSON file.	LeafNote の配色 JSON ファイルを選択してください。
+请选择配色 JSON 文件	Select a palette JSON file.	配色 JSON ファイルを選択してください。
 不支持的配色文件	Unsupported palette file.	この配色ファイルには対応していません。
 配色已不存在	Palette no longer exists.	配色はもう存在しません。
 为配色命名	Name this palette	配色に名前を付ける
 我的配色	My palette	自分の配色
 请检查颜色数值	Check your color values.	色の値を確認してください。
-墨页配色	LeafNote palette	LeafNote の配色
 配色已导出	Palette exported	配色を書き出しました
 已导出全部配色	All palettes exported	すべての配色を書き出しました
 相同配色已存在	That palette already exists	同じ配色がすでにあります
@@ -40,9 +39,6 @@ zh-CN	en	ja
 创建第一套配色	Create your first palette	最初の配色を作成
 十六进制	Hex value	16 進数
 请检查颜色数值和范围	Check the color values and ranges.	色の値と範囲を確認してください。
-色相 0–360°，饱和度与亮度 0–100%	Hue 0–360°, saturation and brightness 0–100%	色相 0～360°、彩度と明度 0～100%
-各通道范围 0–255	Each channel ranges from 0 to 255	各チャンネル 0～255
-输入六位色值，可包含 #	Enter six hex digits, with or without #	6 桁の色コードを入力（# は任意）
 主要颜色	Primary color	メインカラー
 已复制当前颜色	Color copied	色をコピーしました
 原色	Original	原色
@@ -60,3 +56,24 @@ zh-CN	en	ja
 正在导出配色…	Exporting palettes…	配色を書き出しています…
 正在导入配色…	Importing palettes…	配色を読み込んでいます…
 配色已更改，请重新导入	Palettes changed. Import again.	配色が変更されました。もう一度読み込んでください。
+使用自动配色	Use automatic color	自動配色を使用
+恢复自动配色	Reset to automatic	自動配色に戻す
+正文颜色	Text color	本文の色
+强调色	Accent	アクセント
+辅助文字	Secondary text	補助テキスト
+选中底色	Selection background	選択時の背景
+页面背景	Page background	ページ背景
+确认	Confirm	確認
+卡片背景	Card background	カードの背景
+导出配色	Export palette	配色を書き出す
+请输入 1–32 字的主题名称	Enter a theme name of 1–32 characters.	テーマ名を 1～32 文字で入力してください。
+主题名称已存在	That theme name is already in use.	このテーマ名はすでに使われています。
+最多支持 100 个代码主题	You can save up to 100 code themes.	コードテーマは 100 件まで保存できます。
+自定义主题名称	Custom theme name	カスタムテーマ名
+导出代码主题	Export code theme	コードテーマを書き出す
+删除代码主题	Delete code theme	コードテーマを削除
+删除「{0}」？当前代码样式会保留。	Delete “{0}”? Your current code styles will stay in place.	「{0}」を削除しますか？現在のコードスタイルは維持されます。
+另存为主题	Save as theme	テーマとして保存
+自定义代码主题	Custom code themes	カスタムコードテーマ
+保存深浅两套代码块和行内代码样式，点击名称即可应用。	Keep code block and inline styles for both modes. Click a name to apply.	コードブロックとインラインコードの両モードのスタイルを保存します。名前をクリックすると適用されます。
+导出提示块	Export callout	コールアウトを書き出す

@@ -29,7 +29,11 @@ impl Room {
                 "pin",
                 if self.pinned { "pin" } else { "pin-off" },
                 Cmd::Pin,
-                i,
+                if self.pinned {
+                    Ink { sub: i.accent, ..i }
+                } else {
+                    i
+                },
                 cx,
             ));
             left = left
@@ -40,11 +44,7 @@ impl Room {
                     i,
                     cx,
                 )))
-                .child(if self.pinned {
-                    pin.bg(rgb(i.tint()))
-                } else {
-                    pin
-                });
+                .child(pin);
             self.active
                 .and_then(|k| self.tabs[k].path.file_stem())
                 .map(|name| SharedString::from(name.to_string_lossy().into_owned()))
@@ -99,6 +99,16 @@ impl Room {
     }
 
     fn modes(&self, width: f32, i: Ink, cx: &Cx) -> Div {
+        Self::view_switch(None, self.view(), width, i, cx)
+    }
+
+    pub(in crate::ui) fn view_switch(
+        default_for: Option<usize>,
+        current: View,
+        width: f32,
+        i: Ink,
+        cx: &Cx,
+    ) -> Div {
         let views = View::ALL.map(|(v, text, glyph)| (v, tr(text), glyph));
         let captions: f32 = views.iter().map(|(_, text, _)| caption_width(text)).sum();
         // Reserve two 1 px gaps, 3 px outer padding and room for pixel
@@ -116,8 +126,9 @@ impl Room {
             .p(px(3.))
             .bg(rgb(i.bg));
         for (v, text, glyph) in views {
-            let on = self.view() == v;
-            let id = format!("mode-{v:?}");
+            let on = current == v;
+            let id =
+                default_for.map_or_else(|| format!("mode-{v:?}"), |n| format!("initial-{n}-{v:?}"));
             let mut mode = if inset < 3. {
                 tool(id, glyph, text, i)
             } else {
@@ -126,8 +137,13 @@ impl Room {
             if on {
                 mode = mode.bg(rgb(i.paper)).shadow_xs();
             }
-            modes =
-                modes.child(mode.on_click(cx.listener(move |s, _, w, cx| s.set_view(v, w, cx))));
+            modes = modes.child(mode.on_click(cx.listener(move |s, _, w, cx| {
+                if let Some(n) = default_for {
+                    s.config(|cfg| cfg.profiles[n].view = v, cx)
+                } else {
+                    s.set_view(v, w, cx)
+                }
+            })));
         }
         modes
     }
@@ -203,7 +219,8 @@ impl Room {
             .border_color(rgb(i.border))
             .child(
                 grow().child(
-                    Input::new(self.finder.as_ref().expect("open finder")).appearance(false),
+                    crate::ui::popup::field(self.finder.as_ref().expect("open finder"))
+                        .appearance(false),
                 ),
             )
             .child(
@@ -211,7 +228,7 @@ impl Room {
                     .max_w(relative(0.45))
                     .truncate()
                     .id("find-status")
-                    .tooltip({
+                    .menu_hint({
                         move |w, cx| component::tooltip::Tooltip::new(status.clone()).build(w, cx)
                     }),
             )

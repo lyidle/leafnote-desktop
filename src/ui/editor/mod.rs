@@ -34,6 +34,7 @@ type Cx<'a> = Context<'a, Editor>;
 pub enum Action {
     Gallery(u64),
     Message(String),
+    Failure(String),
     Link(String),
     Command(Cmd),
 }
@@ -470,7 +471,7 @@ impl Editor {
                 };
                 match media::persist_image(&self.doc.read(cx).path, &image.bytes, ext) {
                     Ok(s) => self.insert(&s, w, cx),
-                    Err(e) => cx.emit(Action::Message(crate::i18n::user_error(&e))),
+                    Err(e) => cx.emit(Action::Failure(crate::i18n::user_error(&e))),
                 }
                 return;
             }

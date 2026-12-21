@@ -1,4 +1,5 @@
 use super::*;
+use crate::ui::popup::MenuHint as _;
 use gpui_kit::base::ElementExt;
 use std::{cell::Cell, rc::Rc};
 
@@ -194,7 +195,7 @@ impl Pointer {
             let hex = format!("#{:06X}", color.rgb());
             let copy = hit("color-copy", i)
                 .aria_label(tr("复制颜色值"))
-                .tooltip(|w, cx| component::tooltip::Tooltip::new(tr("复制颜色值")).build(w, cx))
+                .menu_hint(|w, cx| component::tooltip::Tooltip::new(tr("复制颜色值")).build(w, cx))
                 .child(sample(color.rgb(), 26.))
                 .on_click(cx.listener(move |s, _, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(hex.clone()));

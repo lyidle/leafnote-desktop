@@ -3,6 +3,7 @@
 mod exchange;
 
 use super::*;
+use crate::ui::popup::MenuHint as _;
 use gpui_kit::component::{
     Sizable,
     tab::{Tab, TabBar},
@@ -84,7 +85,7 @@ impl Room {
         i: Ink,
         compact: bool,
         cx: &Cx,
-    ) -> Div {
+    ) -> Stateful<Div> {
         let colors = &self.book.read(cx).config.profiles[target].colors;
         let selected = colors.active_name() == scheme.name;
         let preset = presets::original(&scheme.name);
@@ -118,7 +119,7 @@ impl Room {
                 .min_w_0()
                 .truncate(),
             )
-            .tooltip(move |w, cx| component::tooltip::Tooltip::new(display.clone()).build(w, cx));
+            .menu_hint(move |w, cx| component::tooltip::Tooltip::new(display.clone()).build(w, cx));
         if preset.is_some_and(|p| p.scheme() != *scheme) {
             pick = pick.child(label(tr("已调整"), 12., i.sub).flex_shrink_0());
         }
@@ -130,6 +131,9 @@ impl Room {
         }
         let name = scheme.name.clone();
         let mut line = row()
+            .id(("scheme-row", k))
+            .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
+            .on_hover(|_, w, _| w.refresh())
             .w_full()
             .min_w_0()
             .h(px(52.))
@@ -137,7 +141,13 @@ impl Room {
             .rounded(px(9.))
             .gap(px(6.))
             .bg(rgb(if selected { i.tint() } else { i.paper }))
-            .hover(move |s| s.bg(rgb(if selected { i.tint() } else { i.bg })))
+            .hover(move |s| {
+                s.bg(rgb(if selected {
+                    crate::domain::color::blend(i.tint(), i.accent, 8)
+                } else {
+                    i.bg
+                }))
+            })
             .child(pick.on_click(cx.listener(move |s, _, w, cx| {
                 if selected {
                     s.begin_scheme(Some(&name), false, w, cx);
@@ -146,6 +156,7 @@ impl Room {
                     match next.select(&name) {
                         Ok(()) => {
                             s.profile(target, |p| p.colors = next, cx);
+                            s.dissolve(w, cx);
                             s.notice = None;
                         }
                         Err(e) => s.result(Err(e), "", cx),
@@ -172,11 +183,11 @@ impl Room {
             .aria_label(text);
             if compact {
                 control = control
-                    .tooltip(move |w, cx| component::tooltip::Tooltip::new(text).build(w, cx));
+                    .menu_hint(move |w, cx| component::tooltip::Tooltip::new(text).build(w, cx));
             }
             line = line.child(control.on_click(cx.listener(move |s, _, w, cx| match id {
                 0 => s.begin_scheme(Some(&name), false, w, cx),
-                1 => s.export_colors(target, Some(name.clone()), cx),
+                1 => s.export_colors(target, Some(name.clone()), w, cx),
                 _ => {
                     s.dialog = Some(Dialog::DeleteScheme(target, name.clone()));
                     s.focus.focus(w, cx);
@@ -195,12 +206,19 @@ impl Room {
             groups[group].push((index, scheme));
         }
         let mut entries = Vec::new();
+        let state = scroll.0.borrow();
+        let step = state.last_item_size.map_or(px(54.), |s| s.item.height);
+        let offset = -state.base_handle.offset().y;
+        drop(state);
+        let mut sticky: Option<Div> = None;
         for (group, rows) in groups.into_iter().enumerate() {
             if prefs.color_group.is_some_and(|g| g != group) {
                 continue;
             }
             let count = rows.len();
-            entries.push(Entry::Heading(tr(GROUPS[group]), count));
+            let name = tr(GROUPS[group]);
+            sticky = sticky.or_else(|| pinned_heading(offset, step, entries.len(), count, name, i));
+            entries.push(Entry::Heading(name, count));
             if count == 0 {
                 entries.push(Entry::Empty);
             }
@@ -224,17 +242,11 @@ impl Room {
                             .border_color(rgb(i.border))
                             .justify_center();
                         Some(match entries.get(index)? {
-                            Entry::Heading(name, count) => {
-                                col().h(px(54.)).w_full().justify_end().child(
-                                    card.h(px(44.)).rounded_t(px(13.)).border_t_1().child(
-                                        row()
-                                            .px(px(13.))
-                                            .gap(px(9.))
-                                            .child(strong(*name, 14., i.accent))
-                                            .child(label(count.to_string(), 12., i.sub)),
-                                    ),
-                                )
-                            }
+                            Entry::Heading(name, count) => col()
+                                .h(px(54.))
+                                .w_full()
+                                .justify_end()
+                                .child(group_heading(name, *count, i)),
                             Entry::Scheme(k, scheme, last) => card
                                 .when(*last, |c| c.rounded_b(px(13.)).border_b_1())
                                 .child(s.scheme_row(target, scheme, *k, i, compact, cx)),
@@ -262,7 +274,12 @@ impl Room {
         .track_scroll(scroll)
         .size_full();
         with_bar(
-            grow().relative().overflow_hidden().pr(px(RAIL)).child(list),
+            grow()
+                .relative()
+                .overflow_hidden()
+                .pr(px(RAIL))
+                .child(list)
+                .children(sticky),
             "colors-scroll",
             scroll,
             i,
@@ -285,14 +302,14 @@ impl Room {
         let linked = config.sync_mode;
         let compact = w.viewport_size().width < px(1000.);
         let head = section_head(
-            tr("主题配色"),
+            tr("外观设置"),
             tr("点击切换配色，再次点击已选配色进行微调。"),
             i,
             compact,
         )
         .child(
             color_button("import-color", tr("导入配色"), "upload", i, false, compact)
-                .on_click(cx.listener(move |s, _, _, cx| s.import_colors(target, cx))),
+                .on_click(cx.listener(move |s, _, w, cx| s.import_colors(target, w, cx))),
         )
         .child(
             color_button(
@@ -303,7 +320,7 @@ impl Room {
                 false,
                 compact,
             )
-            .on_click(cx.listener(move |s, _, _, cx| s.export_colors(target, None, cx))),
+            .on_click(cx.listener(move |s, _, w, cx| s.export_colors(target, None, w, cx))),
         )
         .child(
             color_button("new-color", tr("新增配色"), "plus", i, true, compact)

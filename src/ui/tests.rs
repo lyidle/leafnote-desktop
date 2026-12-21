@@ -183,7 +183,7 @@ fn live_text_ime_markdown_and_save(cx: &mut TestAppContext) {
     assert_eq!(d.text(), "hi中");
     d.key("ctrl-z");
     assert_eq!(d.text(), "hi");
-    d.key("ctrl-shift-z");
+    d.key("ctrl-y");
     assert_eq!(d.text(), "hi中");
     d.key("ctrl-a ctrl-b");
     assert_eq!(d.text(), "**hi中**");
@@ -207,6 +207,52 @@ fn live_text_ime_markdown_and_save(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn clear_shortcuts_requires_confirmation_and_restores_both_scopes(cx: &mut TestAppContext) {
+    let mut d = Desk::new(cx, false);
+    d.click("settings");
+    d.click("prefs-Keys");
+    let modifier = d.get(|s, cx| s.book.read(cx).config.browser.modifier);
+    d.click("bind-New");
+    d.click("clear-keys");
+    d.click("cancel");
+    assert!(d.get(|s, cx| s.book.read(cx).config.keys == Default::default()));
+    d.click("scope-true");
+    d.click("clear-keys");
+    d.click("confirm");
+    assert!(d.get(|s, cx| {
+        let cfg = &s.book.read(cx).config;
+        cfg.browser.modifier == modifier && Cmd::ALL.iter().all(|&c| cfg.keys.key(c).is_empty())
+    }));
+    let root = d.get(|s, cx| s.book.read(cx).store.root.clone());
+    // The live session owns an exclusive instance lock. Exercise normal
+    // startup on an isolated copy of exactly what that session persisted.
+    let reload = || {
+        let copy = tempfile::tempdir().unwrap();
+        fs::copy(
+            root.join("settings.json"),
+            copy.path().join("settings.json"),
+        )
+        .unwrap();
+        Store::open(copy.path().to_owned()).unwrap().1
+    };
+    let persisted = reload();
+    assert!(Cmd::ALL.iter().all(|&c| persisted.keys.key(c).is_empty()));
+    d.click("restore-all");
+    d.key("escape");
+    assert!(d.get(|s, _| s.dialog.is_none()));
+    d.click("scope-false");
+    d.click("restore-New");
+    assert!(d.get(|s, cx| {
+        let keys = &s.book.read(cx).config.keys;
+        keys.key(Cmd::New) == Cmd::New.default_key() && keys.key(Cmd::ToggleMain).is_empty()
+    }));
+    d.click("restore-all");
+    d.click("confirm");
+    assert_eq!(reload().keys, Default::default());
+    assert!(d.get(|s, cx| s.book.read(cx).config.keys == Default::default()));
+}
+
+#[gpui_kit::test]
 fn shortcuts_detect_conflicts_reset_and_reassign(cx: &mut TestAppContext) {
     let mut d = Desk::new(cx, false);
     d.click("settings");
@@ -225,8 +271,8 @@ fn shortcuts_detect_conflicts_reset_and_reassign(cx: &mut TestAppContext) {
         d.get(|s, cx| s.book.read(cx).config.keys.key(Cmd::New).to_owned()),
         "F8"
     );
-    d.click("test-New");
-    d.key("f8");
+    d.click("bind-New");
+    d.key("escape");
     assert!(d.get(|s, _| s.tabs.is_empty()));
     d.click("leave-settings");
     d.key("ctrl-n");
@@ -267,7 +313,7 @@ fn indent_selected_list_as_one_undo_step(cx: &mut TestAppContext) {
     assert_eq!(d.text(), after);
     d.key("ctrl-z");
     assert_eq!(d.text(), before);
-    d.key("ctrl-shift-z shift-tab");
+    d.key("ctrl-y shift-tab");
     assert_eq!(d.text(), before);
 }
 
@@ -294,6 +340,8 @@ fn appearance_link_and_custom_insets(cx: &mut TestAppContext) {
     let mut d = Desk::new(cx, false);
     d.click("settings");
     d.click("prefs-Theme");
+    assert!(d.get(|s, cx| s.book.read(cx).config.sync));
+    d.click("sync");
     d.click("target-1");
     d.click("swatch-3");
     assert_eq!(
@@ -311,12 +359,13 @@ fn appearance_link_and_custom_insets(cx: &mut TestAppContext) {
     d.click("step-plus-Inset(Page, 1)");
     let profiles = d.get(|s, cx| s.book.read(cx).config.profiles.clone());
     assert_eq!(profiles[0], profiles[1]);
-    assert_eq!(profiles[0].typography.page.sides, [16, 17, 16, 16]);
+    assert_eq!(profiles[0].typography.page.sides, [28, 29, 28, 28]);
     d.click("prefs-Callouts");
     d.bounds("add-callout");
     d.click("prefs-Code");
     d.click("code-1");
     d.click("prefs-Storage");
+    d.click("storage-space");
     d.click("show-cache");
     d.click("show-cache");
     d.click("show-log");
@@ -822,11 +871,19 @@ fn small_workspace_controls_are_reachable(cx: &mut TestAppContext) {
     d.click("cancel");
     d.click("settings");
     d.click("prefs-Theme");
+    assert!(d.position("copy-to-other").is_none());
+    d.click("sync");
     for key in ["sync", "target-1", "copy-to-other", "swatch-0"] {
         assert!(d.bounds(key).right() <= px(800.), "{key}");
     }
     d.click("prefs-Keys");
-    for key in ["clear-New", "test-New", "restore-New"] {
+    for key in [
+        "clear-keys",
+        "restore-all",
+        "clear-New",
+        "bind-New",
+        "restore-New",
+    ] {
         assert!(d.bounds(key).right() <= px(800.), "{key}");
     }
 }
@@ -1018,12 +1075,12 @@ fn unused_cache_and_unchanged_settings_do_not_write(cx: &mut TestAppContext) {
     let root = d.get(|s, cx| s.book.read(cx).store.root.clone());
     let cache = crate::storage::maintenance::cache(&root);
     let settings = root.join("settings.json");
-    d.act(|s, _, cx| s.book.update(cx, |book, _| book.persist()));
+    d.act(|s, _, cx| s.book.update(cx, |book, cx| book.persist(cx)));
     assert!(!cache.exists() && !settings.exists());
     d.act(|s, _, cx| {
         s.book.update(cx, |book, cx| {
             book.update_config(|cfg| cfg.allow_remote = true, cx);
-            book.persist();
+            book.persist(cx);
         })
     });
     assert!(settings.exists());
@@ -1037,7 +1094,7 @@ fn unused_cache_and_unchanged_settings_do_not_write(cx: &mut TestAppContext) {
     fs::write(&settings, b"{}").unwrap();
     d.act(|s, _, cx| {
         s.book.update(cx, |book, cx| {
-            book.persist();
+            book.persist(cx);
             book.clean(false, cx).unwrap();
         })
     });
@@ -1114,7 +1171,7 @@ fn selecting_a_swatch_does_not_change_mode_and_sync_has_its_own_switch(cx: &mut 
             .iter()
             .all(|p| p.mode == Mode::System)
     }));
-    assert!(!main.get(|s, cx| s.book.read(cx).config.sync));
+    assert!(main.get(|s, cx| s.book.read(cx).config.sync));
     assert!(memo.get(|s, cx| s.book.read(cx).config.auto_hide));
 }
 

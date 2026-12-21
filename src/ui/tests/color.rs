@@ -1,6 +1,16 @@
 use super::*;
 use gpui_kit::{ClipboardItem, MouseButton, ScrollDelta, ScrollEvent, point};
 
+fn reveal_row(d: &mut Desk, id: &'static str) {
+    let y = d.bounds(id).center().y;
+    d.window.simulate_event(ScrollEvent {
+        position: point(px(480.), px(420.)),
+        delta: ScrollDelta::Pixels(point(px(0.), px(350.) - y)),
+        ..Default::default()
+    });
+    d.draw();
+}
+
 fn scroll_end(d: &mut Desk) {
     d.window.simulate_event(ScrollEvent {
         position: point(px(480.), px(420.)),
@@ -14,6 +24,7 @@ fn syntax(cx: &mut TestAppContext) -> Desk {
     let mut d = Desk::new(cx, false);
     d.click("settings");
     d.click("prefs-Code");
+    d.click("sync");
     d.click("edit-dark-false");
     scroll_end(&mut d);
     d
@@ -79,6 +90,7 @@ fn picker_tracks_the_pointer_outside_and_escape_only_closes_the_panel(cx: &mut T
     let updated = d.get(|s, cx| s.book.read(cx).config.profiles.clone());
     assert_eq!(previous[1], updated[1]);
     assert_eq!(previous[0].syntax[1], updated[0].syntax[1]);
+    reveal_row(&mut d, "code-0");
     d.click("code-0");
     assert_eq!(keyword(&mut d), previous[0].colors.ink(false).code.keyword);
 }
@@ -126,16 +138,20 @@ fn picker_keeps_code_inline_callouts_and_window_targets_separate(cx: &mut TestAp
     let mut d = Desk::sized(cx, false, 800., 544.);
     d.click("settings");
     d.click("prefs-Code");
+    d.click("sync");
     d.click("target-1");
     d.click("edit-dark-true");
     let before = d.get(|s, cx| s.book.read(cx).config.profiles.clone());
-    scroll_end(&mut d);
+    reveal_row(&mut d, "color-Keyword");
     d.click("color-Keyword");
     replace(&mut d, "color-value-0", "#012345");
+    d.key("escape");
+    reveal_row(&mut d, "color-InlineBg");
     d.click("color-InlineBg");
     replace(&mut d, "color-value-0", "#112233");
     d.click("prefs-Callouts");
     assert!(d.position("color-plane").is_none());
+    reveal_row(&mut d, "color-Callout(0, true)");
     d.click("color-Callout(0, true)");
     replace(&mut d, "color-value-0", "#556677");
     d.click("prefs-Theme");
@@ -188,6 +204,7 @@ fn palettes(cx: &mut TestAppContext) -> Desk {
     let mut d = Desk::new(cx, false);
     d.click("settings");
     d.click("prefs-Theme");
+    d.click("sync");
     d.click("mode-Light");
     d
 }
@@ -220,7 +237,7 @@ fn seed_draft_previews_only_here_and_cancel_never_persists(cx: &mut TestAppConte
     let saved = visible(&mut d);
     d.click("swatch-0");
     assert!(d.position("scheme-name").is_none());
-    d.click("quick-3");
+    d.click("color-hue");
     d.click("tone2");
     d.click("reverse-hue");
     d.click("contrast1");
@@ -230,7 +247,7 @@ fn seed_draft_previews_only_here_and_cancel_never_persists(cx: &mut TestAppConte
     sticky.draw();
     assert_eq!(visible(&mut sticky), saved);
     assert_eq!(profiles(&mut d), stored);
-    d.act(|s, _, cx| s.book.update(cx, |b, _| b.persist()));
+    d.act(|s, _, cx| s.book.update(cx, |b, cx| b.persist(cx)));
     let settings = d.get(|s, cx| s.book.read(cx).store.root.join("settings.json"));
     let disk: Settings = serde_json::from_slice(&fs::read(settings).unwrap()).unwrap();
     assert_eq!(disk.profiles, stored);
@@ -238,7 +255,7 @@ fn seed_draft_previews_only_here_and_cancel_never_persists(cx: &mut TestAppConte
     assert_eq!(visible(&mut d), saved);
     d.click("new-color");
     d.click("mode-Dark");
-    d.click("quick-4");
+    d.click("color-plane");
     d.key("escape");
     assert!(d.position("color-plane").is_none());
     d.bounds("swatch-0");
@@ -262,7 +279,7 @@ fn linked_colors_can_use_different_modes_after_editing_a_sticky(cx: &mut TestApp
     d.click("confirm");
     d.click("new-color");
     d.click("mode-Dark");
-    d.click("quick-6");
+    d.click("color-hue");
     let preview = visible(&mut d);
     d.click("save-look");
     let [main, sticky] = profiles(&mut d);
@@ -331,7 +348,7 @@ fn custom_palette_edit_rename_remove_and_reopen(cx: &mut TestAppContext) {
     let saved = profiles(&mut d);
     assert_eq!(saved[0].colors.active().name, "山茶");
     assert_eq!(saved[0].colors.active().color, 0xffeeab);
-    d.act(|s, _, cx| s.book.update(cx, |b, _| b.persist()));
+    d.act(|s, _, cx| s.book.update(cx, |b, cx| b.persist(cx)));
     let settings = d.get(|s, cx| s.book.read(cx).store.root.join("settings.json"));
     let disk: Settings = serde_json::from_slice(&fs::read(settings).unwrap()).unwrap();
     assert_eq!(disk.profiles, saved);
@@ -416,7 +433,7 @@ fn compact_draft_handles_drag_release_and_extreme_contrast(cx: &mut TestAppConte
         "mode-Dark",
         "tone3",
         "color-contrast",
-        "quick-8",
+        "preview-color-4",
         "scheme-value-0",
     ] {
         let rect = d.bounds(control);
