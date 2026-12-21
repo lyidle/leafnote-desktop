@@ -96,7 +96,7 @@ public static class LeafNoteEdgeProbe {
         Require(first==last,"Inconsistent background "+actual+" and "+last.ToString("X6"));
         Require(paper.HasValue ? first==paper.Value : first==0xffffff || first==0x1d202a,
                 "Unexpected sticky paper "+actual);
-        uint expected=Handle(first,sub ?? (first==0xffffff ? 0x657188u : 0xa5adbfu));
+        uint expected=Handle(first,sub ?? (first==0xffffff ? 0x5e6a7fu : 0xbdc3d0u));
         Require(middle==expected,"Expected icon shade #"+expected.ToString("X6")+" in "+r+", got "+actual);
         return actual;
     }
@@ -105,8 +105,9 @@ public static class LeafNoteEdgeProbe {
     static void ToggleTheme(Process app,IntPtr h) {
         Check(h,app.Id);
         double scale=GetDpiForWindow(h)/96.0;
-        // Native controls, divider and gear precede the theme button from the right.
-        int fromRight=Client(h).W < 550*scale ? 143 : 168;
+        // The sticky keeps only the theme button before the divider and the
+        // three 34 px caption controls. Aim at the centre for either density.
+        int fromRight=Client(h).W < 550*scale ? 102+5+12 : 102+13+4+15;
         int at=((int)Math.Round(16*scale)<<16)|(Client(h).W-(int)Math.Round(fromRight*scale));
         Require(PostMessageW(h,0x200,IntPtr.Zero,(IntPtr)at),"Cannot hover");
         Require(PostMessageW(h,0x201,(IntPtr)1,(IntPtr)at),"Cannot press");
@@ -186,13 +187,13 @@ public static class LeafNoteEdgeProbe {
             CheckGripSize(app,sticky,68,14);
             Tap(app,main,1090,16);
             Pause(app,420);
-            Tap(app,main,1082,415);
+            Tap(app,main,1072,487);
             CheckGripSize(app,sticky,69,14);
-            Tap(app,main,1082,478);
+            Tap(app,main,1072,551);
             CheckGripSize(app,sticky,69,15);
-            Tap(app,main,1043,534);
+            Tap(app,main,1039,607);
             CheckGripSize(app,sticky,68,14);
-            Tap(app,main,1079,337);
+            Tap(app,main,1072,407);
             Pause(app,390);
             Require(!Folded(app,sticky),"Disabled auto-hide should restore the window");
         } finally { if (prev!=IntPtr.Zero) SetThreadDpiAwarenessContext(prev); }
@@ -202,7 +203,7 @@ public static class LeafNoteEdgeProbe {
         Require(GetMonitorInfoW(MonitorFromWindow(h,2),ref m),"Missing work area");
         Box work=m.Work, client=Client(h);
         Pt p;
-        Require(GetCursorPos(out p),"Cursor unavailable");
+        if(!GetCursorPos(out p)) p = new Pt { X=work.R, Y=work.B };
         int width=Math.Min(client.W,work.W/2-30);
         int height=Math.Min(client.H,work.H-80);
         int x=p.X<work.L+work.W/2?work.R-width-4:work.L+4;

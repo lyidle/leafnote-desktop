@@ -291,9 +291,7 @@ impl Editor {
                 cx.notify();
                 return;
             }
-            if n.composing.is_some()
-                || (n.dirty && (!s.session.read(cx).config.auto_save || n.error.is_some()))
-            {
+            if n.composing.is_some() || (n.dirty && (!n.can_auto_save(cx) || n.error.is_some())) {
                 cx.emit(Action::Message(
                     if n.composing.is_some() {
                         tr("请先完成输入法组词，再跨段定位")

@@ -111,14 +111,27 @@ pub fn set(field: &Entity<InputState>, path: &Path, w: &mut Window, cx: &mut App
     true
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    ReadOnly,
+    Editing,
+    Invalid,
+}
+impl Mode {
+    pub fn edit(valid: bool) -> Self {
+        if valid { Self::Editing } else { Self::Invalid }
+    }
+}
+
 pub fn input(
     id: &'static str,
     field: &Entity<InputState>,
     title: &'static str,
-    readonly: bool,
+    mode: Mode,
     i: Ink,
     cx: &App,
 ) -> Stateful<Div> {
+    let readonly = mode == Mode::ReadOnly;
     let text = field.read(cx).value();
     row()
         .control_id(id)
@@ -141,7 +154,12 @@ pub fn input(
                 .min_h(px(35.))
                 .rounded(px(7.))
                 .bg(rgb(if readonly { i.bg } else { i.paper }))
-                .border_color(rgb(i.border))
+                .border_color(rgb(if mode == Mode::Invalid {
+                    i.danger()
+                } else {
+                    i.border
+                }))
+                .focus_bordered(mode != Mode::Invalid)
                 .text_color(rgb(i.text))
                 .text_size(px(14.)),
         )

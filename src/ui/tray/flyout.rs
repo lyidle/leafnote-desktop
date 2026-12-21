@@ -123,7 +123,11 @@ fn options(bounds: Bounds<Pixels>, display_id: Option<DisplayId>) -> WindowOptio
         is_movable: false,
         is_minimizable: false,
         is_resizable: false,
-        window_background: WindowBackgroundAppearance::Transparent,
+        window_background: if cfg!(windows) {
+            WindowBackgroundAppearance::Opaque
+        } else {
+            WindowBackgroundAppearance::Transparent
+        },
         ..Default::default()
     }
 }

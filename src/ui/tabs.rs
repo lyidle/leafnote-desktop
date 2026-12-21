@@ -294,9 +294,10 @@ impl Room {
         let unsaved = self.need_save(&closing, cx);
         if unsaved.is_empty() {
             self.closed(closing, w, cx);
-        } else if !self.book.read(cx).config.auto_save
-            || unsaved.iter().any(|n| n.read(cx).error.is_some())
-        {
+        } else if unsaved.iter().any(|n| {
+            let note = n.read(cx);
+            note.error.is_some() || !note.can_auto_save(cx)
+        }) {
             self.dialog = Some(Dialog::Unsaved(closing));
             self.focus.focus(w, cx);
             cx.notify();
@@ -439,7 +440,6 @@ impl Room {
         let value = data.text.clone();
         picker::Picker::save(tr("另存副本"), tf("{0} - 副本.md", &[&name]))
             .at(parent)
-            .new_only()
             .pick(w, cx, move |s, dest, w, cx| {
                 if dest.exists() {
                     s.msg(tr("为保护原文件，请使用尚未占用的文件名"), cx);
@@ -460,7 +460,7 @@ impl Room {
                         match result {
                             Ok(_) => {
                                 s.book.update(cx, |b, cx| b.refresh_entry(&dest, cx));
-                                s.msg(tr("已保存副本"), cx);
+                                s.success(tr("已保存副本"), cx);
                             }
                             Err(e) => s.failure(crate::i18n::user_error(&e), cx),
                         }

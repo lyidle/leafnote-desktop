@@ -9,10 +9,13 @@ use index::{Entry, Kind};
 pub(super) struct Layout {
     pub columns: usize,
     pub tiles: bool,
-    height: usize,
+    pub(super) height: usize,
 }
 
 impl Layout {
+    pub(super) fn card_height(self) -> Pixels {
+        px((self.height - if self.tiles { 7 } else { 3 }) as f32)
+    }
     fn new(view: LibraryView, width: f32, sticky: bool) -> Self {
         let tiles = view == LibraryView::Tiles;
         let columns = if tiles {
@@ -95,7 +98,7 @@ impl Room {
         w: &mut Window,
         cx: &Cx,
     ) -> Div {
-        if !cx.has_active_drag() {
+        if !cx.has_active_drag() || drag::copies(self.book.read(cx).config.browser, w.modifiers()) {
             self.sidebar.flip.borrow_mut().clear();
         }
         let mut strip = row()
@@ -140,13 +143,26 @@ impl Room {
                     .borrow()
                     .slots()
                     .is_some_and(|(_, to)| k == to);
-                let card = div()
-                    .relative()
-                    .w_full()
-                    .top(shift.y)
-                    .left(shift.x)
-                    .when(placeholder, |d| d.opacity(0.20))
-                    .child(self.library_item(idx, entry, layout, i, cx));
+                let card = if placeholder {
+                    div()
+                        .control_id("file-placeholder")
+                        .w_full()
+                        .h(layout.card_height())
+                        .rounded(px(9.))
+                        .border_1()
+                        .border_dashed()
+                        .border_color(rgb(i.highlight()))
+                        .bg(rgba((i.accent << 8) | 0x17))
+                        .into_any_element()
+                } else {
+                    div()
+                        .relative()
+                        .w_full()
+                        .top(shift.y)
+                        .left(shift.x)
+                        .child(self.library_item(Some(idx), entry, layout, i, cx))
+                        .into_any_element()
+                };
                 let slot = div()
                     .w_full()
                     .h(px(layout.height as f32))
@@ -190,7 +206,14 @@ impl Room {
         actions
     }
 
-    fn library_item(&self, k: usize, entry: &Entry, layout: Layout, i: Ink, cx: &Cx) -> AnyElement {
+    pub(super) fn library_item(
+        &self,
+        k: Option<usize>,
+        entry: &Entry,
+        layout: Layout,
+        i: Ink,
+        cx: &Cx,
+    ) -> AnyElement {
         let book = self.book.read(cx);
         let path = &entry.path;
         let folder = entry.kind == Kind::Folder;
@@ -205,8 +228,6 @@ impl Room {
         let glyph = match entry.kind {
             Kind::Folder => "folder",
             Kind::Note => "file-text",
-            Kind::Attachment if crate::markdown::media::supported_image(path) => "image",
-            Kind::Attachment => "file",
         };
         let label_text: SharedString = entry.name().into_owned().into();
         let name = strong(
@@ -221,7 +242,8 @@ impl Room {
             filtered.then_some(book.folder.as_path()),
             layout.tiles,
         );
-        let mut target = hit(format!("file-{k}"), i)
+        let id = k.map_or_else(|| "drag-file-content".to_owned(), |k| format!("file-{k}"));
+        let mut target = hit(id, i)
             .hover(move |s| {
                 let c = if selected {
                     blend(i.tint(), i.accent, 7)
@@ -230,7 +252,11 @@ impl Room {
                 };
                 s.bg(rgb(c))
             })
-            .group("library-item")
+            .group(if k.is_none() {
+                "drag-file"
+            } else {
+                "library-item"
+            })
             .relative()
             .w_full()
             .min_w_0()
@@ -248,7 +274,7 @@ impl Room {
                 .flex_col()
                 .items_start()
                 .justify_center()
-                .h(px((layout.height - 7) as f32))
+                .h(layout.card_height())
                 .gap(px(3.))
                 .border_1()
                 .rounded(px(9.))
@@ -267,7 +293,7 @@ impl Room {
                 );
             actions_top = 5.;
         } else {
-            let h = (layout.height - 3) as f32;
+            let h = f32::from(layout.card_height());
             target = target.gap(px(8.)).h(px(h));
             if !self.sticky {
                 target = target.child(icon(glyph, 17., brush));
@@ -281,7 +307,9 @@ impl Room {
                     col()
                         .min_w_0()
                         .flex_1()
-                        .group_hover("library-item", |v| v.pr(px(50.)))
+                        .when(k.is_some(), |v| {
+                            v.group_hover("library-item", |v| v.pr(px(50.)))
+                        })
                         .child(name)
                         .child(label(detail, 12., i.sub).truncate()),
                 );
@@ -291,6 +319,9 @@ impl Room {
         if selected {
             target = target.bg(rgb(i.tint()));
         }
+        let Some(k) = k else {
+            return target.into_any_element();
+        };
         let go = path.clone();
         let menu_path = path.clone();
         let weak = cx.weak_entity();

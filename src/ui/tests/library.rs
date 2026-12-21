@@ -146,10 +146,14 @@ fn untouched_item_can_be_renamed_and_deleted_without_activating_a_tab(cx: &mut T
     let mut d = Desk::new(cx, true);
     let dir = root(&mut d);
     let active = current(&mut d);
-    let before = dir.join("图一.png");
-    let after = dir.join("风景.png");
+    let before = dir.join("图一.md");
+    let after = dir.join("风景.md");
     fs::write(&before, b"fixture").unwrap();
+    fs::write(dir.join("参考.png"), b"original").unwrap();
+    fs::write(dir.join("原文.txt"), "plain text").unwrap();
     d.click("sticky-open");
+    set_first(&mut d, &active);
+    assert!(d.position("file-2").is_none());
     let menu_action = |d: &mut Desk, id: &'static str| {
         d.hover("file-1");
         assert!(d.position("rename-1").is_none() && d.position("remove-1").is_none());

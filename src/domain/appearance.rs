@@ -377,27 +377,30 @@ impl Profile {
         });
         Ok(())
     }
-    pub fn add_callout(&mut self, key: &str, label: &str) -> Result<()> {
+    pub fn add_callout(
+        &mut self,
+        key: &str,
+        label: &str,
+    ) -> std::result::Result<(), [Option<&'static str>; 2]> {
         let (key, label) = (key.trim(), label.trim());
-        ensure!(
-            Callout::valid_key(key),
-            "{}",
-            tr("类型请使用 1–28 个英文字母、数字、下划线或短横线")
-        );
-        ensure!(
-            !self
-                .callouts
-                .iter()
-                .any(|c| c.key.eq_ignore_ascii_case(key)),
-            "{}",
-            tr("此类型已经存在")
-        );
-        ensure!(
-            (1..=24).contains(&label.chars().count()),
-            "{}",
-            tr("请输入 1–24 字的显示名称")
-        );
-        ensure!(self.callouts.len() < 100, "{}", tr("最多支持 100 种提示块"));
+        let key_error = if !Callout::valid_key(key) {
+            Some(tr("类型请使用 1–28 个英文字母、数字、下划线或短横线"))
+        } else if self
+            .callouts
+            .iter()
+            .any(|c| c.key.eq_ignore_ascii_case(key))
+        {
+            Some(tr("此类型已经存在"))
+        } else if self.callouts.len() >= 100 {
+            Some(tr("最多支持 100 种提示块"))
+        } else {
+            None
+        };
+        let name_error =
+            (!(1..=24).contains(&label.chars().count())).then(|| tr("请输入 1–24 字的显示名称"));
+        if key_error.is_some() || name_error.is_some() {
+            return Err([key_error, name_error]);
+        }
         self.callouts
             .push(Callout::new(key, label, 0x5264dc, 0xb4c5ff));
         Ok(())

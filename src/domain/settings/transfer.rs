@@ -83,7 +83,7 @@ pub enum Payload {
         language: Language,
         views: [View; 2],
         startup: Startup,
-        auto_save: bool,
+        auto_save: [bool; 2],
         auto_hide: bool,
         grip: GripSize,
         minimize_to_tray: Option<bool>,

@@ -231,12 +231,43 @@ impl Buffer {
             Some(sel)
         }
     }
+    /// Select the visible body of a single fenced block before expanding
+    /// to the whole buffer. Delimiters and their newlines stay in place
+    /// when the selection is replaced. Never escape the loaded page.
+    pub fn select_all(&self, current: Sel) -> Sel {
+        let selected = current.range();
+        let rows = &self.outline.rows;
+        let at = self.outline.index(selected.start);
+        let is_code = |i: usize| matches!(rows[i].kind, Kind::Code(_));
+        if is_code(at) {
+            let mut first = at;
+            let mut last = at;
+            while first > 0 && is_code(first - 1) {
+                first -= 1;
+            }
+            while last + 1 < rows.len() && is_code(last + 1) {
+                last += 1;
+            }
+            let body = rows[first].range.start..rows[last].range.end;
+            if !body.is_empty() && selected.end <= body.end && selected != body {
+                return Sel {
+                    anchor: body.start,
+                    head: body.end,
+                };
+            }
+        }
+        Sel {
+            anchor: 0,
+            head: self.text.len(),
+        }
+    }
+
     pub fn newline(&self, sel: Sel, soft: bool) -> (Range<usize>, String, Sel) {
         let range = sel.range();
         let at = range.start;
         let row = self.outline.at(at);
         let result = |r: Range<usize>, s: String, caret: usize| (r, s, Sel::point(caret));
-        if soft {
+        if soft && !row.code() {
             return result(range, "  \n".into(), at + 3);
         }
         if range.is_empty() && !row.continuation {
@@ -248,7 +279,10 @@ impl Buffer {
                     .chars()
                     .take_while(|&c| c == marker)
                     .collect::<String>();
-                if !self.text[at..].lines().skip(1).any(|s| s.trim() == closing) {
+                if !self.outline.rows[self.outline.index(at) + 1..]
+                    .iter()
+                    .any(|r| r.kind == Kind::CloseFence)
+                {
                     return result(range, format!("\n\n{closing}"), at + 1);
                 }
             }

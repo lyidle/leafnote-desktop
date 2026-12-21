@@ -88,9 +88,26 @@ impl Room {
         let (n, dark) = (p.target, p.dark);
         let name = p
             .code_name
-            .get_or_init(|| cx.new(|cx| InputState::new(w, cx)))
+            .get_or_init(|| {
+                let state = cx.new(|cx| InputState::new(w, cx));
+                cx.subscribe(&state, |s, _, ev: &InputEvent, cx| {
+                    if matches!(ev, InputEvent::Change)
+                        && let Some(p) = &mut s.preferences
+                        && p.code_error.take().is_some()
+                    {
+                        cx.notify();
+                    }
+                })
+                .detach();
+                state
+            })
             .clone();
-        let input = settings_input(&name, tr("自定义主题名称"), w, cx);
+        let input = validated_input(
+            settings_input(&name, tr("自定义主题名称"), w, cx),
+            p.code_error.as_deref(),
+            "code-name-error",
+            i,
+        );
         let profile = &self.book.read(cx).config.profiles[n];
         let v = &profile.syntax[dark as usize];
         let ink = profile.colors.ink(dark);
@@ -196,20 +213,28 @@ impl Room {
                     ),
             );
         }
-        let save = row().gap(px(10.)).child(grow().child(input)).child(
-            button("save-code", tr("另存为主题"), "plus", i, false).on_click(cx.listener(
-                move |s, _, w, cx| {
-                    let value = name.read(cx).value();
-                    let mut copy = s.book.read(cx).config.profiles[n].clone();
-                    if let Err(e) = copy.save_code_theme(&value) {
-                        s.msg(e.to_string(), cx);
-                        return;
-                    }
-                    s.profile(n, |profile| profile.code_themes = copy.code_themes, cx);
-                    name.update(cx, |v, cx| v.set_value("", w, cx));
-                },
-            )),
-        );
+        let save = row()
+            .items_start()
+            .gap(px(10.))
+            .child(grow().child(input))
+            .child(
+                button("save-code", tr("另存为主题"), "plus", i, false).on_click(cx.listener(
+                    move |s, _, w, cx| {
+                        let value = name.read(cx).value();
+                        let mut copy = s.book.read(cx).config.profiles[n].clone();
+                        if let Err(e) = copy.save_code_theme(&value) {
+                            if let Some(p) = &mut s.preferences {
+                                p.code_error = Some(e.to_string());
+                            }
+                            name.update(cx, |field, cx| field.focus(w, cx));
+                            cx.notify();
+                            return;
+                        }
+                        s.profile(n, |profile| profile.code_themes = copy.code_themes, cx);
+                        name.update(cx, |v, cx| v.set_value("", w, cx));
+                    },
+                )),
+            );
         let sample = col()
             .bg(rgb(c.area.bg))
             .rounded(px(8.))
@@ -306,11 +331,33 @@ impl Room {
     }
     pub(super) fn callouts(&self, p: &mut Preferences, i: Ink, w: &mut Window, cx: &mut Cx) -> Div {
         let (n, dark) = (p.target, p.dark);
-        let [key_field, name_field] = p
-            .callout_fields
-            .get_or_init(|| std::array::from_fn(|_| cx.new(|cx| InputState::new(w, cx))));
-        let key_input = settings_input(key_field, tr("类型，如 TODO"), w, cx);
-        let name_input = settings_input(name_field, tr("名称，如 待办"), w, cx);
+        let [key_field, name_field] = p.callout_fields.get_or_init(|| {
+            std::array::from_fn(|index| {
+                let field = cx.new(|cx| InputState::new(w, cx));
+                cx.subscribe(&field, move |s, _, ev: &InputEvent, cx| {
+                    if matches!(ev, InputEvent::Change)
+                        && let Some(p) = &mut s.preferences
+                        && p.callout_errors[index].take().is_some()
+                    {
+                        cx.notify();
+                    }
+                })
+                .detach();
+                field
+            })
+        });
+        let key_input = validated_input(
+            settings_input(key_field, tr("类型，如 TODO"), w, cx),
+            p.callout_errors[0],
+            "callout-key-error",
+            i,
+        );
+        let name_input = validated_input(
+            settings_input(name_field, tr("名称，如 待办"), w, cx),
+            p.callout_errors[1],
+            "callout-name-error",
+            i,
+        );
         let list = self.book.read(cx).config.profiles[n].callouts.clone();
         let mut body = col().gap(px(15.)).child(
             panel(i)
@@ -322,6 +369,7 @@ impl Room {
                 .child(
                     row()
                         .gap(px(12.))
+                        .items_start()
                         .child(grow().child(key_input))
                         .child(grow().child(name_input))
                         .child(
@@ -336,7 +384,18 @@ impl Room {
                                     let label = name_field.read(cx).value();
                                     let mut profile = s.book.read(cx).config.profiles[n].clone();
                                     match profile.add_callout(&key, &label) {
-                                        Err(e) => s.msg(e.to_string(), cx),
+                                        Err(errors) => {
+                                            let field = if errors[0].is_some() {
+                                                key_field
+                                            } else {
+                                                name_field
+                                            };
+                                            field.update(cx, |state, cx| state.focus(w, cx));
+                                            if let Some(p) = &mut s.preferences {
+                                                p.callout_errors = errors;
+                                            }
+                                            cx.notify();
+                                        }
                                         Ok(()) => {
                                             name_field.update(cx, |v, cx| v.set_value("", w, cx));
                                             key_field.update(cx, |v, cx| v.set_value("", w, cx));
@@ -345,7 +404,7 @@ impl Room {
                                             if let Some(p) = &mut s.preferences {
                                                 p.invalidate();
                                             }
-                                            s.msg(tr("已新增提示块类型"), cx);
+                                            s.success(tr("已新增提示块类型"), cx);
                                         }
                                     }
                                 }),

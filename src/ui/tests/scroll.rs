@@ -244,7 +244,10 @@ fn big_document_scrubs_across_pages_before_mouse_up(cx: &mut TestAppContext) {
         status(&mut d),
         d.text().find("保留新增")
     );
-    d.act(|s, _, cx| s.book.update(cx, |b, cx| b.set_auto_save(true, cx)));
+    d.act(|s, _, cx| {
+        s.book
+            .update(cx, |b, cx| b.set_auto_save(s.sticky, true, cx))
+    });
     d.window.simulate_click(at, Default::default());
     d.draw();
     assert!(page(&mut d).2 > 0);

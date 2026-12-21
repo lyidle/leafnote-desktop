@@ -198,7 +198,7 @@ impl Room {
             let _ = this.update(cx, |s, cx| {
                 s.activity = None;
                 match result {
-                    Ok(done) => s.msg(done, cx),
+                    Ok(done) => s.success(done, cx),
                     Err(e) => s.failure(crate::i18n::user_error(&e), cx),
                 }
                 s.refresh_links(cx);

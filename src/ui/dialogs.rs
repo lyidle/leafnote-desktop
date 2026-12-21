@@ -18,6 +18,7 @@ pub(super) enum Dialog {
 impl Room {
     pub(super) fn dismiss(&mut self, w: &mut Window, cx: &mut Cx) {
         self.dialog = None;
+        self.field_error = None;
         if self.sticky && self.sidebar.open {
             self.focus_list(w, cx);
         } else if self.preferences.is_none() {
@@ -30,6 +31,9 @@ impl Room {
     fn input(&self, text: String, w: &mut Window, cx: &mut Cx) -> Entity<InputState> {
         let field = cx.new(|cx| InputState::new(w, cx).default_value(text));
         cx.subscribe_in(&field, w, |s, field, event, w, cx| {
+            if matches!(event, InputEvent::Change) && s.field_error.take().is_some() {
+                cx.notify();
+            }
             if matches!(event, InputEvent::PressEnter { .. })
                 && matches!(&s.dialog,Some(Dialog::Rename(_,n)|Dialog::Folder(_,n)) if field==n)
             {
@@ -58,11 +62,13 @@ impl Room {
             .unwrap_or_default()
             .to_string_lossy()
             .into_owned();
+        self.field_error = None;
         let input = self.input(title, w, cx);
         self.dialog = Some(Dialog::Rename(plan, input));
         cx.notify()
     }
     pub(super) fn new_folder(&mut self, parent: PathBuf, w: &mut Window, cx: &mut Cx) {
+        self.field_error = None;
         let field = self.input(tr("新建文件夹").into(), w, cx);
         self.dialog = Some(Dialog::Folder(parent, field));
         cx.notify();
@@ -75,10 +81,12 @@ impl Room {
                 let result = self
                     .book
                     .update(cx, |book, cx| book.rename(&plan, &value, cx));
-                if result.is_err() {
+                if let Err(error) = result {
+                    self.field_error = Some(crate::i18n::user_error(&error));
                     self.dialog = Some(Dialog::Rename(plan, field));
+                } else {
+                    self.success(tr("已重命名"), cx);
                 }
-                self.result(result, tr("已重命名"), cx);
             }
             Dialog::Folder(path, field) => {
                 let result = manage::create_folder(
@@ -88,7 +96,7 @@ impl Room {
                 );
                 if let Err(e) = result {
                     self.dialog = Some(Dialog::Folder(path, field));
-                    self.msg(e.to_string(), cx);
+                    self.field_error = Some(crate::i18n::user_error(&e));
                 } else {
                     self.book
                         .update(cx, |_, cx| cx.emit(session::Listing::Reload));
@@ -112,7 +120,7 @@ impl Room {
                 if let Some(p) = &mut self.preferences {
                     p.invalidate();
                 }
-                self.msg(
+                self.success(
                     if link {
                         tr("已启用样式联动")
                     } else {
@@ -189,7 +197,7 @@ impl Room {
                 true,
             ),
             Dialog::Delete(plan) => {
-                let kind = if plan.target.is_dir() {
+                let kind = if plan.folder() {
                     tr("文件夹及全部内容")
                 } else {
                     tr("文件")
@@ -197,7 +205,7 @@ impl Room {
                 (
                     tr("永久删除？"),
                     tf(
-                        "将删除{0}「{1}」，共 {2} 个文件（{3}），包括 {4} 个专属附件。此操作无法撤销。",
+                        "将删除{0}「{1}」，共 {2} 个文件（{3}）。此操作无法撤销。",
                         &[
                             &kind,
                             &plan
@@ -207,7 +215,6 @@ impl Room {
                                 .display(),
                             &plan.count(),
                             &index::size_label(plan.bytes()),
-                            &plan.attachments(),
                         ],
                     ),
                     tr("永久删除"),
@@ -300,8 +307,50 @@ impl Room {
                     .child(label(message, 15., i.sub).line_height(px(24.))),
             );
         }
+        if let Dialog::Delete(plan) = d {
+            if plan.image_check_failed {
+                body = body.child(label(tr("未能核实所有图片引用，已保留图片。"), 14., i.sub));
+            } else if plan.folder() {
+                body = body.child(label(
+                    tr("文件夹内未列出的图片等文件也会被删除。"),
+                    14.,
+                    i.danger(),
+                ));
+            } else if plan.attachments() != 0 {
+                let caption = tf("同时删除 {0} 张独用图片", &[&plan.attachments()]);
+                body = body.child(
+                    hit("remove-images", i)
+                        .w_full()
+                        .flex_shrink_0()
+                        .role(Role::Switch)
+                        .aria_label(caption.clone())
+                        .aria_toggled(plan.remove_images.into())
+                        .child(label(caption, 14., i.text))
+                        .child(grow())
+                        .child(switch(plan.remove_images, i))
+                        .on_click(cx.listener(|s, _, _, cx| {
+                            if let Some(Dialog::Delete(p)) = &mut s.dialog {
+                                p.remove_images = !p.remove_images;
+                                cx.notify();
+                            }
+                        })),
+                );
+                if plan.remove_images {
+                    body = body.child(
+                        col()
+                            .id("images-to-delete")
+                            .min_h_0()
+                            .max_h(px(134.))
+                            .overflow_y_scroll()
+                            .children(plan.image_names().map(|p| {
+                                label(p.display().to_string(), 13., i.sub).flex_shrink_0()
+                            })),
+                    );
+                }
+            }
+        }
         if let Dialog::Rename(_, field) | Dialog::Folder(_, field) = d {
-            body = body.child(crate::ui::popup::field(field));
+            body = body.child(validated_field(field, self.field_error.as_deref(), i));
         }
         let mut footer = row().flex_shrink_0().gap(px(8.));
         if let Dialog::Unsaved(closing) = d {

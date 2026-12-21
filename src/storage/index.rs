@@ -38,12 +38,11 @@ impl Sort {
     }
 }
 
-/// The directory view shows every ordinary item. Only notes enter the recursive search index.
+/// Directory views and recursive search share the same Markdown filter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Kind {
     Folder,
     Note,
-    Attachment,
 }
 
 #[derive(Clone, Debug)]
@@ -64,11 +63,15 @@ fn extension(path: &Path) -> Option<&'static str> {
 pub fn supported(path: &Path) -> bool {
     extension(path).is_some()
 }
+/// Plain text is still a supported explicit open/association target.
+pub fn markdown(path: &Path) -> bool {
+    extension(path).is_some_and(|ext| ext != "txt")
+}
 impl Entry {
     pub fn read(path: PathBuf, root: &Path) -> Result<Self> {
         let info = fs::symlink_metadata(&path)?;
         ensure!(
-            info.is_file() && supported(&path),
+            info.is_file() && markdown(&path),
             Message::new("不是笔记文件")
         );
         Self::with_info(path, root, info)
@@ -76,10 +79,12 @@ impl Entry {
     pub(super) fn with_info(path: PathBuf, root: &Path, info: fs::Metadata) -> Result<Self> {
         let kind = if info.is_dir() {
             Kind::Folder
-        } else if supported(&path) {
-            Kind::Note
         } else {
-            Kind::Attachment
+            ensure!(
+                info.is_file() && markdown(&path),
+                Message::new("不是笔记文件")
+            );
+            Kind::Note
         };
         // The path already owns the title and original case. Only keep one
         // normalized key for search and ordering, even for large libraries.
@@ -140,7 +145,7 @@ pub fn scan(root: &Path, token: &Cancel) -> Result<Vec<Entry>> {
         }
         let Ok(e) = e else { continue };
         if e.file_type().is_file()
-            && supported(e.path())
+            && markdown(e.path())
             // On Windows the directory enumeration already has all metadata.
             && let Ok(info) = e.metadata()
             && let Ok(entry) = Entry::with_info(e.into_path(), root, info)
@@ -159,8 +164,7 @@ pub fn sort(entries: &mut [Entry], sort: Sort, descending: bool, custom: &[PathB
         .map(|(index, p)| (p, index))
         .collect();
     entries.sort_unstable_by(|a, b| {
-        // Manual order can mix folders and files. Otherwise keep notes ahead
-        // of attachments even in folders with hundreds of pasted images.
+        // Only manual order can interleave folders and notes.
         if sort != Sort::Manual && a.kind != b.kind {
             return a.kind.cmp(&b.kind);
         }
@@ -312,7 +316,9 @@ mod tests {
         let dir = root.path();
         fs::create_dir(dir.join("子目录"))?;
         fs::write(dir.join("a.MD"), format!("{}交界词", "x".repeat(32767)))?;
-        fs::write(dir.join("子目录/b.txt"), "abc")?;
+        fs::write(dir.join("子目录/b.mdown"), "abc")?;
+        fs::write(dir.join("other.txt"), "交界词")?;
+        assert!(supported(&dir.join("other.txt")));
         fs::write(dir.join("c.markdown"), "12345")?;
         fs::write(dir.join("no.pdf"), "ignored")?;
         let token = Cancel::default();
@@ -323,7 +329,7 @@ mod tests {
         sort(&mut files, Sort::Kind, false, &[]);
         assert_eq!(files[0].name(), "c.markdown");
         sort(&mut files, Sort::Size, false, &[]);
-        assert_eq!(files[0].name(), "b.txt");
+        assert_eq!(files[0].name(), "b.mdown");
         sort(&mut files, Sort::Manual, true, &[dir.join("a.MD")]);
         assert_eq!(
             search(&files, "交界词", false, &token, &Default::default()),

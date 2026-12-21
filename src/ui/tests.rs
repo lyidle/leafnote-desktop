@@ -28,7 +28,7 @@ impl Desk {
         cx.update(gpui_kit::init);
         let tmp = tempfile::tempdir().unwrap();
         let (store, mut cfg) = Store::open(tmp.path().join("data")).unwrap();
-        cfg.auto_save = false;
+        cfg.auto_save = [false; 2];
         let mut view = None;
         let size = size(px(width), px(height));
         let handle = cx.open_window(size, |w, cx| {
@@ -390,10 +390,14 @@ fn sticky_source_and_primary_window_have_same_editing_behavior(cx: &mut TestAppC
     assert_eq!(d.text(), "");
     d.window.simulate_resize(size(px(426.), px(286.)));
     d.draw();
+    let mut primary = Desk::new(cx, false);
+    for id in ["title-language", "settings"] {
+        assert!(d.position(id).is_none());
+        assert!(primary.position(id).is_some());
+    }
     for id in [
         "pin",
-        "title-language",
-        "settings",
+        "sticky-open",
         "sticky-new",
         "mode-Live",
         "mode-Preview",
@@ -500,7 +504,7 @@ fn deleting_folder_purges_tabs_and_index_after_confirmation(cx: &mut TestAppCont
         s.open(file.clone(), w, cx);
     });
     d.click("search-body");
-    assert_eq!(d.get(|s, cx| s.book.read(cx).hints.count()), 2);
+    assert_eq!(d.get(|s, cx| s.book.read(cx).hints.count()), 1);
     d.hover("file-0");
     d.click("remove-0");
     assert!(d.get(|s, _| matches!(s.dialog, Some(Dialog::Delete(_)))));
@@ -654,6 +658,9 @@ fn deletion_retains_images_referenced_only_in_unsaved_text(cx: &mut TestAppConte
         }),
         1
     );
+    d.click("remove-images");
+    assert!(d.get(|s, _| matches!(&s.dialog,Some(Dialog::Delete(plan)) if !plan.remove_images && plan.count()==1)));
+    d.click("remove-images");
     d.click("confirm");
     assert!(!a.exists());
     assert_eq!(d.text(), shared);
@@ -889,6 +896,53 @@ fn small_workspace_controls_are_reachable(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn auto_save_follows_the_edit_source_and_keeps_shared_manual_edits(cx: &mut TestAppContext) {
+    fn wait(d: &mut Desk) {
+        d.window
+            .executor()
+            .advance_clock(std::time::Duration::from_millis(1100));
+        d.draw();
+    }
+    let mut main = Desk::new(cx, false);
+    let defaults = crate::domain::settings::Settings::default().auto_save;
+    assert_eq!(defaults, [false, true]);
+    main.act(|s, _, cx| s.config(|cfg| cfg.auto_save = defaults, cx));
+    main.key("ctrl-n");
+    let path = main.get(|s, _| s.current_path().unwrap());
+    let mut memo = main.float_current(cx);
+    memo.write("先写便签");
+    wait(&mut memo);
+    assert_eq!(fs::read_to_string(&path).unwrap(), "先写便签");
+    memo.write("，自动保存待处理");
+    main.draw();
+    main.write("手动编辑");
+    wait(&mut main);
+    assert_eq!(fs::read_to_string(&path).unwrap(), "先写便签");
+    memo.write("便签追加");
+    wait(&mut memo);
+    assert_eq!(fs::read_to_string(&path).unwrap(), "先写便签");
+    main.click("settings");
+    main.click("auto-save-main");
+    main.click("auto-save-main");
+    wait(&mut main);
+    assert_eq!(fs::read_to_string(&path).unwrap(), "先写便签");
+    main.click("auto-save-main");
+    wait(&mut main);
+    assert_eq!(fs::read_to_string(&path).unwrap(), memo.text());
+    main.click("auto-save-sticky");
+    let saved = memo.text();
+    memo.write("仅手动保存");
+    wait(&mut memo);
+    assert_eq!(fs::read_to_string(&path).unwrap(), saved);
+    memo.key("ctrl-s");
+    assert_eq!(fs::read_to_string(&path).unwrap(), memo.text());
+    let root = main.get(|s, cx| s.book.read(cx).store.root.clone());
+    let settings: crate::domain::settings::Settings =
+        serde_json::from_slice(&fs::read(root.join("settings.json")).unwrap()).unwrap();
+    assert_eq!(settings.auto_save, [true, false]);
+}
+
+#[gpui_kit::test]
 fn main_and_floating_view_share_edits_and_save_once(cx: &mut TestAppContext) {
     let mut main = Desk::new(cx, false);
     main.key("ctrl-n");
@@ -903,7 +957,12 @@ fn main_and_floating_view_share_edits_and_save_once(cx: &mut TestAppContext) {
     assert_eq!(main.text(), "第一页  \n来自便签");
     memo.click("mode-Preview");
     assert_eq!(main.get(|s, _| s.view()), View::Live);
-    main.act(|s, _, cx| s.book.update(cx, |b, cx| b.set_auto_save(true, cx)));
+    main.act(|s, _, cx| {
+        s.book.update(cx, |b, cx| {
+            b.set_auto_save(true, true, cx);
+            b.set_auto_save(false, true, cx);
+        })
+    });
     main.window
         .executor()
         .advance_clock(std::time::Duration::from_millis(800));

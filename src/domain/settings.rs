@@ -79,7 +79,8 @@ pub struct Settings {
     pub startup_owner: Option<String>,
     /// None until the main window is closed or the user sets a preference.
     pub minimize_to_tray: Option<bool>,
-    pub auto_save: bool,
+    /// Main window and sticky note. Independent of theme and layout linking.
+    pub auto_save: [bool; 2],
     pub smart_pairs: bool,
     pub sidebar_width: f32,
     pub sidebar_open: bool,
@@ -105,7 +106,7 @@ impl Default for Settings {
             startup: Startup::Off,
             startup_owner: None,
             minimize_to_tray: None,
-            auto_save: true,
+            auto_save: [false, true],
             smart_pairs: true,
             sidebar_width: 264.,
             sidebar_open: true,

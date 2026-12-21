@@ -7,6 +7,7 @@ use std::rc::Rc;
 #[derive(Clone)]
 struct LibraryDrag {
     path: PathBuf,
+    slot: usize,
     options: BrowserOptions,
     ink: Ink,
     state: Rc<Feedback>,
@@ -14,7 +15,6 @@ struct LibraryDrag {
 
 #[derive(Default)]
 struct Feedback {
-    insertion: Cell<Option<(Point<Pixels>, Modifiers)>>,
     scrolling: Cell<bool>,
 }
 
@@ -56,61 +56,73 @@ fn scroll_edge(
     w.refresh();
 }
 
+pub(super) fn copies(options: BrowserOptions, m: Modifiers) -> bool {
+    let alternate = match options.modifier {
+        DragModifier::Control => m.control,
+        DragModifier::Shift => m.shift,
+        DragModifier::Alt => m.alt,
+        #[cfg(target_os = "macos")]
+        DragModifier::Command => m.platform,
+    };
+    options.copy_by_default ^ alternate
+}
+
 impl LibraryDrag {
     fn copies(&self, m: Modifiers) -> bool {
-        let alternate = match self.options.modifier {
-            DragModifier::Control => m.control,
-            DragModifier::Shift => m.shift,
-            DragModifier::Alt => m.alt,
-            #[cfg(target_os = "macos")]
-            DragModifier::Command => m.platform,
-        };
-        self.options.copy_by_default ^ alternate
+        copies(self.options, m)
     }
 }
 
+// GPUI already places the drag view at mouse - grab offset. Keep the
+// original size and layout so the pointer stays on the part it picked up.
 struct Preview {
+    owner: WeakEntity<Room>,
+    entry: index::Entry,
+    layout: Layout,
+    width: Pixels,
     item: LibraryDrag,
-    offset: Point<Pixels>,
 }
 impl Render for Preview {
-    fn render(&mut self, w: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, w: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let i = self.item.ink;
-        let (symbol, action) =
-            if self.item.state.insertion.get() == Some((w.mouse_position(), w.modifiers())) {
-                ("", tr("排序"))
-            } else if self.item.copies(w.modifiers()) {
-                ("copy", tr("复制"))
-            } else {
-                ("folder-input", tr("移动"))
-            };
-        let name = self
-            .item
-            .path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy();
-        row()
-            .relative()
-            .left(self.offset.x + px(9.))
-            .top(self.offset.y + px(11.))
-            .px(px(10.))
-            .py(px(6.))
-            .rounded(px(7.))
-            .shadow_md()
-            .bg(rgb(i.paper))
-            .border_1()
-            .border_color(rgb(i.border))
-            .gap(px(6.))
-            .when(!symbol.is_empty(), |d| {
-                d.child(icon(symbol, 15., i.highlight()))
+        let item = self
+            .owner
+            .update(cx, |s, cx| {
+                s.library_item(None, &self.entry, self.layout, i, cx)
             })
-            .child(strong(action, 13., i.highlight()))
+            .ok();
+        div()
+            .control_id("file-preview")
+            .relative()
+            .w(self.width)
+            .h(self.layout.card_height())
+            .rounded(px(9.))
+            .shadow_lg()
+            .bg(rgb(i.paper))
+            .children(item)
             .child(
-                label(name.into_owned(), 14., i.text)
-                    .max_w(px(166.))
-                    .truncate(),
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(9.))
+                    .border_1()
+                    .border_color(rgb(i.highlight())),
             )
+            .when(self.item.copies(w.modifiers()), |d| {
+                d.child(
+                    row()
+                        .absolute()
+                        .right(px(5.))
+                        .top(px(-10.))
+                        .gap(px(4.))
+                        .px(px(7.))
+                        .py(px(3.))
+                        .rounded(px(8.))
+                        .bg(rgb(i.highlight()))
+                        .child(icon("copy", 13., i.inverse()))
+                        .child(strong(tr("复制"), 12., i.inverse())),
+                )
+            })
     }
 }
 
@@ -124,6 +136,7 @@ enum Zone {
 }
 
 struct Target {
+    slot: usize,
     path: PathBuf,
     folder: bool,
     manual: bool,
@@ -150,12 +163,15 @@ impl Target {
             if self.folder && (0.24..=0.76).contains(&fraction) {
                 return Zone::Inside;
             }
-            if !copy || drag.options.copy_by_default {
-                return if fraction < 0.5 {
-                    Zone::Before
+            if !copy {
+                // Crossing a file's center swaps with that slot in either
+                // direction. Keep the outer edges for precise insertion.
+                let before = if (0.28..=0.72).contains(&fraction) {
+                    self.slot < drag.slot
                 } else {
-                    Zone::After
+                    fraction < 0.5
                 };
+                return if before { Zone::Before } else { Zone::After };
             }
         }
         if self.folder {
@@ -180,12 +196,14 @@ impl Room {
     ) -> Stateful<Div> {
         let cfg = &self.book.read(cx).config;
         let drag = LibraryDrag {
+            slot,
             path: entry.path.clone(),
             options: cfg.browser,
             ink: i,
             state: Default::default(),
         };
         let target = Rc::new(Target {
+            slot,
             path: entry.path.clone(),
             folder: entry.kind == index::Kind::Folder,
             manual: cfg.sort == Sort::Manual
@@ -200,23 +218,41 @@ impl Room {
         let project = begin.clone();
         let moving = target.clone();
         let hover = target.clone();
+        let source = target.clone();
+        let owner = cx.weak_entity();
+        let entry = entry.clone();
         item.on_prepaint(move |bounds, _, _| capture.bounds.set(bounds))
-            .on_drag(drag, move |item, offset, _, cx| {
-                if manual {
+            .on_drag(drag, move |item, _, w, cx| {
+                if !item.copies(w.modifiers()) {
                     begin.borrow_mut().begin(slot);
                 }
                 cx.new(|_| Preview {
                     item: item.clone(),
-                    offset,
+                    layout,
+                    width: source.bounds.get().size.width,
+                    owner: owner.clone(),
+                    entry: entry.clone(),
                 })
             })
             .on_drag_move::<LibraryDrag>(move |ev, w, cx| {
-                if !manual || !ev.bounds.contains(&ev.event.position) {
+                if !ev.bounds.contains(&ev.event.position) {
                     return;
                 }
                 let zone = moving.zone(ev.drag(cx), w);
                 let mut flip = project.borrow_mut();
-                if let Some((from, current)) = flip.slots() {
+                let drag = ev.drag(cx);
+                if drag.copies(w.modifiers()) {
+                    if flip.slots().is_some() {
+                        flip.clear();
+                        w.refresh();
+                    }
+                    return;
+                }
+                if flip.slots().is_none() {
+                    flip.begin(drag.slot);
+                    w.refresh();
+                }
+                if manual && let Some((from, current)) = flip.slots() {
                     let dest = match zone {
                         Zone::Before | Zone::After => {
                             let pos = slot + usize::from(zone == Zone::After);
@@ -232,17 +268,10 @@ impl Room {
             })
             .drag_over::<LibraryDrag>(move |v, drag, w, _| {
                 let zone = hover.zone(drag, w);
-                drag.state.insertion.set(
-                    matches!(zone, Zone::Before | Zone::After)
-                        .then(|| (w.mouse_position(), w.modifiers())),
-                );
                 let style = v.border_color(rgb(i.accent));
                 match zone {
                     Zone::Inside => style.bg(rgb(i.tint())).border_2(),
-                    Zone::Before if hover.horizontal => style.border_l_2(),
-                    Zone::After if hover.horizontal => style.border_r_2(),
-                    Zone::Before => style.border_t_2(),
-                    Zone::After => style.border_b_2(),
+                    Zone::Before | Zone::After => StyleRefinement::default(),
                     Zone::Duplicate => style.bg(rgb(i.tint())),
                     Zone::None => StyleRefinement::default(),
                 }
@@ -353,7 +382,7 @@ impl Room {
                 match result {
                     Ok(path) => {
                         let name = path.file_name().unwrap_or_default().to_string_lossy();
-                        s.msg(tf("已复制 · {0}", &[&name]), cx);
+                        s.success(tf("已复制 · {0}", &[&name]), cx);
                     }
                     Err(e) => s.failure(crate::i18n::user_error(&e), cx),
                 }

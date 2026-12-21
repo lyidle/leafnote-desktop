@@ -121,8 +121,13 @@ impl Room {
             if next.allow_remote && !before.allow_remote {
                 message.push_str(tr(" 将允许加载网络图片。"));
             }
-            if next.auto_save && !before.auto_save {
-                message.push_str(tr(" 将开启自动保存。"));
+            for (slot, prompt) in [tr(" 将开启主窗口自动保存。"), tr(" 将开启便签自动保存。")]
+                .into_iter()
+                .enumerate()
+            {
+                if next.auto_save[slot] && !before.auto_save[slot] {
+                    message.push_str(prompt);
+                }
             }
             if part.targeted() {
                 message.push_str(if before.sync {

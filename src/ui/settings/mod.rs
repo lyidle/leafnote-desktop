@@ -100,6 +100,8 @@ pub(super) struct Preferences {
     color_group: Option<usize>,
     color_scroll: OnceCell<UniformListScrollHandle>,
     code_name: OnceCell<Entity<InputState>>,
+    code_error: Option<String>,
+    callout_errors: [Option<&'static str>; 2],
     callout_fields: OnceCell<[Entity<InputState>; 2]>,
     keys: OnceCell<hotkeys::Fields>,
     locations: [Option<storage_view::Draft>; 2],
@@ -126,6 +128,8 @@ impl Preferences {
         self.show_cache = false;
         self.record = None;
         self.key_error = None;
+        self.code_error = None;
+        self.callout_errors = [None; 2];
     }
 }
 fn explanation(title: &'static str, more: impl Into<SharedString>, i: Ink) -> Div {
@@ -184,6 +188,8 @@ impl Room {
             color_group: None,
             color_scroll: OnceCell::new(),
             code_name: OnceCell::new(),
+            code_error: None,
+            callout_errors: [None; 2],
             callout_fields: OnceCell::new(),
             keys: OnceCell::new(),
             locations: Default::default(),
@@ -260,6 +266,28 @@ impl Room {
         let startup = chrome::startup_choices("boot", cfg.startup, i, move |mode, _, cx| {
             let _ = target.update(cx, |s, cx| s.startup(mode, cx));
         });
+        let mut save_switches = row().gap(px(14.)).flex_shrink_0();
+        for (slot, name) in [tr("主窗口"), tr("便签")].into_iter().enumerate() {
+            let id = if slot == 0 {
+                "auto-save-main"
+            } else {
+                "auto-save-sticky"
+            };
+            save_switches = save_switches.child(
+                hit(id, i)
+                    .role(Role::Switch)
+                    .aria_label(name)
+                    .aria_toggled(cfg.auto_save[slot].into())
+                    .gap(px(7.))
+                    .child(label(name, 14., i.text))
+                    .child(switch(cfg.auto_save[slot], i))
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        s.book.update(cx, |b, cx| {
+                            b.set_auto_save(slot == 1, !b.config.auto_save[slot], cx)
+                        });
+                    })),
+            );
+        }
         let mut open = panel(i).child(strong(tr("打开笔记时"), 18., i.text));
         for (n, p) in cfg.profiles.iter().enumerate() {
             let modes = Self::view_switch(Some(n), p.view, 300., i, cx);
@@ -300,15 +328,7 @@ impl Room {
                             tr("停止输入约一秒后，将修改写回原文件。"),
                             i,
                         )
-                        .child(
-                            hit("auto-save", i)
-                                .child(switch(cfg.auto_save, i))
-                                .on_click(cx.listener(|s, _, _, cx| {
-                                    s.book.update(cx, |b, cx| {
-                                        b.set_auto_save(!b.config.auto_save, cx)
-                                    });
-                                })),
-                        ),
+                        .child(save_switches),
                     ),
             )
             .child(sticky::edge_panel(cfg, i, w, cx))
@@ -424,7 +444,13 @@ impl Room {
         }
         header
     }
-    pub(super) fn settings_view(&mut self, i: Ink, w: &mut Window, cx: &mut Cx) -> Div {
+    pub(super) fn settings_view(
+        &mut self,
+        opacity: f32,
+        i: Ink,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) -> Div {
         let mut p = self.preferences.take().expect("settings open");
         let mut side = col()
             .id("settings-nav")
@@ -504,6 +530,7 @@ impl Room {
             heading = heading.child(self.transfer_actions(part, p.target, i, cx));
         }
         let mut content = col()
+            .opacity(opacity)
             .mx_auto()
             .w_full()
             .max_w(px(886.))

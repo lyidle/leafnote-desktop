@@ -25,7 +25,7 @@
 | `src/markdown/` | 块级扫描、行内区间、增量编辑、撤销、图片引用、输入规则。`quotes.rs` 处理嵌套引用、提示块和跨段接续 |
 | `src/storage/` | UTF-8 分段读写、换行保真、文件管理、正文搜索、索引、文件事件和跨进程打开请求。`location.rs` 处理应用数据位置、原始目录与独立笔记库 |
 | `src/ui/session.rs`、`workspace.rs` | 共用笔记实体、异步存取、窗口与页签生命周期 |
-| `src/ui/chrome.rs`、`src/ui/workspace.rs`、`src/ui/workspace/bars.rs` | 主窗口和便签共享标题栏，向导有独立的系统标题栏。三者复用语言菜单与短过渡。工作区含页签、编辑工具栏、查找和状态栏，布局测试在 `src/ui/tests/bars.rs` |
+| `src/ui/chrome.rs`、`src/ui/workspace.rs`、`src/ui/workspace/bars.rs` | 主窗口和向导提供语言菜单，便签仅跟随语言变化并保留明暗切换。文件与文件夹选择交给系统。工作区含页签、编辑工具栏、查找和状态栏，布局测试在 `src/ui/tests/bars.rs` |
 | `src/ui/editor/` | 编辑、实时预览、只读预览的原生排版、命中、输入法和选择。`embeds.rs` 处理一行内多张图，`scroll.rs` 管理全文滑块与跨段读取，`callouts.rs` 处理提示块类型选择，`caret.rs` 处理光标闪烁和可见性 |
 | `src/ui/images.rs`、`src/ui/images/`、`gallery.rs` | 图片加载预算、解码、缩略图和画廊 |
 | `src/ui/sidebar/`、`src/ui/session/transfer.rs`、`src/storage/manage/` | 两窗共用文件列表与平铺、排序和拖拽、移动后同步编辑状态、后台复制与重命名。操作测试在 `src/ui/tests/library/` |

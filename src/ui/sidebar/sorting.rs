@@ -47,85 +47,85 @@ impl Room {
         let color = i.sub;
         let arrow = "chevron-down";
         // Only the foreground changes while hovering or opening the menu.
-        Button::new("sort-menu")
-            .custom(
-                component::button::ButtonCustomVariant::new(cx)
-                    .foreground(rgb(color).into())
-                    .hover_foreground(rgb(i.highlight()).into()),
-            )
-            .cursor_pointer()
-            .small()
-            .compact()
-            .accessibility_label(tf("排序方式 · {0}", &[&hint]))
-            .child(
-                row()
-                    .control_id("sort-trigger")
-                    .gap(px(5.))
-                    .h(px(26.))
-                    .text_size(px(14.))
-                    .when(sort != Sort::Manual, |v| {
-                        v.child(icon(glyph(sort), 15., color))
-                    })
-                    .child(field)
-                    .child(icon(arrow, 13., color))
-                    .menu_hint(move |w, cx| {
-                        component::tooltip::Tooltip::new(hint.clone()).build(w, cx)
-                    }),
-            )
-            .on_click(move |e, w, cx| {
-                let mut rows = vec![];
-                for (mode, name) in Sort::ALL {
-                    let target = weak.clone();
-                    let active = sort == mode;
-                    let icon = if mode == Sort::Manual {
-                        "arrow-up-down"
-                    } else {
-                        glyph(mode)
-                    };
-                    rows.push(
-                        popup::Item::new(
-                            format!("sort-choice-{}", glyph(mode)),
-                            icon,
-                            tr(name),
-                            move |_, cx| {
-                                if !active {
-                                    let descending = matches!(mode, Sort::Modified | Sort::Size);
-                                    let _ =
-                                        target.update(cx, |s, cx| s.sort_by(mode, descending, cx));
-                                }
-                            },
-                        )
-                        .checked(active),
-                    );
-                }
-                if let Some(options) = directions(sort) {
-                    for (index, (name, descending)) in options.into_iter().enumerate() {
+        popup::trigger(align_right, |anchor| {
+            Button::new("sort-menu")
+                .custom(
+                    component::button::ButtonCustomVariant::new(cx)
+                        .foreground(rgb(color).into())
+                        .hover_foreground(rgb(i.highlight()).into()),
+                )
+                .cursor_pointer()
+                .small()
+                .compact()
+                .accessibility_label(tf("排序方式 · {0}", &[&hint]))
+                .child(
+                    row()
+                        .control_id("sort-trigger")
+                        .gap(px(5.))
+                        .h(px(26.))
+                        .text_size(px(14.))
+                        .when(sort != Sort::Manual, |v| {
+                            v.child(icon(glyph(sort), 15., color))
+                        })
+                        .child(field)
+                        .child(icon(arrow, 13., color))
+                        .menu_hint(move |w, cx| {
+                            component::tooltip::Tooltip::new(hint.clone()).build(w, cx)
+                        }),
+                )
+                .on_click(move |_, w, cx| {
+                    let mut rows = vec![];
+                    for (mode, name) in Sort::ALL {
                         let target = weak.clone();
-                        let icon = if descending { "arrow-down" } else { "arrow-up" };
-                        let choice = popup::Item::new(
-                            format!("sort-choice-{icon}"),
-                            icon,
-                            tr(name),
-                            move |_, cx| {
-                                if desc != descending {
-                                    let _ =
-                                        target.update(cx, |s, cx| s.sort_by(sort, descending, cx));
-                                }
-                            },
-                        )
-                        .checked(desc == descending);
-                        rows.push(if index == 0 {
-                            choice.separate()
+                        let active = sort == mode;
+                        let icon = if mode == Sort::Manual {
+                            "arrow-up-down"
                         } else {
-                            choice
-                        });
+                            glyph(mode)
+                        };
+                        rows.push(
+                            popup::Item::new(
+                                format!("sort-choice-{}", glyph(mode)),
+                                icon,
+                                tr(name),
+                                move |_, cx| {
+                                    if !active {
+                                        let descending =
+                                            matches!(mode, Sort::Modified | Sort::Size);
+                                        let _ = target
+                                            .update(cx, |s, cx| s.sort_by(mode, descending, cx));
+                                    }
+                                },
+                            )
+                            .checked(active),
+                        );
                     }
-                }
-                let mut anchor = e.position();
-                anchor.x -= px(if align_right { 160. } else { 38. });
-                anchor.y += px(16.);
-                popup::open(anchor, rows, i.menu(), w, cx);
-            })
+                    if let Some(options) = directions(sort) {
+                        for (index, (name, descending)) in options.into_iter().enumerate() {
+                            let target = weak.clone();
+                            let icon = if descending { "arrow-down" } else { "arrow-up" };
+                            let choice = popup::Item::new(
+                                format!("sort-choice-{icon}"),
+                                icon,
+                                tr(name),
+                                move |_, cx| {
+                                    if desc != descending {
+                                        let _ = target
+                                            .update(cx, |s, cx| s.sort_by(sort, descending, cx));
+                                    }
+                                },
+                            )
+                            .checked(desc == descending);
+                            rows.push(if index == 0 {
+                                choice.separate()
+                            } else {
+                                choice
+                            });
+                        }
+                    }
+                    popup::open(anchor(), rows, i.menu(), w, cx);
+                })
+        })
     }
     pub(in crate::ui) fn set_library_view(&self, view: LibraryView, cx: &mut Cx) {
         if self.book.read(cx).config.browser.view != view {

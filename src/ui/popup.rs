@@ -119,8 +119,7 @@ fn measure(rows: &[Item]) -> (Pixels, f32) {
 
 pub(super) fn tray_size(rows: &[Item]) -> Size<Pixels> {
     let (width, padding) = measure(rows);
-    // Ten logical pixels on each edge leave space for the menu's shadow.
-    size(width + px(20.), px(padding + rows.len() as f32 * 35. + 20.))
+    size(width, px(padding + rows.len() as f32 * 35.))
 }
 
 pub(super) fn tray_panel(
@@ -132,8 +131,133 @@ pub(super) fn tray_panel(
     let _ = layer(w, cx);
     let host = cx.global::<Hosts>().0[&w.window_handle().window_id()].clone();
     host.update(cx, |p, _| p.transient = true);
-    open(point(px(10.), px(10.)), rows, colors, w, cx);
+    #[cfg(windows)]
+    clip_tray_window(w);
+    open(Point::default(), rows, colors, w, cx);
     host
+}
+
+// Buttons are measured after layout. Cursor location is reserved for
+// context menus, so pressing opposite edges or using the keyboard gives
+// exactly the same placement.
+#[derive(Clone, Copy)]
+pub(crate) enum Anchor {
+    Pointer(Point<Pixels>),
+    Control(Bounds<Pixels>, bool),
+}
+impl From<Point<Pixels>> for Anchor {
+    fn from(point: Point<Pixels>) -> Self {
+        Self::Pointer(point)
+    }
+}
+
+pub(crate) fn trigger<E: IntoElement>(
+    right: bool,
+    build: impl FnOnce(Rc<dyn Fn() -> Anchor>) -> E,
+) -> Div {
+    let rect = Rc::new(std::cell::Cell::new(Bounds::default()));
+    let saved = rect.clone();
+    let button = build(Rc::new(move || Anchor::Control(saved.get(), right)));
+    div()
+        .flex_shrink_0()
+        .on_children_prepainted(move |bounds, _, _| {
+            if let Some(b) = bounds.first() {
+                rect.set(*b);
+            }
+        })
+        .child(button)
+}
+
+fn placement(anchor: Anchor, screen: Size<Pixels>, need: Size<Pixels>) -> (Bounds<Pixels>, bool) {
+    let gutter = px(8.).min(screen.width / 4.).min(screen.height / 4.);
+    let width = need.width.min(screen.width - gutter * 2.);
+    let max_height = screen.height - gutter * 2.;
+    let (left, top, height, above) = match anchor {
+        Anchor::Pointer(p) => {
+            let height = need.height.min(max_height);
+            let x = if p.x + width + gutter > screen.width {
+                p.x - width
+            } else {
+                p.x
+            };
+            let above = p.y + height + gutter > screen.height;
+            (x, if above { p.y - height } else { p.y }, height, above)
+        }
+        Anchor::Control(rect, right) => {
+            let gap = px(5.);
+            let below = screen.height - gutter - rect.bottom() - gap;
+            let over = rect.top() - gap - gutter;
+            let above = below < need.height && over > below;
+            let space = if above { over } else { below };
+            let height = need.height.min(space.max(px(45.))).min(max_height);
+            let preferred = if right {
+                rect.right() - width
+            } else {
+                rect.left()
+            };
+            let alternate = if right {
+                rect.left()
+            } else {
+                rect.right() - width
+            };
+            let fits = |v| v >= gutter && v + width + gutter <= screen.width;
+            let x = if !fits(preferred) && fits(alternate) {
+                alternate
+            } else {
+                preferred
+            };
+            let y = if above {
+                rect.top() - gap - height
+            } else {
+                rect.bottom() + gap
+            };
+            (x, y, height, above)
+        }
+    };
+    let origin = point(
+        left.min(screen.width - gutter - width).max(gutter),
+        top.min(screen.height - gutter - height).max(gutter),
+    );
+    (Bounds::new(origin, size(width, height)), above)
+}
+
+// A transparent native popup can still acquire an opaque backdrop outside
+// its client surface on Windows. Clip the actual HWND to its rounded bounds.
+#[cfg(windows)]
+fn clip_tray_window(w: &Window) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::{
+        Foundation::RECT,
+        Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn},
+        UI::WindowsAndMessaging::GetWindowRect,
+    };
+    let Ok(handle) = HasWindowHandle::window_handle(w) else {
+        return;
+    };
+    let RawWindowHandle::Win32(win) = handle.as_raw() else {
+        return;
+    };
+    let hwnd = win.hwnd.get() as _;
+    let mut rect = RECT::default();
+    let d = (w.scale_factor() * 20.).round() as i32;
+    // SAFETY: the borrowed HWND belongs to this popup. Windows owns the
+    // region only after a successful SetWindowRgn.
+    unsafe {
+        if GetWindowRect(hwnd, &mut rect) == 0 {
+            return;
+        }
+        let r = CreateRoundRectRgn(
+            0,
+            0,
+            rect.right - rect.left + 1,
+            rect.bottom - rect.top + 1,
+            d,
+            d,
+        );
+        if !r.is_null() && SetWindowRgn(hwnd, r, 0) == 0 {
+            DeleteObject(r);
+        }
+    }
 }
 
 struct Panel {
@@ -144,7 +268,7 @@ struct Panel {
     rows: Vec<Item>,
     colors: Colors,
     motion: Motion,
-    anchor: Point<Pixels>,
+    anchor: Anchor,
     active: Option<usize>,
     scroll: ScrollHandle,
 }
@@ -186,7 +310,7 @@ pub(crate) fn layer(w: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
                 danger: 0,
             },
             motion: Motion::default(),
-            anchor: Point::default(),
+            anchor: Anchor::Pointer(Point::default()),
             active: None,
             scroll: ScrollHandle::new(),
         }
@@ -200,7 +324,7 @@ pub(crate) fn active(w: &Window, cx: &App) -> bool {
         .is_some_and(|panel| panel.read(cx).motion.target())
 }
 pub(crate) fn open(
-    anchor: Point<Pixels>,
+    anchor: impl Into<Anchor>,
     rows: Vec<Item>,
     colors: Colors,
     w: &mut Window,
@@ -223,7 +347,7 @@ pub(crate) fn open(
         p.rows = rows;
         p.parent = None;
         p.colors = colors;
-        p.anchor = anchor;
+        p.anchor = anchor.into();
         p.active = None;
         p.scroll.set_offset(Point::default());
         p.motion.set(true);
@@ -329,56 +453,63 @@ impl Render for Panel {
         }
         let c = self.colors;
         let screen = w.viewport_size();
-        let sort = self
-            .rows
-            .first()
-            .is_some_and(|r| r.id.starts_with("sort-choice-"));
-        let available = if sort {
-            (screen.height - self.anchor.y - px(8.)).max(px(50.))
-        } else {
-            screen.height - px(20.)
-        };
         let (width, padding) = measure(&self.rows);
         let extra = padding + if self.parent.is_some() { 34. } else { 0. };
-        let line_height = if sort {
-            ((f32::from(available) - extra) / self.rows.len() as f32).clamp(18., 35.)
+        let line_height = if let Anchor::Control(r, _) = self.anchor
+            && self
+                .rows
+                .first()
+                .is_some_and(|row| row.id.starts_with("sort-choice-"))
+        {
+            let room = (screen.height - r.bottom()).max(r.top()) - px(14.);
+            ((f32::from(room) - extra) / self.rows.len() as f32).clamp(18., 35.)
         } else {
             35.
         };
-        let height = px(extra + self.rows.len() as f32 * line_height).min(available);
-        let width = width.min(screen.width - px(20.));
-        let left = self
-            .anchor
-            .x
-            .min(screen.width - width - px(10.))
-            .max(px(10.));
-        let top = self
-            .anchor
-            .y
-            .min(screen.height - height - px(10.))
-            .max(px(10.));
+        let (bounds, above) = if self.transient {
+            (Bounds::new(Point::default(), screen), false)
+        } else {
+            placement(
+                self.anchor,
+                screen,
+                size(width, px(extra + self.rows.len() as f32 * line_height)),
+            )
+        };
+        let delta = if self.transient {
+            0.
+        } else if above {
+            4.
+        } else {
+            -4.
+        };
         let mut panel = div()
             .absolute()
-            .left(left)
-            .top(top - px(7. * (1. - level)))
-            .w(width)
-            .h(height)
+            .left(bounds.left())
+            .top(bounds.top() + px(delta * (1. - level)))
+            .w(bounds.size.width)
+            .h(bounds.size.height)
             .id("popup-list")
+            .debug_selector(|| "popup-list".into())
             .track_focus(&self.focus)
             .role(Role::Menu)
             .flex()
             .flex_col()
             .p(px(6.))
-            .rounded(px(12.))
             .bg(rgb(c.paper))
-            .border_1()
-            .border_color(rgb(c.border))
-            .shadow_lg()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .opacity(level)
             .text_size(px(14.))
             .text_color(rgb(c.text));
+        if !self.transient {
+            panel = panel
+                .rounded(px(12.))
+                .border_1()
+                .border_color(rgb(c.border))
+                .shadow_lg();
+        } else if !cfg!(windows) {
+            panel = panel.rounded(px(10.));
+        }
         if self.motion.target() {
             panel = panel
                 .occlude()

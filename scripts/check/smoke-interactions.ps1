@@ -19,7 +19,7 @@ $run=Join-Path $base ('interaction-'+[Guid]::NewGuid().ToString('N'))
 $data=Join-Path $run 'data'
 $notes=Join-Path $data 'Notes'
 [void][IO.Directory]::CreateDirectory($notes)
-[IO.File]::WriteAllText("$data/settings.json",'{"minimize_to_tray":false}')
+[IO.File]::WriteAllText("$data/settings.json",'{"minimize_to_tray":false,"auto_save":[true,true]}')
 $note=Join-Path $notes '勾选和定位.md'
 $initial="- [ ] 第一项" + [Environment]::NewLine + ("- [ ] 旅行手册里的另一项" + [Environment]::NewLine)*30000
 [IO.File]::WriteAllText($note,$initial)
@@ -128,9 +128,9 @@ try {
     $stickyFile=$fresh[0].FullName
     if (![LeafNoteWindowProbe]::SampleInput($sticky,$app.Id,'- [ ] 清点行李')) {throw 'Cannot type task'}
     [void](Wait-LeafNoteContent {param($text) $text -ceq '- [ ] 清点行李'} $stickyFile)
-    [LeafNoteEdgeProbe]::Tap($app,$sticky,24,113)
+    [LeafNoteEdgeProbe]::Tap($app,$sticky,36,127)
     [void](Wait-LeafNoteContent {param($text) $text -ceq '- [x] 清点行李'} $stickyFile)
-    [LeafNoteEdgeProbe]::Tap($app,$sticky,24,113)
+    [LeafNoteEdgeProbe]::Tap($app,$sticky,36,127)
     [void](Wait-LeafNoteContent {param($text) $text -ceq '- [ ] 清点行李'} $stickyFile)
     'Sticky checkbox checked and unchecked on disk'
     [LeafNoteEdgeProbe]::ResizeFolded($app,$main,$sticky)

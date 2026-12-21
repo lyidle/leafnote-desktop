@@ -2,6 +2,7 @@
 //! available actions, while sizing and styles follow the same layout.
 use super::*;
 use crate::i18n::{tf, tr};
+use gpui_kit::prelude::FluentBuilder;
 
 // Estimate 14 px captions the same way as tab titles. Avoid reshaping the
 // whole toolbar on every edit just to choose between text and icons.
@@ -67,20 +68,25 @@ impl Room {
             }
             tr(NAME).into()
         };
-        let target = cx.weak_entity();
         let width = px(if chrome::compact_title(w) { 24. } else { 30. });
-        let languages = chrome::language_menu(
-            self.book.read(cx).config.language,
-            Some(width),
-            false,
-            i,
-            cx,
-            move |language, w, cx| {
-                let _ = target.update(cx, |s, cx| s.change_language(language, w, cx));
-            },
-        );
         let buttons = row()
-            .child(control(row().control_id("title-language").w(width).h(px(30.))).child(languages))
+            .when(!self.sticky, |buttons| {
+                let target = cx.weak_entity();
+                let languages = chrome::language_menu(
+                    self.book.read(cx).config.language,
+                    Some(width),
+                    false,
+                    i,
+                    cx,
+                    move |language, w, cx| {
+                        let _ = target.update(cx, |s, cx| s.change_language(language, w, cx));
+                    },
+                );
+                buttons.child(
+                    control(row().control_id("title-language").w(width).h(px(30.)))
+                        .child(languages),
+                )
+            })
             .child(control(
                 self.command_button(
                     "theme",
@@ -91,10 +97,12 @@ impl Room {
                 )
                 .w(width),
             ))
-            .child(control(
-                self.command_button("settings", "settings", Cmd::Settings, i, cx)
-                    .w(width),
-            ));
+            .when(!self.sticky, |buttons| {
+                buttons.child(control(
+                    self.command_button("settings", "settings", Cmd::Settings, i, cx)
+                        .w(width),
+                ))
+            });
         chrome::title_bar(w, i, self.sticky, title, left, buttons)
     }
 
@@ -159,25 +167,14 @@ impl Room {
             .border_color(rgb(i.border))
             .px(px(12.))
             .gap(px(3.));
-        // A sticky has no tab strip. Keep the two file actions here, with
-        // the same key hints as the main window and icon-only narrow buttons.
+        // File actions remain icon-only, with the command name and key in the tooltip.
         if self.sticky {
-            for (id, caption, glyph, cmd) in [
-                ("sticky-new", tr("新建"), "file-plus", Cmd::New),
-                ("sticky-open", tr("打开现有"), "folder-open", Cmd::Open),
+            for (id, glyph, cmd) in [
+                ("sticky-new", "file-plus", Cmd::New),
+                ("sticky-open", "folder-open", Cmd::Open),
             ] {
-                let mut action = self.command_button(id, glyph, cmd, i, cx);
-                if width >= 510. {
-                    mode_width -= 38. + caption_width(caption);
-                    action = action
-                        .w_auto()
-                        .px(px(7.))
-                        .gap(px(5.))
-                        .child(label(caption, 14., i.text));
-                } else {
-                    mode_width -= 33.;
-                }
-                tools = tools.child(action);
+                tools = tools.child(self.command_button(id, glyph, cmd, i, cx));
+                mode_width -= 33.;
             }
             tools = tools.child(divider(i));
             mode_width -= 16.;

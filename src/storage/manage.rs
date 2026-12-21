@@ -5,14 +5,13 @@ use super::{index, normal_path};
 use crate::i18n::Message;
 use anyhow::{Context, Result, ensure};
 use std::{
-    collections::HashSet,
     fs,
-    io::Read,
     path::{Path, PathBuf},
     time::SystemTime,
 };
 use walkdir::WalkDir;
 
+mod images;
 mod rename;
 mod transfer;
 pub use rename::Rename;
@@ -50,10 +49,13 @@ pub fn children(root: &Path, dir: &Path, token: &index::Cancel) -> Result<Vec<in
             break;
         }
         let Ok(entry) = result else { continue };
-        if let Ok(info) = entry.metadata()
+        let path = entry.path();
+        if let Ok(kind) = entry.file_type()
+            && (kind.is_dir() || index::markdown(&path))
+            && let Ok(info) = entry.metadata()
             && plain(&info)
             && visible(&entry.file_name(), info.is_dir())
-            && let Ok(node) = index::Entry::with_info(entry.path(), &root, info)
+            && let Ok(node) = index::Entry::with_info(path, &root, info)
         {
             nodes.push(node);
         }
@@ -110,125 +112,20 @@ pub struct Deletion {
     pub target: PathBuf,
     pub protected: PathBuf,
     items: Vec<FileInfo>,
-    attachments: usize,
-    retained: HashSet<PathBuf>,
-}
-fn collect_digests(bytes: &[u8], out: &mut HashSet<String>) {
-    for i in memchr::memchr2_iter(b'i', b'I', bytes) {
-        if let Some(word) = bytes.get(i..i + 68)
-            && word[..4].eq_ignore_ascii_case(b"img-")
-            && word[4..].iter().all(u8::is_ascii_hexdigit)
-            && let Ok(s) = std::str::from_utf8(word)
-        {
-            out.insert(s.to_ascii_lowercase());
-        }
-    }
-}
-fn owned_media(path: &Path) -> bool {
-    path.extension()
-        .and_then(|x| x.to_str())
-        .is_some_and(|ext| matches!(ext, "png" | "jpg" | "jpeg" | "bmp" | "webp" | "gif" | "svg"))
-        && path
-            .parent()
-            .and_then(Path::file_name)
-            .is_some_and(|n| n == "assets")
-        && path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .and_then(|s| s.strip_prefix("img-"))
-            .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-/// Find the app's own content-addressed paste files. Only remove verified
-/// attachments mentioned by the selected note and not by any surviving note.
-fn attachments(root: &Path, target: &Path) -> Result<Vec<FileInfo>> {
-    use sha2::{Digest, Sha256};
-    let Some(parent) = target.parent() else {
-        return Ok(vec![]);
-    };
-    let assets = parent.join("assets");
-    if !assets.is_dir() || !plain(&fs::symlink_metadata(&assets)?) || !index::supported(target) {
-        return Ok(vec![]);
-    }
-    let mut possible = vec![];
-    for entry in fs::read_dir(assets)? {
-        let path = entry?.path();
-        if !owned_media(&path) {
-            continue;
-        }
-        let file = info(&path)?;
-        if file.dir {
-            continue;
-        }
-        possible.push(file);
-    }
-    if possible.is_empty() {
-        return Ok(possible);
-    }
-    // Require an actual local image in the Markdown being removed. A filename
-    // in a code example or normal text is not proof of attachment ownership.
-    let mentioned = (|| -> Result<HashSet<PathBuf>> {
-        use crate::markdown::media::{self, Source};
-        let page = super::file::read(target, Default::default(), None, None)?;
-        let gallery = media::all(target, &page.slice, &page.text, &index::Cancel::default())?;
-        Ok(gallery
-            .iter()
-            .filter_map(|m| match media::resolve(parent, &m.src) {
-                Source::Local(p) => Some(p),
-                _ => None,
-            })
-            .collect())
-    })()
-    .unwrap_or_default();
-    possible.retain(|file| mentioned.contains(&file.path));
-    if possible.is_empty() {
-        return Ok(possible);
-    }
-    let mut carry = vec![0; 32768 + 100];
-    for entry in WalkDir::new(root).follow_links(false) {
-        let e = entry?;
-        if !e.file_type().is_file() || e.path() == target || !index::supported(e.path()) {
-            continue;
-        }
-        let mut input = fs::File::open(e.path())?;
-        let mut seen = HashSet::new();
-        let mut n = 0;
-        loop {
-            let bytes = input.read(&mut carry[n..])?;
-            if bytes == 0 {
-                break;
-            }
-            let stop = n + bytes;
-            collect_digests(&carry[..stop], &mut seen);
-            if !seen.is_empty() {
-                possible.retain(|item| {
-                    item.path
-                        .file_stem()
-                        .and_then(|s| s.to_str())
-                        .is_some_and(|s| !seen.contains(s))
-                });
-                if possible.is_empty() {
-                    return Ok(possible);
-                }
-                seen.clear();
-            }
-            n = stop.min(100);
-            carry.copy_within(stop - n..stop, 0);
-        }
-    }
-    possible.retain(|item| {
-        let mut hash = Sha256::new();
-        let Ok(mut input) = fs::File::open(&item.path) else {
-            return false;
-        };
-        if std::io::copy(&mut input, &mut hash).is_err() {
-            return false;
-        }
-        item.path.file_stem().unwrap().to_string_lossy() == format!("img-{:x}", hash.finalize())
-    });
-    Ok(possible)
+    images: Vec<FileInfo>,
+    pub remove_images: bool,
+    pub image_check_failed: bool,
 }
 impl Deletion {
     pub fn inspect(root: &Path, target: &Path, protected: &Path) -> Result<Self> {
+        Self::inspect_with(root, target, protected, true)
+    }
+    fn inspect_with(
+        root: &Path,
+        target: &Path,
+        protected: &Path,
+        find_images: bool,
+    ) -> Result<Self> {
         let root = normal_path(root)?;
         let protected = normal_path(protected)?;
         ensure!(
@@ -263,46 +160,41 @@ impl Deletion {
             );
             items.push(info(p)?);
         }
-        let extras = if real.is_file() {
-            attachments(&root, &real)?
+        let images = if find_images && real.is_file() {
+            images::exclusive(&root, &real, &protected)
         } else {
-            vec![]
+            Ok(Vec::new())
         };
-        let count = extras.len();
-        items.extend(extras);
+        let image_check_failed = images.is_err();
+        let images = images.unwrap_or_default();
         Ok(Self {
             root,
             target: real,
             protected,
             items,
-            attachments: count,
-            retained: Default::default(),
+            remove_images: !images.is_empty(),
+            images,
+            image_check_failed,
         })
     }
-    pub fn attachments(&self) -> usize {
-        self.attachments - self.retained.len()
+    pub fn folder(&self) -> bool {
+        self.items.last().is_some_and(|item| item.dir)
     }
-    pub fn preserve_references(&mut self, text: &str) {
-        if self.attachments() == 0 {
-            return;
-        }
-        let mut seen = HashSet::new();
-        collect_digests(text.as_bytes(), &mut seen);
-        for item in &self.items[self.items.len() - self.attachments..] {
-            if item
-                .path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .is_some_and(|s| seen.contains(s))
-            {
-                self.retained.insert(item.path.clone());
-            }
-        }
+    pub fn attachments(&self) -> usize {
+        self.images.len()
+    }
+    pub fn image_names(&self) -> impl Iterator<Item = &Path> {
+        self.images
+            .iter()
+            .filter_map(|item| item.path.strip_prefix(&self.root).ok())
+    }
+    pub fn preserve_references(&mut self, note: &Path, text: &str) {
+        images::protect_open(&mut self.images, note, text)
     }
     fn selected(&self) -> impl Iterator<Item = &FileInfo> {
         self.items
             .iter()
-            .filter(|it| !self.retained.contains(&it.path))
+            .chain(self.images.iter().filter(|_| self.remove_images))
     }
     pub fn paths(&self) -> Vec<PathBuf> {
         self.selected().map(|it| it.path.clone()).collect()
@@ -313,13 +205,27 @@ impl Deletion {
     pub fn bytes(&self) -> u64 {
         self.selected().map(|e| e.len).sum()
     }
-    pub fn apply(&self) -> Result<()> {
-        let current = Self::inspect(&self.root, &self.target, &self.protected)?;
+    #[cfg(test)]
+    fn apply(&self) -> Result<()> {
+        self.apply_checked(&Default::default())
+    }
+    pub fn apply_checked(&self, cancel: &index::Cancel) -> Result<()> {
+        let check = self.remove_images && !self.images.is_empty();
+        let current = Self::inspect_with(&self.root, &self.target, &self.protected, check)?;
         ensure!(
-            current.items == self.items && current.attachments == self.attachments,
+            current.items == self.items
+                && (!check
+                    || (!index::cancelled(cancel)
+                        && self.images.iter().all(|img| current
+                            .images
+                            .binary_search_by(|it| it.path.cmp(&img.path))
+                            .is_ok_and(|n| current.images[n] == *img)))),
             Message::new("确认后目录内容发生变化，已取消，请刷新后重试")
         );
         for item in self.selected() {
+            if check && index::cancelled(cancel) {
+                anyhow::bail!(Message::new("文件已更改，清理中止"));
+            }
             ensure!(
                 normal_path(&item.path)? == item.path
                     && item.path.starts_with(&self.root)

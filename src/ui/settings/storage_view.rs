@@ -102,10 +102,14 @@ impl Room {
         let draft = slot.get_or_insert_with(|| Draft::new(kind, current.clone(), w, cx));
         let field = &draft.input;
         let dirty = field.read(cx).value().as_ref() != current.to_string_lossy();
+        let problem = kind
+            .target(&field.read(cx).value(), &self.book.read(cx).store.root)
+            .err();
         let title = kind.title();
         let mut heading = row()
             .h(px(30.))
             .gap(px(6.))
+            .child(label("*", 15., i.danger()))
             .child(strong(title, 16., i.text))
             .child(grow());
         if dirty {
@@ -137,8 +141,9 @@ impl Room {
                     })
             }),
         );
-        let mut apply = button(format!("apply-{id}"), tr("应用"), "", i, dirty);
-        if dirty {
+        let enabled = dirty && problem.is_none();
+        let mut apply = button(format!("apply-{id}"), tr("应用"), "", i, enabled);
+        if enabled {
             let field = field.clone();
             apply = path_field::keyboard(apply, i).on_click(cx.listener(move |s, _, w, cx| {
                 if let Err(error) = s.apply_location(kind, &field, w, cx) {
@@ -151,10 +156,26 @@ impl Room {
         let edit = row()
             .w_full()
             .gap(px(8.))
-            .child(path_field::input(input_id, field, title, false, i, cx))
+            .child(path_field::input(
+                input_id,
+                field,
+                title,
+                path_field::Mode::edit(problem.is_none()),
+                i,
+                cx,
+            ))
             .child(choose)
             .child(apply);
-        col().gap(px(4.)).child(heading).child(edit)
+        col()
+            .gap(px(4.))
+            .child(heading)
+            .child(edit)
+            .when_some(problem, |v, e| {
+                v.child(
+                    label(crate::i18n::user_error(&e), 12., i.danger())
+                        .control_id(format!("error-{id}")),
+                )
+            })
     }
 
     fn path_actions(&self, id: &str, path: PathBuf, i: Ink, cx: &Cx) -> Div {
@@ -178,7 +199,7 @@ impl Room {
             .child(action("copy", "copy", tr("复制路径")).on_click(cx.listener(
                 move |s, _, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(copy.display().to_string()));
-                    s.msg(tr("已复制路径"), cx);
+                    s.success(tr("已复制路径"), cx);
                 },
             )))
             .child(

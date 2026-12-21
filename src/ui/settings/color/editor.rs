@@ -9,6 +9,7 @@ use std::cell::Cell;
 pub(in crate::ui::settings) struct Draft {
     previous: String,
     name: Entity<InputState>,
+    name_error: Option<String>,
     fields: [Entity<InputState>; 3],
     _subscriptions: [Subscription; 3],
     pub(super) seed: Hsb,
@@ -27,13 +28,24 @@ impl Draft {
         let fields = values.map(|value| cx.new(|cx| InputState::new(w, cx).default_value(value)));
         let subscriptions =
             std::array::from_fn(|index| cx.subscribe_in(&fields[index], w, Room::scheme_input));
+        let name = cx.new(|cx| {
+            InputState::new(w, cx)
+                .default_value(source.name)
+                .placeholder(tr("为配色命名"))
+        });
+        cx.subscribe(&name, |s, _, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change)
+                && let Some(draft) = s.preferences.as_mut().and_then(|p| p.draft.as_mut())
+                && draft.name_error.take().is_some()
+            {
+                cx.notify();
+            }
+        })
+        .detach();
         Self {
             previous,
-            name: cx.new(|cx| {
-                InputState::new(w, cx)
-                    .default_value(source.name)
-                    .placeholder(tr("为配色命名"))
-            }),
+            name,
+            name_error: None,
             fields,
             _subscriptions: subscriptions,
             seed,
@@ -216,10 +228,10 @@ impl Room {
     }
 
     fn save_scheme(&mut self, w: &mut Window, cx: &mut Cx) -> Result<()> {
-        let Some(p) = &self.preferences else {
+        let Some(p) = &mut self.preferences else {
             return Ok(());
         };
-        let Some(d) = &p.draft else { return Ok(()) };
+        let Some(d) = &mut p.draft else { return Ok(()) };
         anyhow::ensure!(!d.invalid.contains(&true), tr("请检查颜色数值"));
         let target = p.target;
         let mode = d.mode;
@@ -230,14 +242,20 @@ impl Room {
         } else {
             d.name.read(cx).value().trim().to_owned()
         };
-        colors.save(
-            &d.previous,
-            Scheme {
-                name,
-                color: d.seed.rgb(),
-                tune: d.tune,
-            },
-        )?;
+        colors
+            .save(
+                &d.previous,
+                Scheme {
+                    name,
+                    color: d.seed.rgb(),
+                    tune: d.tune,
+                },
+            )
+            .inspect_err(|error| {
+                if presets::original(&d.previous).is_none() {
+                    d.name_error = Some(crate::i18n::user_error(error));
+                }
+            })?;
         let index = colors.custom().count();
         self.config(
             |cfg| {
@@ -296,7 +314,15 @@ impl Room {
             color_button("save-look", tr("保存并使用"), "check", i, true, compact).on_click(
                 cx.listener(|s, _, w, cx| {
                     let result = s.save_scheme(w, cx);
-                    s.result(result, tr("配色已保存"), cx);
+                    if s.preferences
+                        .as_ref()
+                        .and_then(|p| p.draft.as_ref())
+                        .is_some_and(|d| d.name_error.is_some() || d.invalid.contains(&true))
+                    {
+                        cx.notify();
+                    } else {
+                        s.result(result, tr("配色已保存"), cx);
+                    }
                 }),
             ),
         );

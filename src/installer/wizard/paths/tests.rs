@@ -361,10 +361,13 @@ fn paths_follow_only_the_default_notebook_and_finish_readonly(cx: &mut TestAppCo
     click(&mut window, "proceed");
     window.update(|_, cx| {
         let s = view.read(cx);
-        assert!(s.step == Step::Options && s.error.is_some());
+        assert!(s.step == Step::Options && s.error.is_none());
+        assert!(s.paths.as_ref().unwrap().target(Program, cx).is_err());
         assert!(s.spec.data.is_none());
     });
+    assert!(window.debug_bounds("error-program").is_some());
     click(&mut window, "reset-program");
+    assert!(window.debug_bounds("error-program").is_none());
     // A click straight from editing must leave the final folder visible.
     click(&mut window, "path-data");
     window.update(|_, cx| {

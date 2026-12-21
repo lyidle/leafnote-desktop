@@ -1,5 +1,5 @@
 //! A preset has two complete palettes. In order: backdrop, paper, action,
-//! selected surface. Light mode is intentionally tinted, never plain white.
+//! selected surface. The default keeps white paper and a cool neutral canvas.
 //! Editing the seed generates a fresh tonal palette, without altering the seed.
 use super::color::{Hsb, Tuning, blend};
 
@@ -24,7 +24,7 @@ const fn palette(group: usize, name: &'static str, light: [u32; 4], dark: [u32; 
 
 #[rustfmt::skip]
 pub const PRESETS:[Preset;17]=[
-    palette(0,DEFAULT,              [0xe3ebf5,0xf2f6fc,0x38589e,0xd5e2fa],[0x111926,0x1c293c,0xa6c4ff,0x293f61]),
+    palette(0,DEFAULT,              [0xf2f3f8,0xffffff,0x5264dc,0xebecfa],[0x191c26,0x1d202a,0xb4c5ff,0x4d4f67]),
     palette(0,"海洋蓝",             [0xcfe8ef,0xeaf7fb,0x00618b,0xbbe1ec],[0x081e2c,0x102f43,0x80d9f3,0x174961]),
     palette(0,"日落橙",             [0xf8e0ce,0xfff2e4,0xa63d1d,0xffd2b2],[0x271a1c,0x392528,0xffb483,0x58342a]),
     palette(0,"森林绿",             [0xd6e8da,0xedf6ec,0x226441,0xc4e0c9],[0x0e1c18,0x192f26,0x93d7ab,0x254737]),
@@ -116,9 +116,19 @@ impl Surface {
                     blend(card, action, if dark { 20 } else { 14 }),
                 ]
             });
+        let classic = preset.is_some_and(|p| p.name == DEFAULT && seed == p.seed)
+            && tune.tone == 0
+            && !tune.flip;
         let mut text = blend(if dark { 0xf5f6fd } else { 0x101521 }, action, 14);
         let mut sub = blend(text, paper, if dark { 32 } else { 35 });
         let mut border = blend(bg, text, if dark { 20 } else { 12 });
+        if classic {
+            (text, sub, border) = if dark {
+                (0xe8eaf1, 0xa5adbf, 0x323744)
+            } else {
+                (0x192236, 0x657188, 0xe4e8ef)
+            };
+        }
         let amount = u32::from(tune.contrast.unsigned_abs().min(100));
         if tune.contrast >= 0 {
             text = blend(text, neutral, amount * 3 / 4);
@@ -162,7 +172,22 @@ impl Surface {
 mod tests {
     use super::*;
     #[test]
-    fn all_themes_color_the_paper_and_keep_text_readable() {
+    fn default_preset_separates_the_paper_from_the_page() {
+        let p = PRESETS[0];
+        let light = Surface::new(p.seed, Tuning::default(), Some(p), false);
+        assert_eq!(p.seed, 0x5264dc);
+        assert_eq!(
+            (light.bg, light.paper, light.tint, light.text, light.border),
+            (0xf2f3f8, 0xffffff, 0xebecfa, 0x192236, 0xe4e8ef)
+        );
+        let dark = Surface::new(p.seed, Tuning::default(), Some(p), true);
+        assert_eq!(
+            (dark.bg, dark.paper, dark.accent),
+            (0x191c26, 0x1d202a, 0xb4c5ff)
+        );
+    }
+    #[test]
+    fn palettes_separate_the_paper_and_keep_text_readable() {
         for p in PRESETS {
             for dark in [true, false] {
                 for contrast_level in [-100, 0, 100] {
@@ -171,7 +196,9 @@ mod tests {
                         ..Default::default()
                     };
                     let theme = Surface::new(p.seed, t, Some(p), dark);
-                    assert_ne!(theme.paper, 0xffffff);
+                    if p.name != DEFAULT {
+                        assert_ne!(theme.paper, 0xffffff);
+                    }
                     assert_ne!(theme.bg, theme.paper);
                     assert!(contrast(theme.accent, on_color(theme.accent)) >= 4.5);
                     for fg in [theme.text, theme.sub, theme.accent] {

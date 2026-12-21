@@ -510,3 +510,20 @@ fn multiple_imports_commit_atomically_and_do_not_switch_the_active_scheme(cx: &m
     assert_eq!(after[1], before[1]);
     d.bounds("swatch-17");
 }
+
+#[gpui_kit::test]
+fn required_style_fields_report_errors_below_inputs(cx: &mut TestAppContext) {
+    let mut d = Desk::sized(cx, false, 1050., 850.);
+    d.click("settings");
+    d.click("prefs-Callouts");
+    d.click("add-callout");
+    d.bounds("callout-key-error");
+    d.bounds("callout-name-error");
+    d.key("t o d o");
+    assert!(d.position("callout-key-error").is_none());
+    d.bounds("callout-name-error");
+    d.click("prefs-Code");
+    reveal_row(&mut d, "save-code");
+    d.click("save-code");
+    d.bounds("code-name-error");
+}

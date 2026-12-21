@@ -80,6 +80,18 @@ impl Block {
         }
         layers
     }
+    fn shadow(self, nested: bool, w: &mut Window) {
+        if let Some(color) = self.edge {
+            // Tint the complete outline once, including nested callouts.
+            // Derive it from the stripe so custom and dark styles stay in sync.
+            let halo = BoxShadow::new(px(0.), px(1.), rgba((color << 8) | 0x30).into())
+                // Keep a nested halo inside its parent's padding so it
+                // cannot recolour the parent's stripe at fractional DPI.
+                .blur_radius(px(if nested { 2.0 } else { 5.0 }))
+                .spread_radius(px(0.5));
+            w.paint_drop_shadows(self.bounds, Default::default(), &[halo]);
+        }
+    }
     fn paint(self, w: &mut Window) {
         let mut b = self.bounds;
         w.paint_quad(fill(b, rgb(self.color)));
@@ -98,7 +110,9 @@ pub(super) fn paint_blocks(map: &Map, w: &mut Window) {
     let depth = items.values().map(|p| p.blocks.len()).max().unwrap_or(0);
     // Paint shallower layers first so nested quotes never split the outer
     // stripe. Only rows already laid out for this frame are visited.
+    let mut blocks = Vec::new();
     for layer in 0..depth {
+        blocks.clear();
         let mut current: Option<Block> = None;
         for item in items.values() {
             let next = item.blocks.get(layer).copied();
@@ -113,12 +127,17 @@ pub(super) fn paint_blocks(map: &Map, w: &mut Window) {
                 continue;
             }
             if let Some(block) = current {
-                block.paint(w);
+                blocks.push(block);
             }
             current = next;
         }
-        if let Some(block) = current {
-            block.paint(w);
+        blocks.extend(current);
+        // Siblings share one elevation. Never paint one shadow over another fill.
+        for block in &blocks {
+            block.shadow(layer != 0, w)
+        }
+        for block in &blocks {
+            block.paint(w)
         }
     }
 }
@@ -486,6 +505,15 @@ impl Layout {
             let mut b = bg.rect;
             b.origin += origin;
             w.paint_quad(fill(b, rgb(bg.color)).corner_radii(px(bg.radius)));
+        }
+        if let Some(r) = &el.selection
+            && r.start <= self.source.end
+            && r.end > self.source.end
+        {
+            // Show a selected line break even on an empty code line.
+            let (pos, h) = self.cursor(self.source.end);
+            let mark = Bounds::new(origin + pos, size(px(4.), h));
+            w.paint_quad(fill(mark, rgba((el.plan.ink.accent << 8) | 0x55)));
         }
         for f in &self.rows {
             if let Some(r) = &el.selection

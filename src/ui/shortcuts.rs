@@ -331,7 +331,7 @@ impl Room {
                     if doc.read(cx).dirty {
                         doc.update(cx, |n, cx| n.save(cx));
                     } else {
-                        self.msg(tr("已保存"), cx);
+                        self.success(tr("已保存"), cx);
                     }
                 }
             }

@@ -79,7 +79,7 @@ impl Room {
                         {
                             p.show_custom(last);
                         }
-                        s.msg(tf("已导入 {0} 项自定义配色", &[&count]), cx);
+                        s.success(tf("已导入 {0} 项自定义配色", &[&count]), cx);
                     }
                     Err(e) => s.result(Err(e), "", cx),
                 }

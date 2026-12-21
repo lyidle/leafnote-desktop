@@ -190,7 +190,34 @@ impl Editor {
                 } else {
                     self.vertical(down, step, b)
                 };
-                self.select(go(pos), true, w, cx);
+                // A folded closing delimiter is not a paragraph. In live
+                // view step over it only after the last wrapped visual line.
+                let index = b.outline.index(pos);
+                if k.key == "down"
+                    && !m.modified()
+                    && !m.shift
+                    && r.is_empty()
+                    && self.view == View::Live
+                    && edit
+                    && (matches!(row.kind, Kind::Code(_) | Kind::OpenFence | Kind::CloseFence))
+                    && b.outline.rows[index].kind == Kind::CloseFence
+                {
+                    if let Some(after) = b.outline.rows.get(index + 1) {
+                        self.select(Sel::point(after.range.start), true, w, cx);
+                    } else if !self
+                        .doc
+                        .read(cx)
+                        .slice
+                        .as_ref()
+                        .is_some_and(|s| s.has_next())
+                    {
+                        self.focus_tail(w, cx);
+                    } else {
+                        self.select(Sel::point(pos), true, w, cx);
+                    }
+                } else {
+                    self.select(go(pos), true, w, cx);
+                }
                 self.goal_x = goal;
             }
             "escape" if !r.is_empty() => self.select(Sel::point(sel.head), false, w, cx),

@@ -3,6 +3,7 @@
 use super::*;
 use anyhow::Context;
 use component::input::{InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder;
 
 #[cfg(all(test, debug_assertions))]
 mod tests;
@@ -170,8 +171,9 @@ impl Wizard {
         }
         let (spec, mut library) = match draft.candidate(self.spec.clone(), cx) {
             Ok(value) => value,
-            Err(e) => {
-                self.error = Some(crate::i18n::user_error(&e));
+            Err(_) => {
+                // Each location renders its own lexical error under the field.
+                self.error = None;
                 cx.notify();
                 return;
             }
@@ -232,7 +234,12 @@ impl Wizard {
         let draft = self.paths.as_ref().unwrap();
         let entry = draft.entry(kind);
         let (id, input_id) = ids(kind);
-        let mut title = row().h(px(22.)).child(strong(kind.title(), 15., i.text));
+        let problem = draft.target(kind, cx).err();
+        let mut title = row()
+            .gap(px(5.))
+            .h(px(22.))
+            .child(label("*", 15., i.danger()))
+            .child(strong(kind.title(), 15., i.text));
         if entry.input.read(cx).value().as_ref() != entry.default.to_string_lossy() {
             title = title.child(grow()).child(
                 path_field::keyboard(
@@ -276,12 +283,21 @@ impl Wizard {
                 input_id,
                 &entry.input,
                 kind.title(),
-                false,
+                path_field::Mode::edit(problem.is_none()),
                 i,
                 cx,
             ))
             .child(choose);
-        col().gap(px(4.)).child(title).child(edit)
+        col()
+            .gap(px(4.))
+            .child(title)
+            .child(edit)
+            .when_some(problem, |v, e| {
+                v.child(
+                    label(crate::i18n::user_error(&e), 12., i.danger())
+                        .control_id(format!("error-{id}")),
+                )
+            })
     }
 
     pub(super) fn scan_installations(&mut self, cx: &mut Cx) {
@@ -493,7 +509,14 @@ fn folder_row(
     row()
         .w_full()
         .gap(px(9.))
-        .child(path_field::input(input_id, &input, title, true, i, cx))
+        .child(path_field::input(
+            input_id,
+            &input,
+            title,
+            path_field::Mode::ReadOnly,
+            i,
+            cx,
+        ))
         .child(open)
 }
 

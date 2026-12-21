@@ -48,8 +48,13 @@ pub fn sample(w: &Window) -> Option<Sample> {
         if GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut info) == 0
             || GetClientRect(h, &mut r) == 0
             || ClientToScreen(h, &mut origin) == 0
-            || GetCursorPos(&mut pointer) == 0
         {
+            return None;
+        }
+        // A non-input desktop has no system pointer. An isolated smoke
+        // window there can only receive synthetic, window-local hover events.
+        let has_pointer = GetCursorPos(&mut pointer) != 0;
+        if !has_pointer && crate::ui::activate_on_open() {
             return None;
         }
         let frame = Rect::from(r).at(origin.x, origin.y);
@@ -59,7 +64,7 @@ pub fn sample(w: &Window) -> Option<Sample> {
             scale: w.scale_factor(),
             pressed: GetAsyncKeyState(VK_LBUTTON.into()) < 0
                 || GetAsyncKeyState(VK_RBUTTON.into()) < 0,
-            inside: frame.contains(pointer.x, pointer.y),
+            inside: has_pointer && frame.contains(pointer.x, pointer.y),
         })
     }
 }

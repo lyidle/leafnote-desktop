@@ -3,6 +3,8 @@ mod dialogs;
 mod docking;
 mod editor;
 mod failure;
+mod message;
+use message::Message;
 mod files;
 mod find;
 mod flip;
@@ -66,7 +68,34 @@ use tabs::{Live, Tab};
 type Cx<'a> = Context<'a, Room>;
 pub const NAME: &str = "墨页";
 
+fn validated_field(field: &Entity<InputState>, error: Option<&str>, i: Ink) -> Div {
+    validated_input(popup::field(field), error, "field-error", i)
+}
+
+fn validated_input(input: Input, error: Option<&str>, id: &'static str, i: Ink) -> Div {
+    let marked = row().gap(px(6.)).child(label("*", 15., i.danger()));
+    let mut wrap = col().gap(px(4.)).min_w_0().w_full();
+    if let Some(note) = error {
+        wrap = wrap
+            .child(
+                marked.child(
+                    grow()
+                        .border_1()
+                        .border_color(rgb(i.danger()))
+                        .rounded(px(6.))
+                        .child(input.bordered(false).focus_bordered(false)),
+                ),
+            )
+            .child(label(note.to_owned(), 12., i.danger()).control_id(id));
+    } else {
+        wrap = wrap.child(marked.child(grow().child(input)));
+    }
+    wrap
+}
+
 struct Room {
+    #[cfg(windows)]
+    window_icon: tray::badge::WindowIcon,
     book: Entity<Session>,
     sticky: bool,
     pinned: bool,
@@ -85,7 +114,8 @@ struct Room {
     find_open: bool,
     find_status: find::Status,
     find_work: find::Work,
-    notice: Option<(String, Task<()>)>,
+    notice: Option<Message>,
+    field_error: Option<String>,
     dialog: Option<Dialog>,
     activity: Option<String>,
     pending_close: Option<tabs::Closing>,
@@ -189,7 +219,7 @@ pub fn run(store: Store, cfg: Settings, files: Vec<PathBuf>, sticky: bool, early
 }
 // A native smoke run may open additional windows via the single-instance mailbox.
 // Leave the user's focus alone for that entire process, including reused windows.
-fn activate_on_open() -> bool {
+pub(crate) fn activate_on_open() -> bool {
     std::env::var_os("LEAFNOTE_NO_ACTIVATE").as_deref() != Some(std::ffi::OsStr::new("1"))
 }
 
@@ -444,7 +474,10 @@ impl Room {
             clock: 0,
             tab_scroll: component::VirtualListScrollHandle::new(),
             tab_sizes: Default::default(),
+            #[cfg(windows)]
+            window_icon: Default::default(),
             notice: None,
+            field_error: None,
             pending_close: None,
         };
         s.update_theme(w, cx);
@@ -509,18 +542,11 @@ impl Room {
         }
     }
     fn msg(&mut self, text: impl Into<String>, cx: &mut Cx) {
-        self.notice = Some((
-            text.into(),
-            cx.spawn(async move |this, cx| {
-                cx.background_executor()
-                    .timer(Duration::from_millis(3500))
-                    .await;
-                let _ = this.update(cx, |s, cx| {
-                    s.notice = None;
-                    cx.notify();
-                });
-            }),
-        ));
+        self.notice = Some(Message::Warning(text.into()));
+        cx.notify();
+    }
+    fn success(&mut self, text: impl Into<String>, cx: &mut Cx) {
+        self.notice = Some(Message::Done(text.into()));
         cx.notify();
     }
     #[track_caller]
@@ -529,16 +555,13 @@ impl Room {
             &self.book.read(cx).store.root,
             storage::maintenance::Event::Error,
         );
-        if crate::incident::silent() {
-            self.msg(detail, cx);
-        } else {
-            failure::show(detail, cx);
-        }
+        self.notice = Some(Message::Error(detail));
+        cx.notify();
     }
     #[track_caller]
     fn result(&mut self, r: Result<()>, ok: &str, cx: &mut Cx) {
         match r {
-            Ok(()) if !ok.is_empty() => self.msg(ok, cx),
+            Ok(()) if !ok.is_empty() => self.success(ok, cx),
             Err(e) => self.failure(crate::i18n::user_error(&e), cx),
             _ => {}
         }

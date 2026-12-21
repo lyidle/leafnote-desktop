@@ -224,10 +224,17 @@ if ($CheckSticky) {
     $pref.profiles[0].mode = 'Dark'
     $pref.profiles[1].mode = 'Dark'
     $accent = 0x73D7AC
-    $paper = 0x1D202A
-    $sub = 0xA5ADBF
+    $paper = 0x273536
+    $sub = 0xBCD123
     $pref.profiles[1].colors.active = 'Mint'
-    $pref.profiles[1].colors.saved = @(@{name='Mint';color=$accent;tune=@{tone=0;flip=$false;contrast=0;format=0}})
+    $tune = @{
+        tone=0; flip=$false; contrast=0; format=0
+        overrides=@(
+            @($null,$null,$null,$null,$null,$null),
+            @($null,$null,$sub,$null,$null,$paper)
+        )
+    }
+    $pref.profiles[1].colors.saved = @(@{name='Mint';color=$accent;tune=$tune})
     if ($pref.grip.length -ne 68 -or $pref.grip.thickness -ne 14 -or !$pref.sync_mode -or !$pref.auto_hide) {
         throw 'Incorrect default grip or display settings'
     }

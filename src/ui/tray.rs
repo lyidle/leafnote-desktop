@@ -9,11 +9,13 @@ use tray_icon::{
     menu::{Icon, IconMenuItem, Menu, MenuEvent, PredefinedMenuItem},
 };
 
+pub(super) mod badge;
 mod flyout;
 #[cfg(all(feature = "qa", debug_assertions))]
 pub(in crate::ui) use flyout::capture;
 
 struct Tray {
+    badge: std::cell::RefCell<badge::Badge>,
     icon: TrayIcon,
     send: async_channel::Sender<Action>,
 }
@@ -110,6 +112,7 @@ pub(super) fn install(cx: &mut App, dispatch: impl Fn(Action, &mut App) + 'stati
         }
     };
     cx.set_global(Tray {
+        badge: Default::default(),
         icon,
         send: send.clone(),
     });

@@ -23,6 +23,17 @@ fn platform_caption_and_ordered_window_controls(cx: &mut TestAppContext) {
             assert!(desk.bounds("main-window").right() < pin.left());
             assert!(pin.right() < caption.left());
             assert!(desk.position("new-sticky").is_none());
+            for id in ["title-language", "select-language", "settings"] {
+                assert!(
+                    desk.position(id).is_none(),
+                    "{id} should stay in the main window"
+                );
+            }
+            let theme = desk.bounds("theme");
+            assert!(caption.right() <= theme.left());
+            #[cfg(windows)]
+            assert!(theme.right() < desk.bounds("caption-divider").left());
+            continue;
         } else {
             desk.bounds("new-sticky");
         }
@@ -211,7 +222,10 @@ fn path_drafts_only_apply_on_request(cx: &mut TestAppContext) {
         assert_eq!(input.center().y, pick.center().y);
         assert!(pick.right() < d.bounds(apply).left() && d.bounds(apply).right() < px(800.));
     }
+    paste(&mut d, "path-home", std::path::Path::new("relative"));
+    assert!(d.position("error-home").is_some());
     paste(&mut d, "path-home", &library);
+    assert!(d.position("error-home").is_none());
     d.key("tab");
     assert_eq!(d.get(|s, cx| s.book.read(cx).folder.clone()), original);
     d.click("prefs-Basics");
@@ -338,7 +352,9 @@ fn sticky_actions_match_the_workspace_and_stay_on_one_line(cx: &mut TestAppConte
                 "mode-Preview",
             ],
         );
-        assert_eq!(d.bounds("sticky-open").size.width > px(30.), width >= 510.);
+        for id in ["sticky-new", "sticky-open"] {
+            assert_eq!(d.bounds(id).size, size(px(30.), px(30.)));
+        }
         assert_eq!(
             d.bounds("mode-Live").size.height,
             d.bounds("save").size.height
@@ -365,7 +381,7 @@ fn narrow_sticky_uses_free_space_for_long_titles(cx: &mut TestAppContext) {
     let caption = d.bounds("window-caption");
     assert!(caption.size.width > px(120.), "{caption:?}");
     assert!(d.bounds("pin").right() < caption.left());
-    assert!(caption.right() <= d.bounds("title-language").left());
+    assert!(caption.right() <= d.bounds("theme").left());
 }
 
 #[gpui_kit::test]

@@ -232,6 +232,41 @@ impl Catalog {
         self.items
     }
 }
+/// Include ordinary links and definitions when deciding whether a file can
+/// be removed. Only image nodes in the deleted note can propose a deletion.
+pub(crate) fn references(text: &str, mut visit: impl FnMut(&str)) {
+    if !text.contains('[') && !text.contains('<') {
+        return;
+    }
+    let parser = Parser::new(text);
+    for (_, def) in parser.reference_definitions().iter() {
+        visit(&def.dest);
+    }
+    for event in parser {
+        match event {
+            Event::Start(Tag::Image { dest_url, .. } | Tag::Link { dest_url, .. }) => {
+                visit(&dest_url)
+            }
+            Event::InlineHtml(html) | Event::Html(html) => {
+                for tag in html.split('<').skip(1) {
+                    let tag = tag.split('>').next().unwrap_or_default();
+                    for name in ["src", "href"] {
+                        if let Some(path) = attribute(tag, name) {
+                            visit(&path);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    for wiki in text.split("[[").skip(1) {
+        if let Some((dest, _)) = wiki.split_once("]]") {
+            visit(dest.split('|').next().unwrap_or_default());
+        }
+    }
+}
+
 pub fn collect(src: &str, fence: Option<&Fence>) -> Vec<Media> {
     let mut catalog = Catalog::default();
     catalog.push(src, fence, 0);

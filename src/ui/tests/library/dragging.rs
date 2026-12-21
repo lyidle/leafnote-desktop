@@ -102,7 +102,7 @@ fn grid_reorder_uses_edges_of_folders_and_preserves_order_across_switches(cx: &m
     let root = root(&mut d);
     let folder = root.join("收集");
     fs::create_dir(&folder).unwrap();
-    let paths = ["1.md", "2.md", "3.png"].map(|name| root.join(name));
+    let paths = ["1.md", "2.md", "3.md"].map(|name| root.join(name));
     for p in &paths {
         fs::write(p, "笔记").unwrap();
     }
@@ -405,4 +405,56 @@ fn manual_sidebar_offsets_move_on_screen_and_reverse_without_a_jump(cx: &mut Tes
     let mut expected = before;
     expected.swap(0, 1);
     assert_eq!(ordered(&mut d), expected);
+}
+
+#[gpui_kit::test]
+fn full_drag_preview_follows_the_grab_point_and_copy_keeps_the_source(cx: &mut TestAppContext) {
+    let mut d = Desk::new(cx, false);
+    let root = root(&mut d);
+    for name in ["one.md", "two.md", "three.md"] {
+        fs::write(root.join(name), "note").unwrap();
+    }
+    d.click("side-refresh");
+    d.act(|s, _, cx| s.sort_by(Sort::Manual, false, cx));
+    for mode in ["show-details", "show-tiles"] {
+        d.click(mode);
+        for modifier in [Modifiers::default(), alternate()] {
+            let from = d.bounds("file-0");
+            let start = from.center();
+            let grab = point(start.x + px(9.), start.y);
+            let to = d.bounds("file-1").center();
+            d.window
+                .simulate_mouse_down(start, MouseButton::Left, modifier);
+            d.draw();
+            d.window
+                .simulate_mouse_move(grab, MouseButton::Left, modifier);
+            d.draw();
+            d.window
+                .simulate_mouse_move(to, MouseButton::Left, modifier);
+            d.draw();
+            let preview = d.bounds("drag-file-content");
+            assert!(
+                (preview.size.width - from.size.width).abs() < px(1.),
+                "{mode} {preview:?} {from:?}"
+            );
+            assert!((preview.size.height - from.size.height).abs() < px(1.));
+            let delta = preview.origin - from.origin - (to - grab);
+            assert!(
+                delta.x.abs() < px(1.) && delta.y.abs() < px(1.),
+                "{delta:?}"
+            );
+            if modifier == Modifiers::default() {
+                assert!(d.bounds("file-placeholder").contains(&to));
+            } else {
+                assert!(d.position("file-placeholder").is_none());
+                assert_eq!(d.bounds("file-0"), from);
+            }
+            d.window
+                .simulate_mouse_up(point(px(500.), px(40.)), MouseButton::Left, modifier);
+            d.draw();
+            assert!(
+                d.position("file-placeholder").is_none() && d.position("file-preview").is_none()
+            );
+        }
+    }
 }

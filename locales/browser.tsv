@@ -2,7 +2,6 @@ zh-CN	en	ja
 搜索整个笔记库	Search notebook	ノートブックを検索
 文件夹无法访问	Cannot access this folder.	このフォルダーにアクセスできません。
 无法读取目录 · {0}	Could not read the folder · {0}	フォルダーを読み取れませんでした · {0}
-排序	Reorder	並べ替え
 复制	Copy	コピー
 移动	Move	移動
 已移动	Moved	移動しました
@@ -69,7 +68,10 @@ zh-CN	en	ja
 文件夹及全部内容	Folder and all contents	フォルダーとその中身すべて
 文件	File	ファイル
 永久删除？	Delete permanently?	完全に削除しますか？
-将删除{0}「{1}」，共 {2} 个文件（{3}），包括 {4} 个专属附件。此操作无法撤销。	“{1}” ({0}) will be deleted. Total files: {2} ({3}). Attachments used only here: {4}. This can’t be undone.	「{1}」（{0}）を削除します。ファイルは合計 {2} 件（{3}）で、うち {4} 件はここでのみ使用する添付ファイルです。この操作は取り消せません。
+将删除{0}「{1}」，共 {2} 个文件（{3}）。此操作无法撤销。	“{1}” ({0}) will be deleted. Total files: {2} ({3}). This can’t be undone.	「{1}」（{0}）を削除します。ファイルは合計 {2} 件（{3}）です。この操作は取り消せません。
+未能核实所有图片引用，已保留图片。	Some references couldn’t be checked. Images will be kept.	参照をすべて確認できなかったため、画像は残します。
+文件夹内未列出的图片等文件也会被删除。	Images and other unlisted files inside the folder will also be deleted.	フォルダー内の非表示の画像や他のファイルも削除されます。
+同时删除 {0} 张独用图片	Also delete {0} unshared image(s)	このノート専用の画像 {0} 件も削除
 永久删除	Delete permanently	完全に削除
 主窗口 → 便签	Main window → Sticky note	メインウィンドウ → 付箋
 便签 → 主窗口	Sticky note → Main window	付箋 → メインウィンドウ

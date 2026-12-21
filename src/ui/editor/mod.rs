@@ -177,7 +177,7 @@ impl Editor {
         {
             return false;
         }
-        if n.dirty && (!explicit || !self.session.read(cx).config.auto_save) {
+        if n.dirty && (!explicit || !n.can_auto_save(cx)) {
             if explicit {
                 cx.emit(Action::Message(tr("请先保存本段，再切换长文段落").into()));
             }
@@ -220,7 +220,7 @@ impl Editor {
                 .read(cx)
                 .deleting
                 .as_ref()
-                .is_some_and(|p| doc.path.starts_with(p))
+                .is_some_and(|(p, _)| doc.path.starts_with(p))
             && !doc.loading
             && doc.data.is_some()
             && doc.composing.is_none_or(|id| id == cx.entity_id())
@@ -289,6 +289,20 @@ impl Editor {
         w.notify_text_selection_changed(&self.focus);
         cx.notify();
     }
+    // Reuse the final blank paragraph. A single insertion goes through
+    // the normal undo, shared-document and IME notification path.
+    fn focus_tail(&mut self, w: &mut Window, cx: &mut Cx) {
+        let doc = self.doc.read(cx);
+        let Some(data) = doc.data.as_ref() else {
+            return;
+        };
+        let end = data.text.len();
+        if end == 0 || data.text.ends_with('\n') {
+            self.select(Sel::point(end), true, w, cx);
+        } else {
+            self.edit(end..end, "\n", Sel::point(end + 1), false, w, cx);
+        }
+    }
     fn edit(
         &mut self,
         range: Range<usize>,
@@ -323,7 +337,7 @@ impl Editor {
             let rev = b.rev;
             b.edit(range.clone(), text, self.sel, sel, typing);
             if rev != b.rev {
-                s.changed(id, range, text.len(), cx);
+                s.changed(id, self.sticky, range, text.len(), cx);
             }
         });
         self.remeasure(n, cx);
@@ -378,15 +392,7 @@ impl Editor {
                 }
             }
             Cmd::Paste if self.editable(cx) => self.paste(w, cx),
-            Cmd::SelectAll => self.select(
-                Sel {
-                    anchor: 0,
-                    head: data.text.len(),
-                },
-                false,
-                w,
-                cx,
-            ),
+            Cmd::SelectAll => self.select(data.select_all(self.sel), false, w, cx),
             Cmd::Undo | Cmd::Redo if self.editable(cx) && self.marked.is_none() => {
                 let id = cx.entity_id();
                 let restored = self.doc.update(cx, |s, cx| {
@@ -394,7 +400,7 @@ impl Editor {
                     let old = b.text.len();
                     let sel = b.undo(cmd == Cmd::Redo)?;
                     let len = b.text.len();
-                    s.changed(id, 0..old, len, cx);
+                    s.changed(id, self.sticky, 0..old, len, cx);
                     Some(sel)
                 });
                 if let Some(sel) = restored {

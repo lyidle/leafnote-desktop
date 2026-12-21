@@ -248,7 +248,7 @@ impl Room {
             .justify_center()
             .child(card)
     }
-    fn work(&mut self, w: &mut Window, i: Ink, cx: &mut Cx) -> Div {
+    fn work(&mut self, opacity: f32, w: &mut Window, i: Ink, cx: &mut Cx) -> Div {
         let mut layout = row().relative().flex_1().min_h_0().items_stretch();
         let mut width = f32::from(w.viewport_size().width);
         if self.sticky && self.sidebar.open {
@@ -270,7 +270,7 @@ impl Room {
         } else {
             center.child(grow().child(self.welcome(width, i, cx)))
         };
-        layout.child(center)
+        layout.child(center.opacity(opacity))
     }
     fn release_resize(&mut self, cx: &mut Cx) {
         if self.sidebar.resizing {
@@ -283,6 +283,12 @@ impl Room {
 impl Render for Room {
     fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
         let (i, dark) = self.ink(w, cx);
+        let accent = self.saved_ink(w, cx).0.accent;
+        #[cfg(windows)]
+        self.window_icon.update(accent, w, cx);
+        if !self.sticky || self.book.read(cx).main.is_none() {
+            tray::badge::sync(accent, cx);
+        }
         if self.sticky
             && let Some(grip) = self.dock_render(i, w, cx)
         {
@@ -356,9 +362,9 @@ impl Render for Room {
         if self.gallery.is_some() {
             layout = layout.child(grow());
         } else if page.is_some() {
-            layout = layout.child(self.settings_view(i, w, cx).opacity(opacity));
+            layout = layout.child(self.settings_view(opacity, i, w, cx));
         } else {
-            layout = layout.child(self.work(w, i, cx).opacity(opacity));
+            layout = layout.child(self.work(opacity, w, i, cx));
         }
         if let Some(reveal) = self.reveal_layer(w, cx) {
             layout = layout.child(reveal);
@@ -380,33 +386,8 @@ impl Render for Room {
                     .child(panel(i).child(label(text.clone(), 16., i.text))),
             );
         }
-        if let Some((notice, _)) = &self.notice {
-            layout = layout.child(
-                row()
-                    .absolute()
-                    .bottom(px(40.))
-                    .left(px(18.))
-                    .right(px(18.))
-                    .justify_center()
-                    .child(
-                        row()
-                            .id("notice")
-                            .max_w(px(680.))
-                            .rounded(px(10.))
-                            .px(px(16.))
-                            .py(px(10.))
-                            .gap(px(12.))
-                            .shadow_lg()
-                            .bg(rgb(i.text))
-                            .child(label(notice.clone(), 15., i.paper).flex_shrink(1.))
-                            .child(icon("x", 14., i.paper))
-                            .cursor_pointer()
-                            .on_click(cx.listener(|s, _, _, cx| {
-                                s.notice = None;
-                                cx.notify();
-                            })),
-                    ),
-            );
+        if let Some(note) = self.notice.take() {
+            note.display(w, cx);
         }
         if let Some(fade) = self.fade_layer(w, cx) {
             layout = layout.child(fade);

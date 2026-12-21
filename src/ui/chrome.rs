@@ -106,8 +106,8 @@ pub(crate) fn language_menu<F: Fn(Language, &mut Window, &mut App) + Clone + 'st
     if disabled {
         return button.disabled(true).into_any_element();
     }
-    button
-        .on_click(move |e, w, cx| {
+    popup::trigger(true, |anchor| {
+        button.on_click(move |_, w, cx| {
             let items = Language::ALL
                 .into_iter()
                 .enumerate()
@@ -122,12 +122,10 @@ pub(crate) fn language_menu<F: Fn(Language, &mut Window, &mut App) + Clone + 'st
                     .checked(language == selected)
                 })
                 .collect();
-            let mut anchor = e.position();
-            anchor.x -= px(180.);
-            anchor.y += px(16.);
-            popup::open(anchor, items, i.menu(), w, cx);
+            popup::open(anchor(), items, i.menu(), w, cx);
         })
-        .into_any_element()
+    })
+    .into_any_element()
 }
 
 pub(crate) fn compact_title(w: &Window) -> bool {
@@ -208,7 +206,7 @@ pub(crate) fn title_bar(
         mac_side
     } else {
         let native = f32::from(component::TITLE_BAR_HEIGHT) * 3.;
-        let tools = if compact { 72. } else { 98. };
+        let tools = if compact { 24. } else { 30. };
         native + tools + gap + 2. * margin + 1.
     };
     let leading_width = if sticky && !mac {

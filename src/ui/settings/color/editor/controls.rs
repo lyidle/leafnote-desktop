@@ -103,7 +103,7 @@ impl Draft {
                         }
                         let text = d.seed.formatted(d.format());
                         cx.write_to_clipboard(ClipboardItem::new_string(text));
-                        s.msg(tr("已复制当前颜色"), cx);
+                        s.success(tr("已复制当前颜色"), cx);
                     }),
                 ),
             ))
@@ -162,14 +162,17 @@ impl Draft {
         let name = if presets::original(&self.previous).is_some() {
             strong(scheme_label(&self.previous), 16., i.text).truncate()
         } else {
-            div().child(field(
-                "scheme-name",
-                tr("为配色命名"),
-                &self.name,
-                false,
-                i,
-                cx,
-            ))
+            row()
+                .gap(px(5.))
+                .child(label("*", 14., i.danger()))
+                .child(field(
+                    "scheme-name",
+                    tr("为配色命名"),
+                    &self.name,
+                    self.name_error.is_some(),
+                    i,
+                    cx,
+                ))
         };
         let mut bar = row().h(px(34.)).w_full().gap(px(3.));
         for (n, c) in [i.text, i.accent, i.sub, i.tint(), i.bg, i.paper]
@@ -250,6 +253,11 @@ impl Draft {
                                 ),
                             )
                             .child(grow().child(name)),
+                    )
+                    .children(
+                        self.name_error
+                            .clone()
+                            .map(|msg| label(msg, 12., i.danger())),
                     )
                     .child(bar),
             )

@@ -199,7 +199,7 @@ impl Pointer {
                 .child(sample(color.rgb(), 26.))
                 .on_click(cx.listener(move |s, _, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(hex.clone()));
-                    s.msg(tf("已复制 · {0}", &[&hex]), cx);
+                    s.success(tf("已复制 · {0}", &[&hex]), cx);
                 }));
             strip = strip.child(copy);
         }

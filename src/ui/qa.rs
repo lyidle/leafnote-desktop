@@ -135,8 +135,6 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
     let names: &[&str] = if sticky {
         &[
             "sticky",
-            "sticky-languages",
-            "sticky-language-selected",
             "sticky-text",
             "sticky-picker",
             "sticky-tiles",
@@ -197,8 +195,8 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
         for &name in names {
             // Drive the real palette controls inside this hidden window.
             let _ = cx.update(|w, cx| match name {
-                "title-languages" | "sticky-languages" => tap_control("title-language", w, cx),
-                "title-language-selected" | "sticky-language-selected" => {
+                "title-languages" => tap_control("title-language", w, cx),
+                "title-language-selected" => {
                     tap_control(&format!("lang-{}", picked as usize), w, cx);
                 }
                 "color-picker" => {
@@ -327,10 +325,10 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                     scene::check_callout(&frame, color);
                 }
                 match name {
-                    "title-languages" | "sticky-languages" => {
+                    "title-languages" => {
                         assert_eq!(s.book.read(cx).config.language, Language::System);
                     }
-                    "title-language-selected" | "sticky-language-selected" => {
+                    "title-language-selected" => {
                         assert_eq!(s.book.read(cx).config.language, picked);
                         assert_ne!(i18n::tag(), original);
                         assert_eq!(&*component::locale(), i18n::tag());
@@ -449,6 +447,15 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                         s.command(Cmd::NewSticky, w, cx);
                     }
                     "sticky" => {
+                        let controls =
+                            &cx.global::<positions::Positions>().0[&w.window_handle().window_id()];
+                        for id in ["title-language", "settings"] {
+                            assert!(!controls.contains_key(id));
+                        }
+                        assert!(
+                            controls.contains_key("sticky-new")
+                                && controls.contains_key("sticky-open")
+                        );
                         if let Some(active) = s.current() {
                             let sample = documents::example().sticky;
                             active.editor.update(cx, |e, cx| e.insert(sample, w, cx));

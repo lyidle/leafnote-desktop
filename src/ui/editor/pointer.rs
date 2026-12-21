@@ -92,6 +92,31 @@ impl Editor {
         let Some(b) = &self.doc.read(cx).data else {
             return;
         };
+        let last = b.outline.rows.len() - 1;
+        if e.click_count == 1
+            && !e.modifiers.modified()
+            && !e.modifiers.shift
+            && self.editable(cx)
+            && self.doc.read(cx).composing.is_none()
+            && !self
+                .doc
+                .read(cx)
+                .slice
+                .as_ref()
+                .is_some_and(|s| s.has_next())
+            && self.list.viewport_bounds().contains(&e.position)
+            && self.map.borrow().contains_key(&last)
+            && self
+                .list
+                .bounds_for_item(last)
+                .is_some_and(|bounds| e.position.y > bounds.bottom())
+        {
+            self.dragging = false;
+            self.focus_tail(w, cx);
+            w.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
         let Some(idx) = self.byte_at(e.position) else {
             return;
         };

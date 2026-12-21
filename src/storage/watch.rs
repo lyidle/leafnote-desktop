@@ -45,7 +45,7 @@ impl Library {
                     || event
                         .paths
                         .iter()
-                        .any(|p| index::supported(p) || p.extension().is_none() || p.is_dir())
+                        .any(|p| index::markdown(p) || p.extension().is_none() || p.is_dir())
             }
         }
     }

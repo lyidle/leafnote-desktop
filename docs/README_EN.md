@@ -29,9 +29,11 @@
 
 The default **System** option matches the app and setup wizard to your system language. It recognizes regional variants of English, Japanese and Chinese and falls back to Simplified Chinese for other languages.
 
-Setup follows the system appearance. Choose a language beside the step heading. In the main window or a sticky note, click the language icon in the title bar. Choosing **English** updates all open windows.
+Setup follows the system appearance. Choose a language beside the step heading. Use the language button in the main window. Sticky notes have a light and dark mode button and use icons to create and open notes. Choosing **English** updates all open windows.
 
 Changing the language affects the interface, including all open sticky notes. Your file names, Markdown, custom labels, license text, file extensions and default apps stay the same. System dialogs follow the operating system.
+
+File and folder dialogs use the system picker. In a fenced code block, press Ctrl+A (Command+A on Mac) to select the code, then repeat to select the loaded section. The down arrow leaves the last line of the block. Clicking below the document takes you to the last blank line or adds one if needed.
 
 ## App
 
@@ -63,7 +65,7 @@ Choose from 17 presets or create a palette from one seed color. Preview both lig
 
 ## Files and search
 
-Browse UTF-8 files (`.md`, `.markdown`, `.mdown`, `.mkd`, `.txt`) in the sidebar or choose **Open** in a sticky note. Press **Esc** to return to the sticky note.
+Browse folders and UTF-8 Markdown notes in the sidebar or in a sticky note. Use **Open file** to open a UTF-8 `.txt` file directly. Press **Esc** to return to the sticky note.
 
 - **Organize** — Switch between **Details** and **Tiles**. Choose **Custom** to reorder items by dragging. Right-click to create a folder, rename an item or copy its path.
 - **Move** — Drop an item on the center of a folder to move it inside, or on the path at the top to move it up one level. Open tabs and sticky notes follow the move. Relative links stay unchanged, so move the folder containing both notes and attachments.
@@ -99,7 +101,7 @@ On Windows, run [`.\scripts\dev.ps1`](../scripts/dev.ps1) at the repository root
 | Windows 10 22H2 and Windows 11 | x64 and ARM64, plus x86 for Windows 10 22H2 |
 | macOS 12 or later | Apple silicon (arm64) and Intel (x86_64) |
 
-- **Installer** — Run the setup executable on Windows or open `LeafNote Setup.app` on macOS. The wizard installs LeafNote for your account. New installations include a desktop shortcut by default. Windows also adds a Start menu shortcut. You can turn either option off. On Mac the desktop shortcut is a symbolic link to the application. If you already have an item with that name, turn off the desktop shortcut and try again. Choose a parent folder for the program and another for app data. To use an existing notebook, select its folder directly. The default notebook is the `Notes` folder inside the initial data location.
+- **Installer** — Run the setup executable on Windows or open `LeafNote Setup.app` on macOS. The wizard installs LeafNote for your account. New installations include a desktop shortcut by default. Windows also adds a Start menu shortcut. You can turn either option off. On Mac, setup creates a Finder alias. Theme colors also apply to the tray or menu bar, the window or Dock icon, and desktop shortcuts or Finder aliases that still point to this copy of the app. If you already have an item with that name, turn off the desktop shortcut and try again. Choose a parent folder for the program and another for app data. To use an existing notebook, select its folder directly. The default notebook is the `Notes` folder inside the initial data location.
 - **Portable** — Extract the portable ZIP to a writable folder and run `LeafNote.exe` or `LeafNote.app`. Keep `data/portable.flag` in place.
 
 **Keep installed and portable copies in separate folders.** To update an installed copy, open a newer installer for the same architecture and choose **Upgrade**. Your notebook, settings and login preferences stay in place. Setup blocks reinstalls of the same version, downgrades and upgrades with multiple installations detected. Extract portable updates into an empty folder.
@@ -122,14 +124,14 @@ In **Settings → Storage & migration**, export all preferences or back up a sec
 
 Under **Local storage**, select a folder for **Current notebook** and apply the change. Under **App data and settings**, choose a parent folder for a new or empty `LeafNote Data` directory. Confirm to save your current settings there. The notebook stays where it is. Keep `profile-location.json` in the original data folder. Back up external notebooks and the active settings separately. Re-select locations when moving to a different computer.
 
-**Auto-save** is on by default. It writes to the original file about a second after you stop typing. If another app changes the file, choose **Save a copy** before reloading to preserve your edits.
+**Auto-save** defaults to off in the main window and on in sticky notes. Change either switch under **Settings → General**. It writes to the original file about a second after you stop typing. If another app changes the file, choose **Save a copy** before reloading to preserve your edits.
 
 **Long notes** load in sections of about 96 KiB. Save before switching sections. LeafNote preserves the rest of the file and its line endings. Character counts, **Select all** and **Undo** apply only to the current section.
 
 > [!WARNING]
 > **Deletion is permanent and bypasses the Recycle Bin or Trash.** Deleting a folder removes everything inside, including non-note files.
 >
-> Deleting a single note may also remove pasted images from the `assets` folder next to it. LeafNote keeps images referenced by other notes in the notebook or by open documents. It cannot detect links in closed files outside the notebook. Back up shared images first.
+> Review the images used only by the selected note. Turn off the switch to keep them. Pasted images are saved in the adjacent `assets` folder. LeafNote keeps images referenced by other notes in the notebook or by open documents. It cannot detect links in closed files outside the notebook. Back up shared images first.
 
 ### Back up or move your notes
 

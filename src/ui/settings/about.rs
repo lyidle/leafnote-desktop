@@ -74,15 +74,17 @@ impl Room {
             .child(
                 button("export-notices", tr("导出全部"), "file-text", i, false).on_click(
                     cx.listener(|_, _, w, cx| {
-                        picker::Picker::save(tr("导出全部许可"), "LeafNote-LICENSES.txt")
-                            .new_only()
-                            .pick(w, cx, |s, file, _, cx| {
+                        picker::Picker::save(tr("导出全部许可"), "LeafNote-LICENSES.txt").pick(
+                            w,
+                            cx,
+                            |s, file, _, cx| {
                                 s.result(
                                     platform::notices::export(&file),
                                     tr("已导出许可与声明"),
                                     cx,
                                 )
-                            })
+                            },
+                        )
                     }),
                 ),
             ),

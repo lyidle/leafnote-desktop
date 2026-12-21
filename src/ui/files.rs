@@ -106,7 +106,7 @@ impl Room {
             tr("复制路径"),
             Rc::new(|s, p, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(p.display().to_string()));
-                s.msg(tr("已复制路径"), cx);
+                s.success(tr("已复制路径"), cx);
             }),
         ));
         if let Some(k) = tab {
@@ -199,8 +199,9 @@ impl Room {
             return;
         }
         b.preserve_open_media(&mut plan, cx);
+        let cancel = index::Cancel::default();
         self.book.update(cx, |s, cx| {
-            s.deleting = Some(plan.target.clone());
+            s.deleting = Some((plan.target.clone(), cancel.clone()));
             cx.notify();
         });
         self.activity = Some(tr("正在清理…").into());
@@ -209,7 +210,7 @@ impl Room {
             let (gone, r) = cx
                 .background_executor()
                 .spawn(async move {
-                    let r = plan.apply();
+                    let r = plan.apply_checked(&cancel);
                     let mut gone = plan.paths();
                     if r.is_err() {
                         gone.retain(|p| p.try_exists().is_ok_and(|exists| !exists));

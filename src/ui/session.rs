@@ -49,7 +49,7 @@ pub struct Session {
     pub listed: bool,
     sidebars: HashMap<EntityId, bool>,
     pub scanning: bool,
-    pub deleting: Option<PathBuf>,
+    pub deleting: Option<(PathBuf, Cancel)>,
     pub copying: bool,
     pub stickies: Vec<(WeakEntity<Room>, AnyWindowHandle)>,
     pub main: Option<(WeakEntity<Room>, AnyWindowHandle)>,
@@ -109,11 +109,10 @@ impl Session {
         edit(&mut self.config);
         self.changed(cx);
     }
-    pub fn set_auto_save(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.update_config(|cfg| cfg.auto_save = on, cx);
-        if on {
-            self.schedule_docs(cx);
-        }
+    pub fn set_auto_save(&mut self, sticky: bool, on: bool, cx: &mut Context<Self>) {
+        let index = usize::from(sticky);
+        self.update_config(|cfg| cfg.auto_save[index] = on, cx);
+        self.schedule_docs(cx);
     }
     fn schedule_docs(&self, cx: &mut Context<Self>) {
         let docs = self.registry.values().cloned().collect::<Vec<_>>();
@@ -129,7 +128,7 @@ impl Session {
         let reorder = self.config.sort != next.sort
             || self.config.descending != next.descending
             || self.config.manual != next.manual;
-        let auto = !self.config.auto_save && next.auto_save;
+        let auto = self.config.auto_save != next.auto_save;
         if self.config.allow_remote != next.allow_remote {
             self.cache_generation += 1;
         }
@@ -428,7 +427,7 @@ impl Session {
         cx.notify();
     }
     pub fn refresh_entry(&mut self, path: &Path, cx: &mut Context<Self>) {
-        if !path.starts_with(&self.folder) {
+        if !path.starts_with(&self.folder) || !index::markdown(path) {
             return;
         }
         if self.scanning {
@@ -465,9 +464,10 @@ impl Session {
             }
             if !path.starts_with(&plan.target)
                 && let Some(doc) = weak.upgrade()
+                && (doc.read(cx).dirty || !path.starts_with(&plan.root))
                 && let Some(b) = &doc.read(cx).data
             {
-                plan.preserve_references(&b.text);
+                plan.preserve_references(path, &b.text);
             }
         }
     }
@@ -536,6 +536,8 @@ pub struct Note {
     pages: Option<file::PageMap>,
     seek_target: Option<Arc<AtomicU64>>,
     save_again: bool,
+    // A shared document can contain pending edits from both windows.
+    edited_in: [bool; 2],
     debounce: Option<Task<()>>,
 }
 impl EventEmitter<Change> for Note {}
@@ -561,6 +563,7 @@ impl Note {
             pages: None,
             seek_target: None,
             save_again: false,
+            edited_in: [false; 2],
             debounce: None,
         };
         if let Some(pos) = bookmark
@@ -680,6 +683,8 @@ impl Note {
                         s.data = Some(buffer);
                         s.slice = Some(slice);
                         s.dirty = false;
+                        s.edited_in = [false; 2];
+                        s.debounce = None;
                         cx.emit(Change::Loaded);
                     }
                     Err(e) => {
@@ -699,27 +704,43 @@ impl Note {
     pub fn changed(
         &mut self,
         source: EntityId,
+        sticky: bool,
         range: std::ops::Range<usize>,
         n: usize,
         cx: &mut Context<Self>,
     ) {
         self.pages = None;
         self.dirty = true;
+        if let Some((_, cancel)) = &self.session.read(cx).deleting {
+            index::cancel(cancel);
+        }
+        self.edited_in[usize::from(sticky)] = true;
         self.schedule(cx);
         cx.emit(Change::Edited(source, range, n));
     }
+    /// Saving writes the entire buffer. A sticky must not silently commit a
+    /// manual edit from the main window (or vice versa).
+    pub fn can_auto_save(&self, cx: &App) -> bool {
+        let enabled = self.session.read(cx).config.auto_save;
+        self.edited_in
+            .iter()
+            .zip(enabled)
+            .all(|(edited, on)| !edited || on)
+    }
     pub fn schedule(&mut self, cx: &mut Context<Self>) {
+        self.debounce = None;
         if self.dirty
+            && !self.saving
             && self.composing.is_none()
             && self.error.is_none()
-            && self.session.read(cx).config.auto_save
+            && self.can_auto_save(cx)
         {
             self.debounce = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor()
                     .timer(Duration::from_millis(900))
                     .await;
                 let _ = this.update(cx, |s, cx| {
-                    if s.session.read(cx).config.auto_save {
+                    if s.can_auto_save(cx) && s.error.is_none() && !s.saving {
                         s.save(cx)
                     }
                 });
@@ -741,6 +762,7 @@ impl Note {
             return;
         };
         let (path, text, rev) = (self.path.clone(), data.text.clone(), data.rev);
+        let origins = std::mem::take(&mut self.edited_in);
         self.saving = true;
         self.error = None;
         self.debounce = None;
@@ -764,6 +786,9 @@ impl Note {
                         } else if let Some(dir) = s.pending.take() {
                             s.load(dir, cx);
                         } else {
+                            if s.dirty {
+                                s.schedule(cx);
+                            }
                             cx.emit(Change::Saved);
                         }
                     }
@@ -772,6 +797,9 @@ impl Note {
                             &s.session.read(cx).store.root,
                             maintenance::Event::SaveFailed,
                         );
+                        for (pending, writing) in s.edited_in.iter_mut().zip(origins) {
+                            *pending |= writing;
+                        }
                         s.pending = None;
                         super::failure::show(crate::i18n::user_error(&e), cx);
                         s.error = Some(Message::from_error(&e));

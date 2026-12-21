@@ -147,7 +147,8 @@ LEAFNOTE_DATA 需要使用绝对路径	LEAFNOTE_DATA must be an absolute path.	L
 导入代码主题「{0}」？同名主题将被替换。	Import the code theme “{0}”? This replaces any theme with the same name.	コードテーマ「{0}」を読み込みますか？同名のテーマを置き換えます。
 导入提示块「{0}」？同类型样式将被替换。	Import “{0}”? This replaces the style for this callout type.	「{0}」を読み込みますか？同じ種類のコールアウトのスタイルを置き換えます。
  将允许加载网络图片。	 Remote images will be enabled.	 ネットワーク画像の読み込みが有効になります。
- 将开启自动保存。	 Autosave will be enabled.	 自動保存が有効になります。
+ 将开启主窗口自动保存。	 Auto-save will be enabled for the main window.	 メインウィンドウの自動保存が有効になります。
+ 将开启便签自动保存。	 Auto-save will be enabled for sticky notes.	 付箋の自動保存が有効になります。
  将同步到主窗口与便签。	 Changes will apply to the main window and sticky notes.	 メインウィンドウと付箋に反映されます。
  仅应用于便签。	 Applies only to sticky notes.	 付箋だけに適用されます。
  仅应用于主窗口。	 Applies only to the main window.	 メインウィンドウだけに適用されます。
