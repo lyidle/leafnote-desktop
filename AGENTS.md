@@ -2,6 +2,14 @@
 
 本目录是采用 [GNU GPL 第 3 版](LICENSE)（`GPL-3.0-only`）的独立 Rust 应用。关于页与离线声明见[许可说明](README.md#许可)。打包目标为 Windows x64、ARM64、x86 和 macOS arm64、x86_64。Windows 10 22H2 与 11 共用同一架构产物。平台范围、用户说明和构建步骤见 [README.md](README.md)。功能、源码和测试的对应关系见[源码地图](sourcemap/INDEX.md)，运行 `node sourcemap/map.mjs check` 可校验地图。上级工作区的授权与路径约定仍适用。没有提交、推送、发布、替用户启用登录项或操作其真实笔记库的默认授权。
 
+## Git 提交
+
+- 这个独立仓库采用英文 Conventional Commits，覆盖上级工作区的中文标题格式。提交、推送仍需分别取得授权。
+- 使用 `type(scope): verb + object`，`scope` 可选，填写实际模块。类型可用 `feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`。不兼容变更可在冒号前加 `!`。
+- 标题不超过 72 个字符。英文描述以小写动词原形开头，点明行为和对象，末尾不加句号。禁止 `update code`、`fix bug`、`stage code changes` 等泛化标题。示例为 `feat(editor): add Markdown editing and desktop sticky notes`。
+- 正文用英文，和标题间隔一行，说明原因、影响或取舍。关联问题和破坏性变更放在页脚，如 `Fixes #123` 或 `BREAKING CHANGE: ...`。提交前结合实际差异复核表述。
+- Git 克隆后在本仓执行 `git config --local core.hooksPath .githooks` 启用 `commit-msg` 检查。用 `node .githooks/commit-msg --self-test` 验证格式和常见占位标题规则。
+
 ## 代码入口
 
 | 位置 | 职责 |

@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Standalone Git hook. No packages or repository data are needed.
+'use strict';
+
+const { readFileSync } = require('node:fs');
+
+const header = /^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(?:\([a-z0-9]+(?:[./_-][a-z0-9]+)*\))?!?: ([a-z]+) (\S.*)$/;
+const vague = /^(?:(?:all|any|bug|code|current|initial|local|minor|misc|more|my|new|other|pending|recent|remaining|some|source|staged|temporary|the|these|uncommitted|unstaged|worktree|working) )*(?:bugs?|changes?|code|commits?|edits?|files?|fixes?|issues?|modifications?|progress|projects?|sources?|stuff|updates?|work(?: in progress)?|wip)$/i;
+
+function check(raw) {
+    // Git may append localised status comments or a verbose diff.
+    const text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+        .split(/^# -+ >8 -+$/m, 1)[0].replace(/^#.*\n?/gm, '').replace(/\n+$/, '');
+    const [title, gap, ...body] = text.split('\n');
+    const match = header.exec(title);
+    if (!match) return 'Use type(scope): verb and specific object, with an optional scope.';
+    if (title.length > 72 || title.trimEnd() !== title || /[.!?]$/.test(title))
+        return 'Use at most 72 characters and no trailing punctuation or whitespace.';
+    if (/(?!\p{Script=Latin})\p{Letter}/u.test(text))
+        return 'Write the subject, body and trailers in English.';
+    const [, , verb, object] = match;
+    // Catch common inflections without limiting projects to a verb dictionary.
+    if (/^(?:wip|tmp|temp|misc|changes|fixes|does|did|has|had|is|was|are|were|new|initial|better)$/.test(verb)
+        || (/^(?:[a-z]+(?:ed|ing)|(?:add|allow|avoid|build|change|check|enable|ensure|improve|keep|make|move|prevent|remove|replace|support|update)s)$/.test(verb)
+            && !/^(?:bleed|bring|embed|feed|ping|read|ring|seed|speed|spring|unbind)$/.test(verb)))
+        return 'Start with a lowercase base verb, such as add, fix or remove.';
+    if (vague.test(object) || /^(?:wip|todo|xxx+|temp|backup|work in progress)$/i.test(object)
+        || !/[a-z]/i.test(object) || /\s{2,}|\t/.test(title))
+        return 'Name the feature and behavior instead of a placeholder or staged changes.';
+    if (gap) return 'Leave a blank line between the subject and body.';
+    if (body.join('\n').trim().toLowerCase() === title.toLowerCase())
+        return 'Describe the reason for this change instead of repeating the title.';
+    return null;
+}
+
+if (process.argv[2] === '--self-test') {
+    const assert = require('node:assert/strict');
+    for (const message of [
+        'feat(shortcuts): clear global and local key bindings',
+        'docs: explain how to import a color theme',
+        'fix(ui): keep the window visible\n\nAvoid losing focus on the second screen.\n\nFixes #42',
+        'refactor(api)!: remove the old player endpoint\n\nBREAKING CHANGE: use the queue API.',
+        'build: embed desktop icons\r\n\r\n# ' + '\u6ce8\u91ca\r\n',
+    ]) assert.equal(check(message), null, message);
+    for (const message of [
+        'WIP', 'fix: fix bug', 'chore: stage code changes', 'chore: save current work',
+        'chore: update code', 'fix: added a button', 'fix: fixes audio output',
+        'fix: Fix the slider', 'fix: fix the slider.', 'docs: add notes\nNo gap.',
+        'docs: add notes\n\n' + '\u4e2d\u6587', 'feat(ui): add ' + 'x'.repeat(65),
+        'feat(ui): add a tray menu\n\nfeat(ui): add a tray menu',
+    ]) assert.ok(check(message), message);
+    console.log('Commit message checks passed.');
+} else {
+    const error = check(readFileSync(process.argv[2], 'utf8'));
+    if (error) {
+        console.error('Commit rejected. ' + error);
+        console.error('Example: fix(theme): reverse an unfinished transition on repeat clicks');
+        process.exitCode = 1;
+    }
+}
