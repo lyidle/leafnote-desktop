@@ -29,7 +29,7 @@
 
 The default **System** option matches the app and setup wizard to your system language. It recognizes regional variants of English, Japanese and Chinese and falls back to Simplified Chinese for other languages.
 
-Setup follows the system appearance. Choose a language beside the step heading. In the main window or a sticky note, use the language icon on the title bar or open **Settings → General → UI language**. To switch to **English** from Chinese, go to **设置 → 通用 → 界面语言**. From Japanese, go to **設定 → 一般 → 表示言語**.
+Setup follows the system appearance. Choose a language beside the step heading. In the main window or a sticky note, click the language icon in the title bar. Choosing **English** updates all open windows.
 
 Changing the language affects the interface, including all open sticky notes. Your file names, Markdown, custom labels, license text, file extensions and default apps stay the same. System dialogs follow the operating system.
 
@@ -55,9 +55,9 @@ Choose **Open current note as a sticky note** to keep a checklist on your deskto
 
 Sticky notes stay on top by default. Click the pin to change this for one note. Drag a note to the left, right or top edge of the screen and move the pointer away to collapse it into a strip. Hover over the strip to expand the note. Drag the note away from the edge to undock it.
 
-Adjust the strip in **Settings → General**. Give sticky notes their own palette or match the main window in **Settings → Theme colors**.
+Adjust the strip in **Settings → General**. In **Settings → Appearance**, **Link styles** is on by default. It synchronizes colors, text and spacing, callouts and code styles. Turn it off to edit each window style separately. **Copy to sticky note** or **Copy to main window** applies the style once. It leaves notes and opening modes unchanged. Select a preview swatch to fine-tune an individual color. You can also add or remove custom themes under **Code style**.
 
-Choose from 17 presets or create a palette from one seed color. Preview both light and dark versions before saving. Use HEX, HSB or RGB to enter the color, then adjust the tone and contrast. Save and share palettes as JSON files.
+Choose from 17 presets or create a palette from one seed color. Preview both light and dark versions before saving. Use HEX, HSB or RGB to enter the color, then adjust the tone and contrast. Export one palette or the full collection as JSON. LeafNote, Waveleaf and StackPilot can exchange palettes, including adjustments for both light and dark mode.
 
 ![A sticky note in English](en-sticky.png)
 
@@ -67,7 +67,7 @@ Browse UTF-8 files (`.md`, `.markdown`, `.mdown`, `.mkd`, `.txt`) in the sidebar
 
 - **Organize** — Switch between **Details** and **Tiles**. Choose **Custom** to reorder items by dragging. Right-click to create a folder, rename an item or copy its path.
 - **Move** — Drop an item on the center of a folder to move it inside, or on the path at the top to move it up one level. Open tabs and sticky notes follow the move. Relative links stay unchanged, so move the folder containing both notes and attachments.
-- **Copy** — Hold **Ctrl** on Windows or **Option** on macOS as you drop. Save first, since LeafNote copies the version on disk. Change drag behavior in **Settings → File handling**.
+- **Copy** — Hold **Ctrl** on Windows or **Option** on macOS as you drop. Save first, since LeafNote copies the version on disk. Choose the default action in **Settings → File handling** and set the drag modifier under **Shortcuts**.
 - **Search** — Results include matches in file names and relative paths. Select **Also search note contents** to include full text. LeafNote builds the index in the background.
 
 ## Shortcuts
@@ -78,13 +78,15 @@ Browse UTF-8 files (`.md`, `.markdown`, `.mdown`, `.mkd`, `.txt`) in the sidebar
 | Open folder | `Ctrl+Shift+O` | `Cmd+Shift+O` |
 | Search notes | `Ctrl+P` | `Cmd+P` |
 | Find in note | `Ctrl+F` | `Cmd+F` |
-| New sticky note | `Ctrl+Shift+N` | `Cmd+Shift+N` |
+| New sticky note (global) | `Ctrl+Space` | `Control+Shift+Space` |
+| Show or hide the main window (global) | `Ctrl+Shift+Z` | `Control+Shift+Z` |
+| Show or hide all sticky notes (global) | `Ctrl+Shift+A` | `Control+Shift+A` |
 | Open current note as a sticky note | `Ctrl+Shift+M` | `Cmd+Shift+M` |
 | Toggle always on top | `Ctrl+Shift+P` | `Cmd+Shift+P` |
 | Save a copy | `Ctrl+Shift+S` | `Cmd+Shift+S` |
 | Settings | `Ctrl+,` | `Cmd+,` |
 
-Search, change or reset shortcuts in **Settings → Shortcuts**. If a key combination conflicts with another command, LeafNote keeps the original shortcut.
+Global shortcuts also work in the background. Other commands apply when LeafNote has focus. Click a shortcut to record it in **Settings → Shortcuts**. Use the adjacent icons to clear or restore it. If a key combination conflicts with another command, LeafNote keeps the original shortcut. **Clear all** asks for confirmation, then removes both in-app and global bindings, including commands outside the current filter. **Restore defaults** brings them back. Both actions leave the drag modifier unchanged.
 
 ## Installation
 
@@ -97,7 +99,7 @@ On Windows, run [`.\scripts\dev.ps1`](../scripts/dev.ps1) at the repository root
 | Windows 10 22H2 and Windows 11 | x64 and ARM64, plus x86 for Windows 10 22H2 |
 | macOS 12 or later | Apple silicon (arm64) and Intel (x86_64) |
 
-- **Installer** — Run the setup executable on Windows or open `LeafNote Setup.app` on macOS. The wizard installs LeafNote for your account. Choose a parent folder for the program and another for app data. To use an existing notebook, select its folder directly. The default notebook is the `Notes` folder inside the initial data location.
+- **Installer** — Run the setup executable on Windows or open `LeafNote Setup.app` on macOS. The wizard installs LeafNote for your account. New installations include a desktop shortcut by default. Windows also adds a Start menu shortcut. You can turn either option off. On Mac the desktop shortcut is a symbolic link to the application. If you already have an item with that name, turn off the desktop shortcut and try again. Choose a parent folder for the program and another for app data. To use an existing notebook, select its folder directly. The default notebook is the `Notes` folder inside the initial data location.
 - **Portable** — Extract the portable ZIP to a writable folder and run `LeafNote.exe` or `LeafNote.app`. Keep `data/portable.flag` in place.
 
 **Keep installed and portable copies in separate folders.** To update an installed copy, open a newer installer for the same architecture and choose **Upgrade**. Your notebook, settings and login preferences stay in place. Setup blocks reinstalls of the same version, downgrades and upgrades with multiple installations detected. Extract portable updates into an empty folder.
@@ -116,7 +118,9 @@ Local Windows builds are unsigned. Mac builds use ad hoc signatures and have not
 
 ## Data safety
 
-In **Settings → Data & index**, choose **Change** beside **Current notebook** to switch folders. Under **App data and settings**, choose a parent folder for a new or empty `LeafNote Data` directory. Confirm to save your current settings there. The notebook stays where it is. Keep `profile-location.json` in the original data folder. Back up external notebooks and the active settings separately. Re-select locations when moving to a different computer.
+In **Settings → Storage & migration**, export all preferences or back up a section. The export includes preferences for both windows, paths and file association choices. Back up notes and attachments separately. The index and logs are excluded. Review paths and associations before applying them. To investigate an error, export the log before clearing it.
+
+Under **Local storage**, select a folder for **Current notebook** and apply the change. Under **App data and settings**, choose a parent folder for a new or empty `LeafNote Data` directory. Confirm to save your current settings there. The notebook stays where it is. Keep `profile-location.json` in the original data folder. Back up external notebooks and the active settings separately. Re-select locations when moving to a different computer.
 
 **Auto-save** is on by default. It writes to the original file about a second after you stop typing. If another app changes the file, choose **Save a copy** before reloading to preserve your edits.
 
@@ -129,13 +133,13 @@ In **Settings → Data & index**, choose **Change** beside **Current notebook** 
 
 ### Back up or move your notes
 
-1. Open **Settings → Data & index** to locate **Current notebook** and **App data and settings**. Save your work and close all windows, including sticky notes.
+1. Open **Settings → Storage & migration** to locate **Current notebook** and **App data and settings**. Save your work and close all windows, including sticky notes.
 2. Back up `Notes/` in the initial data folder and `settings.json` in the active settings folder. If the portable copy uses its default data folder, you can copy the whole folder. **Back up external notebooks and images separately.**
-3. When moving between computers, use the build for the destination platform. Restore the files with LeafNote closed. Reopen any external notebooks and check your notes and images before removing the originals. You can rebuild the index in **Settings → Data & index**.
+3. When moving between computers, use the build for the destination platform. Restore the files with LeafNote closed. Reopen any external notebooks and check your notes and images before removing the originals. You can rebuild the index in **Settings → Storage & migration**.
 
 Type or paste a folder path, or use the folder picker on the right. The setup completion page lets you copy each path or open the folder.
 
-The first time you close the main window, choose whether to quit or keep notes and sticky windows open in the background. Change this under **Settings → General**. Click the Windows tray icon to restore the window. Right-click it or click the Mac menu bar icon for a new sticky note, settings or quit.
+The first time you close the main window, choose whether to quit or keep notes and sticky windows open in the background. Change this under **Settings → General**. Click the Windows tray icon to restore the window. Right-click it on Windows, or click or right-click the menu bar icon on Mac. The menu lets you open LeafNote, create a sticky note, open settings or quit. Use the arrow keys to move, Enter to select and Esc to dismiss.
 
 To remove an installed copy, use **Settings → About → Uninstall wizard** or open `Uninstall.exe` on Windows or `Uninstall.app` on Mac in the installation folder. Removing program files also removes system integration. Clear the program checkbox to clean individual items. Settings, search indexes and logs are optional. Notes and attachments are always preserved.
 

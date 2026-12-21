@@ -117,9 +117,11 @@ Windows 的全量入口会生成五组发行包、源码包与校验和并自动
 
 Windows 主窗口与设置页从左到右显示图标、本地化应用名、细线和「新建便签」。图标左边距为 10，分隔线两侧各留 10 个逻辑像素。新建按钮的点击范围为 30 × 30，标题栏中部留给窗口拖动。独立便签左侧为返回和置顶，文档名居中。macOS 保留原生交通灯和居中标题。主窗口与便签的右侧都有语言、明暗和设置，Windows 另有分隔线与三个系统窗口按钮。
 
-向导跟随系统明暗。Windows 向导左侧只显示图标和本地化应用名，右侧只有三个系统窗口按钮。macOS 向导保留左侧交通灯，名称居中。窗口不显示步骤编号，语言选择在向导标题右侧，切换时同步更新系统窗口名。系统显示名、引导器错误框与标题栏只显示本地化应用名。安装包文件名保留 `Setup` 以便区分，界面正文显示安装或卸载的步骤名称。
+向导跟随系统明暗。Windows 向导左侧只显示图标和本地化应用名，右侧只有三个系统窗口按钮。macOS 向导保留左侧交通灯，名称居中。全新安装时底部显示四步进度，语言选择在向导标题右侧，切换时同步更新系统窗口名。系统显示名、引导器错误框与标题栏只显示本地化应用名。安装包文件名保留 `Setup` 以便区分，界面正文显示安装或卸载的步骤名称。
 
-「登录时启动」在通用设置与向导中共用 [startup_choices](../src/ui/chrome.rs)。三项按「关闭 / 常规 / 高优先级」排列，宽度为 50 / 72 / 104，高度 30，间隔 2，字号 13。组宽 230，切换选中项时保持不动。[布局测试](../src/ui/tests/bars.rs)覆盖 800 × 544 的最小主窗口，[向导检查](../scripts/check/smoke-setup.ps1)逐次点击并检查填色。426 宽的便签使用紧凑标题栏，设置从主窗口打开。
+「登录时启动」在常规设置与向导中共用 [startup_choices](../src/ui/chrome.rs)。三项按「关闭 / 常规 / 高优先级」排列，宽度为 50 / 72 / 104，高度 30，间隔 2，字号 13。组宽 230，切换选中项时保持不动。[布局测试](../src/ui/tests/bars.rs)覆盖 800 × 544 的最小主窗口，[向导检查](../scripts/check/smoke-setup.ps1)逐次点击并检查填色。426 宽的便签使用紧凑标题栏，设置从主窗口打开。
+
+工作区测试包含全局键冲突回滚、局部快捷键录制、代码主题和提示块的单项导入、列表拖动中断、右键菜单焦点、错误窗口复用、启动报告和配置导入。截图任务不会注册全局按键。跨程序呼出和系统快捷键占用需要在对应平台另行核对。
 
 [资源实测与条件](performance.md)记录包体、安装文件、图片与空闲窗口的对照。设置 `$env:CARGO_BUILD_JOBS = "4"` 限制并发。调试版 `--features qa` 的 `--snapshots` 与 `--snap-setup` 在隐藏窗口中点击语言菜单、验证状态并保存画面。可用 `LEAFNOTE_QA_RUN` 指定 `target/qa/` 下仅含字母、数字和连字符的隔离子目录，用 `LEAFNOTE_QA_LOCALE` 设定 `zh-CN`、`en` 或 `ja`。Windows 设置 `LEAFNOTE_QA_RELEASE_SIZE=1` 后，向导截图显示同架构已组装的应用大小，示例路径只用于展示。
 
@@ -129,8 +131,12 @@ Windows 上只做无可见窗口的检查时，先构建安装包与调试 QA，
 ./scripts/check/smoke-windows.ps1 -Arch x64 -PackageOnly
 cargo build --locked --features qa --bin leafnote
 ./scripts/check/measure-hidden.ps1
-./scripts/check/measure-hidden.ps1 -Cases long,tabs
+./scripts/check/measure-hidden.ps1 -Cases long,tabs,folded,restored,setup
 ```
+
+`folded` 和 `restored` 对隐藏便签调用窗口裁剪与展开逻辑。测试指定上边缘，不移动鼠标。两种场景都检查最后一帧的收放状态。`setup` 只绘制安装向导欢迎页的预览，不扫描安装目录或安装应用。
+
+完成 Windows 打包后，可用 `cargo test --locked --features packed-setup --bin leafnote measure_release_install -- --ignored --nocapture` 测量同架构的临时部署。测试复制主程序，写入卸载器与安装记录，在移除后检查临时笔记。测 x86 时给 Cargo 加 `--target i686-pc-windows-msvc`，在可运行 x86 程序的主机执行。ARM64 的部署测试需在能运行 ARM64 程序的主机执行。
 
 下列脚本会打开可见的原生窗口，请在专用交互桌面运行。基础测试见[项目说明](../README.md#构建与测试)。混合语法长文默认使用[嵌套样例](nesting.md)，可用 `LEAFNOTE_TEST_MARKDOWN` 指向自己的 UTF-8 样例副本。Windows 的交互检查和测量在打包后执行，使用独立测试目录。下方以 x64 为例，在可运行对应程序的机器上替换架构。
 
