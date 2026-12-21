@@ -207,9 +207,9 @@ impl Room {
             }
             self.images.update(cx, |images, cx| images.clear(cx));
         }
-        self.active = Some(k);
         self.find_open = false;
-        self.clear_find();
+        self.clear_find(cx);
+        self.active = Some(k);
         self.clock += 1;
         let tab = &mut self.tabs[k];
         tab.accessed = self.clock;
@@ -265,7 +265,7 @@ impl Room {
     fn on_document(&mut self, doc: &Entity<Note>, event: &Change, w: &mut Window, cx: &mut Cx) {
         if self.find_open && self.doc().as_ref() == Some(doc) && matches!(event, Change::Edited(..))
         {
-            self.clear_find();
+            self.preview_find(w, cx);
         }
         if matches!(event, Change::Loaded) && self.doc().as_ref() == Some(doc) {
             self.images.update(cx, |images, cx| images.clear(cx));
@@ -452,7 +452,7 @@ impl Room {
         } else if self.tabs.is_empty() {
             self.active = None;
             self.find_open = false;
-            self.clear_find();
+            self.clear_find(cx);
             if self.sticky {
                 self.closed(Closing::Window, w, cx);
                 return;

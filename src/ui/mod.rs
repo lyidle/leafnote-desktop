@@ -113,6 +113,7 @@ struct Room {
     cache_generation: u64,
     finder: Option<Entity<InputState>>,
     find_open: bool,
+    find_controls: find::Controls,
     find_status: find::Status,
     find_work: find::Work,
     notice: Option<Message>,
@@ -412,6 +413,9 @@ impl Room {
                         v.set_placeholder(i18n::tr("在笔记中查找"), w, cx)
                     });
                 }
+                if let Some(field) = &s.find_controls.replacement {
+                    field.update(cx, |v, cx| v.set_placeholder(i18n::tr("替换为"), w, cx));
+                }
                 s.notice = None;
             }
             if changed || (s.sidebar.waiting && ready) {
@@ -499,6 +503,7 @@ impl Room {
             dialog: None,
             finder: None,
             find_open: false,
+            find_controls: Default::default(),
             find_status: Default::default(),
             find_work: Default::default(),
             theme: None,

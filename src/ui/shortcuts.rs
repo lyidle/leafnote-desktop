@@ -146,9 +146,7 @@ impl Room {
             } else if self.sticky && self.sidebar.open {
                 self.toggle_sidebar(w, cx);
             } else if self.find_open {
-                self.find_open = false;
-                self.clear_find();
-                self.focus_document(w, cx);
+                self.close_find(w, cx);
             } else if let Some(input) = &self.sidebar.search
                 && input.read(cx).focus_handle(cx).is_focused(w)
             {
@@ -428,17 +426,8 @@ impl Room {
                 }
             }
             Search => self.focus_search(w, cx),
-            Find | FindNext | FindPrev if self.current().is_some() => {
-                self.find_open = true;
-                self.init_finder(w, cx);
-                if c == Find {
-                    self.finder.as_ref().unwrap().update(cx, |v, cx| {
-                        v.focus(w, cx);
-                        v.select_all(w, cx);
-                    });
-                } else {
-                    self.find(c == FindPrev, w, cx);
-                }
+            Find | Replace | FindNext | FindPrev if self.current().is_some() => {
+                self.show_find(c, w, cx)
             }
             Sidebar => self.toggle_sidebar(w, cx),
             Theme => {

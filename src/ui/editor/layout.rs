@@ -516,6 +516,20 @@ impl Layout {
             w.paint_quad(fill(mark, rgba((el.plan.ink.accent << 8) | 0x55)));
         }
         for f in &self.rows {
+            let first = el.hits.partition_point(|r| r.end <= f.start);
+            for r in el.hits[first..].iter().take_while(|r| r.start < f.end) {
+                let x = f.x(r.start);
+                let width = (f.x(r.end) - x).max(px(1.));
+                let rect = Bounds::new(origin + point(x, f.offset.y), size(width, f.height));
+                let current = el.selection.as_ref() == Some(r);
+                w.paint_quad(
+                    fill(
+                        rect,
+                        rgba((el.plan.ink.accent << 8) | if current { 0x6a } else { 0x33 }),
+                    )
+                    .corner_radii(px(2.)),
+                );
+            }
             if let Some(r) = &el.selection
                 && r.start < f.end
                 && r.end > f.start
@@ -566,6 +580,7 @@ pub struct LineElement {
     pub map: Map,
     pub caret: Option<caret::Cursor>,
     pub selection: Option<Range<usize>>,
+    pub hits: Rc<[Range<usize>]>,
     pub marked: Option<Range<usize>>,
 }
 impl Element for LineElement {

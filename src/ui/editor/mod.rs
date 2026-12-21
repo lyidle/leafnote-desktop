@@ -47,6 +47,8 @@ pub struct Editor {
     pub focus: FocusHandle,
     pub sel: Sel,
     pending_selection: Option<Sel>,
+    hits: Rc<[Range<usize>]>,
+    markers: Rc<[f32]>,
     marked: Option<Range<usize>>,
     list: scroll::DocumentList,
     map: layout::Map,
@@ -94,6 +96,11 @@ impl Editor {
             .find(|p| p.path == doc.read(cx).path && doc.read(cx).slice.is_none())
             .cloned();
         cx.subscribe_in(&doc, w, move |s, doc, event: &Change, w, cx| {
+            if matches!(event, Change::Edited(..))
+                || (matches!(event, Change::Loaded) && s.pending_selection.is_none())
+            {
+                s.clear_matches(cx);
+            }
             let data = doc.read(cx).data.as_ref();
             match event {
                 Change::Loaded => {
@@ -171,6 +178,8 @@ impl Editor {
             focus,
             sel: Sel::default(),
             pending_selection: None,
+            hits: Default::default(),
+            markers: Default::default(),
             marked: None,
             list: scroll::DocumentList::new(n),
             map: Default::default(),
@@ -336,7 +345,7 @@ impl Editor {
             self.edit(end..end, "\n", Sel::point(end + 1), false, w, cx);
         }
     }
-    fn edit(
+    pub(super) fn edit(
         &mut self,
         range: Range<usize>,
         text: &str,
@@ -519,40 +528,20 @@ impl Editor {
             self.insert(&s.replace("\r\n", "\n").replace('\r', "\n"), w, cx);
         }
     }
-    pub fn find(
-        &mut self,
-        query: &str,
-        previous: bool,
-        w: &mut Window,
-        cx: &mut Cx,
-    ) -> Option<(usize, usize)> {
-        if query.is_empty() {
-            return None;
+    pub(super) fn clear_matches(&mut self, cx: &mut Cx) {
+        if !self.hits.is_empty() || !self.markers.is_empty() {
+            self.hits = Default::default();
+            self.markers = Default::default();
+            cx.notify();
         }
-        let data = self.doc.read(cx).data.as_ref()?;
-        let r = self.sel.range();
-        let mut total = 0;
-        let mut hit = None;
-        let mut first = None;
-        let mut last = None;
-        for (index, _) in data.text.match_indices(query) {
-            total += 1;
-            first.get_or_insert((1, index));
-            last = Some((total, index));
-            if (previous && index < r.start) || (!previous && hit.is_none() && index >= r.end) {
-                hit = last;
-            }
-        }
-        let (k, at) = hit.or(if previous { last } else { first })?;
-        self.select(
-            Sel {
-                anchor: at,
-                head: at + query.len(),
-            },
-            true,
-            w,
-            cx,
-        );
-        Some((k, total))
+    }
+    pub(super) fn mark_matches(&mut self, hits: Vec<Range<usize>>, markers: Vec<f32>, cx: &mut Cx) {
+        self.hits = hits.into();
+        self.markers = markers.into();
+        cx.notify();
+    }
+    #[cfg(test)]
+    pub(in crate::ui) fn match_count(&self) -> usize {
+        self.hits.len()
     }
 }

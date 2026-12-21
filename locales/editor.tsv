@@ -1,10 +1,8 @@
 zh-CN	en	ja
 在笔记中查找	Find in note	ノート内を検索
 未找到	No matches	該当なし
-本段{0} · 保存后查全文	{0} here · Save to search all	この区間 {0} · 保存後に全文検索
 查找中…	Searching…	検索中…
 文件已改名	File renamed	ファイル名が変更されました
-查找失败 · {0}	Search failed · {0}	検索に失敗しました · {0}
 查找失败	Search failed	検索に失敗しました
 {0} / {1}	{0} / {1}	{0} / {1}
 {0}%	{0}%	{0}%
@@ -59,3 +57,17 @@ SVG 图像不完整	The SVG image is incomplete.	SVG 画像が不完全です。
 附件目录为链接，已取消保存	Saving was canceled because the attachments folder is a link.	添付ファイル用のフォルダーがリンクのため、保存をキャンセルしました。
 附件名称冲突	An attachment with this name already exists.	同じ名前の添付ファイルがすでにあります。
 无法保存图片附件	Couldn’t save the attached image.	添付画像を保存できませんでした。
+仅本段 · {0}	This section · {0}	この区間 · {0}
+正则表达式无效或过于复杂	Invalid or overly complex expression	正規表現が無効か複雑すぎます
+请使用能匹配非空内容的表达式	Use a pattern that matches non-empty text	空文字に一致しない正規表現を使用してください
+匹配或替换内容过多，请缩小范围	Too many matches or too much text. Narrow the search.	一致数または置換後の文字数が多すぎます。条件を絞ってください
+替换为	Replace with	置換後の文字列
+请在编辑或实时预览中替换	Switch to Edit or Live Preview to replace text	編集またはライブプレビューで置換してください
+已替换 {0} 处	Replaced {0} matches	{0} 件を置換しました
+查找和替换	Find and replace	検索と置換
+区分大小写	Match case	大文字と小文字を区別
+全词匹配	Match whole word	単語単位で検索
+正则表达式	Regular expression	正規表現
+替换	Replace	置換
+替换本段	Replace in section	この区間を置換
+全部替换	Replace all	すべて置換

@@ -133,7 +133,7 @@ impl Room {
             .bg(rgb(i.paper));
         area = area.child(self.toolbar(width, i, cx));
         if self.find_open {
-            area = area.child(self.finder_view(i, cx));
+            area = area.child(self.finder_view(width, i, cx));
         }
         if let Some(err) = &n.error {
             let mut warning = row()

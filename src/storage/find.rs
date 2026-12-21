@@ -1,11 +1,13 @@
 //! A per-query table of page offsets and counts. Even a search for a single
 //! common character costs one small record per page, never one per match.
+mod pattern;
 use super::{
     file::{self, Page, Stamp, Start},
     index::{Cancel, cancelled},
 };
 use crate::i18n::Message;
 use anyhow::{Context, Result, ensure};
+pub use pattern::{Invalid, Options, Query};
 use std::{
     ops::Range,
     path::{Path, PathBuf},
@@ -21,7 +23,7 @@ struct Section {
 pub struct Matches {
     pub path: PathBuf,
     pub stamp: Stamp,
-    pub query: String,
+    pub query: Query,
     pages: Vec<Section>,
     total: usize,
 }
@@ -39,14 +41,14 @@ pub struct Cursor {
     pub raw: u64,
 }
 impl Matches {
-    pub fn collect(path: &Path, stamp: Stamp, query: &str, token: &Cancel) -> Result<Self> {
+    pub fn collect(path: &Path, stamp: Stamp, query: Query, token: &Cancel) -> Result<Self> {
         let mut start = Start::default();
         let mut pages = vec![];
         let mut total = 0;
         while start.byte < stamp.len {
             ensure!(!cancelled(token), Message::new("已取消"));
-            let page = file::for_query(path, start.clone(), stamp, query)?;
-            let count = page.text.matches(query).count();
+            let page = file::for_query(path, start.clone(), stamp, &query)?;
+            let count = query.matcher.find_iter(&page.text).count();
             pages.push(Section {
                 start,
                 count,
@@ -58,10 +60,17 @@ impl Matches {
         Ok(Self {
             path: path.into(),
             stamp,
-            query: query.into(),
+            query,
             pages,
             total,
         })
+    }
+    pub fn page_marks(&self, current: u64) -> Vec<f32> {
+        self.pages
+            .iter()
+            .filter(|p| p.count != 0 && p.start.byte != current)
+            .map(|p| p.start.byte as f32 / self.stamp.len.max(1) as f32)
+            .collect()
     }
     fn read(&self, k: usize) -> Result<Page> {
         let start = self.pages[k].start.clone();
@@ -71,11 +80,11 @@ impl Matches {
             .map_or(self.stamp.len, |p| p.start.byte);
         file::read(&self.path, start, Some(end), Some(self.stamp))
     }
-    fn hit(&self, k: usize, page: Page, n: usize, at: usize) -> Hit {
+    fn hit(&self, k: usize, page: Page, n: usize, range: Range<usize>) -> Hit {
         Hit {
             page,
             trail: self.pages[..k].iter().map(|p| p.start.clone()).collect(),
-            range: at..at + self.query.len(),
+            range,
             ordinal: self.pages[k].before + n + 1,
             total: self.total,
         }
@@ -99,13 +108,18 @@ impl Matches {
                 // This occurs when a search expanded a page to keep a match whole.
                 page.slice.editor_at(&page.text, cursor.raw)
             };
-            let mut iter = page.text.match_indices(self.query.as_str()).enumerate();
+            let mut iter = self
+                .query
+                .matcher
+                .find_iter(&page.text)
+                .map(|m| m.range())
+                .enumerate();
             let hit = if prev {
-                iter.take_while(|(_, (idx, _))| *idx < split).last()
+                iter.take_while(|(_, r)| r.start < split).last()
             } else {
-                iter.find(|(_, (idx, _))| *idx >= split)
+                iter.find(|(_, r)| r.start >= split)
             };
-            if let Some((n, (at, _))) = hit {
+            if let Some((n, at)) = hit {
                 return Ok(Some(self.hit(here, page, n, at)));
             }
         }
@@ -121,12 +135,13 @@ impl Matches {
             }
             let page = self.read(k)?;
             let n = if prev { hits - 1 } else { 0 };
-            let at = page
-                .text
-                .match_indices(self.query.as_str())
+            let at = self
+                .query
+                .matcher
+                .find_iter(&page.text)
                 .nth(n)
                 .with_context(|| Message::new("笔记已更改，请重新查找"))?
-                .0;
+                .range();
             return Ok(Some(self.hit(k, page, n, at)));
         }
         Ok(None)
@@ -148,7 +163,12 @@ mod tests {
         source.push_str(&"🍂".repeat(file::PAGE_BYTES / 2));
         source.push_str("\r\n枫叶\r\n```\r\n");
         std::fs::write(&path, &source)?;
-        let data = Matches::collect(&path, Stamp::read(&path)?, "枫叶", &Cancel::default())?;
+        let data = Matches::collect(
+            &path,
+            Stamp::read(&path)?,
+            Query::new("枫叶", Options::default()).unwrap(),
+            &Cancel::default(),
+        )?;
         assert_eq!(data.total, 2);
         let point = |hit: &Hit, at| Cursor {
             page: hit.page.slice.start.byte,
@@ -196,7 +216,12 @@ mod tests {
         let tmp = tempfile::tempdir()?;
         let path = tmp.path().join("repeat.md");
         std::fs::write(&path, "a".repeat(file::PAGE_BYTES * 5))?;
-        let matches = Matches::collect(&path, Stamp::read(&path)?, "a", &Cancel::default())?;
+        let matches = Matches::collect(
+            &path,
+            Stamp::read(&path)?,
+            Query::new("a", Options::default()).unwrap(),
+            &Cancel::default(),
+        )?;
         assert_eq!(matches.total, file::PAGE_BYTES * 5);
         assert_eq!(matches.pages.len(), 5);
         Ok(())

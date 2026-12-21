@@ -1337,3 +1337,84 @@ fn index_policy_and_cache_cleanup_do_not_remove_preferences_or_sources(cx: &mut 
     assert!(!d.get(|s, cx| s.book.read(cx).indexed));
     assert_eq!(fs::read_to_string(path).unwrap(), "文字保留");
 }
+
+#[gpui_kit::test]
+fn replace_uses_the_live_selection_and_one_undo_step(cx: &mut TestAppContext) {
+    let mut d = Desk::new(cx, false);
+    d.click("welcome-create");
+    d.write("Rain 51 rain 63 raining");
+    d.act(|s, w, cx| {
+        s.current().unwrap().editor.update(cx, |e, cx| {
+            e.restore(crate::markdown::buffer::Sel { anchor: 0, head: 4 }, w, cx)
+        })
+    });
+    d.key("ctrl-h");
+    assert_eq!(
+        d.get(|s, cx| s.finder.as_ref().unwrap().read(cx).value().to_string()),
+        "Rain"
+    );
+    d.click("find-word");
+    d.window
+        .executor()
+        .advance_clock(std::time::Duration::from_millis(150));
+    d.draw();
+    assert_eq!(
+        d.get(|s, cx| s.current().unwrap().editor.read(cx).match_count()),
+        2
+    );
+    d.act(|s, w, cx| {
+        s.find_controls
+            .replacement
+            .as_ref()
+            .unwrap()
+            .update(cx, |v, cx| v.set_value("Cloud", w, cx))
+    });
+    d.click("replace-all");
+    assert_eq!(d.text(), "Cloud 51 Cloud 63 raining");
+    d.click("find-close");
+    assert_eq!(
+        d.get(|s, cx| s.current().unwrap().editor.read(cx).match_count()),
+        0
+    );
+    d.key("ctrl-z");
+    assert_eq!(d.text(), "Rain 51 rain 63 raining");
+    assert!(
+        fs::read(d.get(|s, _| s.current_path().unwrap()))
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[gpui_kit::test]
+fn invalid_expression_stays_inline_without_mutating_the_sticky(cx: &mut TestAppContext) {
+    let mut d = Desk::sized(cx, true, 426., 286.);
+    d.write("May 2");
+    d.key("ctrl-h");
+    d.click("find-pattern");
+    d.act(|s, w, cx| {
+        s.finder
+            .as_ref()
+            .unwrap()
+            .update(cx, |v, cx| v.set_value("[", w, cx))
+    });
+    d.click("replace-all");
+    assert_eq!(d.text(), "May 2");
+    assert!(d.get(
+        |s, _| matches!(s.find_status, super::find::Status::Invalid(_)) && s.dialog.is_none()
+    ));
+    assert!(d.bounds("find-close").right() <= px(426.));
+    d.act(|s, w, cx| {
+        s.finder
+            .as_ref()
+            .unwrap()
+            .update(cx, |v, cx| v.set_value(r"May (\d)", w, cx));
+        s.find_controls
+            .replacement
+            .as_ref()
+            .unwrap()
+            .update(cx, |v, cx| v.set_value("$1 May", w, cx));
+    });
+    d.click("find-next");
+    d.click("replace-one");
+    assert_eq!(d.text(), "2 May");
+}

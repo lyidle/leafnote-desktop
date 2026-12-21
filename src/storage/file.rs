@@ -163,23 +163,24 @@ fn chunk_end(bytes: &[u8]) -> usize {
 /// An explicit end is used for returning to a previously visited (and possibly
 /// edited) page. Recomputing a different break there could skip or repeat text.
 pub fn read(path: &Path, start: Start, end: Option<u64>, expected: Option<Stamp>) -> Result<Page> {
-    read_inner(path, start, end, expected, "")
+    read_inner(path, start, end, expected, None)
 }
 /// Give a single-line find match straddling a hard page break one complete
 /// home. Regular reads retain their usual page size and do no extra work.
-pub(super) fn for_query(path: &Path, start: Start, stamp: Stamp, query: &str) -> Result<Page> {
-    ensure!(
-        query.len() <= 8192 && !query.contains(['\n', '\r']) && !query.is_empty(),
-        Message::new("请输入 8 KiB 以内的单行关键词")
-    );
-    read_inner(path, start, None, Some(stamp), query)
+pub(super) fn for_query(
+    path: &Path,
+    start: Start,
+    stamp: Stamp,
+    query: &super::find::Query,
+) -> Result<Page> {
+    read_inner(path, start, None, Some(stamp), Some(query))
 }
 fn read_inner(
     path: &Path,
     start: Start,
     end: Option<u64>,
     expected: Option<Stamp>,
-    query: &str,
+    query: Option<&super::find::Query>,
 ) -> Result<Page> {
     let stamp = Stamp::read(path)?;
     ensure!(expected.is_none_or(|v| v == stamp), Message::new(CHANGED));
@@ -194,24 +195,24 @@ fn read_inner(
     let bytes_to_read = if end.is_some() {
         stop - start.byte
     } else {
-        (stop - start.byte).min((PAGE_BYTES + query.len().max(1)) as u64)
+        (stop - start.byte).min((PAGE_BYTES + query.map_or(1, |q| q.text.len() * 4)) as u64)
     };
     let mut raw = vec![0; usize::try_from(bytes_to_read)?];
     file.read_exact(&mut raw)?;
     if end.is_none() && raw.len() > PAGE_BYTES {
         let mut n = chunk_end(&raw);
-        if !query.is_empty() && raw[n - 1] != b'\n' {
+        if let Some(query) = query
+            && raw[n - 1] != b'\n'
+        {
             let valid = match std::str::from_utf8(&raw) {
                 Ok(v) => v,
                 Err(e) if e.error_len().is_none() => std::str::from_utf8(&raw[..e.valid_up_to()])?,
                 Err(e) => return Err(e.into()),
             };
-            if let Some((at, _)) = valid
-                .match_indices(query)
-                .find(|(at, _)| at + query.len() > n)
-                && at < n
+            if let Some(hit) = query.matcher.find_iter(valid).find(|m| m.end() > n)
+                && hit.start() < n
             {
-                n = at + query.len();
+                n = hit.end();
             }
         }
         raw.truncate(n);

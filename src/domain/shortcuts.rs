@@ -21,6 +21,7 @@ macro_rules! commands {
                         Cmd::ALL.iter().map(|&cmd| {
                             let key = cmd.original_key();
                             if cmd == Cmd::Redo { "Cmd + Shift + Z".into() }
+                            else if cmd == Cmd::Replace { "Cmd + Option + F".into() }
                             else if cmd == Cmd::NewSticky { "Ctrl + Shift + Space".into() }
                             else if cmd.global() { key.to_owned() }
                             else if cmd == Cmd::DeleteItem { "Cmd + Backspace".into() }
@@ -54,6 +55,7 @@ commands! {
     Main, "便签","显示主窗口","Ctrl + Shift + H";
     Search, "工作区","搜索笔记","Ctrl + P";
     Find, "工作区","在文内查找","Ctrl + F";
+    Replace, "工作区","查找和替换","Ctrl + H";
     FindNext, "工作区","下一处匹配","F3";
     FindPrev, "工作区","上一处匹配","Shift + F3";
     Sidebar, "工作区","展开或收起侧栏","Ctrl + Shift + B";

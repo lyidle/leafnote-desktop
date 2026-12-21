@@ -206,39 +206,137 @@ impl Room {
         }
         tools.child(grow()).child(self.modes(mode_width, i, cx))
     }
-    pub(super) fn finder_view(&self, i: Ink, cx: &Cx) -> Div {
+    pub(super) fn finder_view(&self, width: f32, i: Ink, cx: &Cx) -> Div {
         let status: SharedString = self.find_status.text().into();
-        row()
-            .px(px(12.))
-            .h(px(45.))
-            .gap(px(5.))
-            .border_b_1()
-            .border_color(rgb(i.border))
+        let invalid = matches!(
+            self.find_status,
+            find::Status::Invalid(_) | find::Status::Failed
+        );
+        let compact = width < 535.;
+        let opts = self.find_controls.options;
+        let expanded = self.find_controls.expanded;
+        let current = self.doc();
+        let partial =
+            current.is_some_and(|n| n.read(cx).slice.as_ref().is_some_and(|sl| sl.partial()));
+        let mut top = row()
+            .h(px(39.))
+            .gap(px(3.))
             .child(
-                grow().child(
-                    crate::ui::popup::field(self.finder.as_ref().expect("open finder"))
-                        .appearance(false),
-                ),
+                tool(
+                    "replace-toggle",
+                    if expanded {
+                        "chevron-down"
+                    } else {
+                        "chevron-right"
+                    },
+                    self.hint(Cmd::Replace, cx),
+                    i,
+                )
+                .on_click(cx.listener(|s, _, _, cx| {
+                    s.find_controls.expanded = !s.find_controls.expanded;
+                    cx.notify()
+                })),
             )
             .child(
-                label(status.clone(), 14., i.sub)
-                    .max_w(relative(0.45))
-                    .truncate()
-                    .id("find-status")
-                    .menu_hint({
-                        move |w, cx| component::tooltip::Tooltip::new(status.clone()).build(w, cx)
-                    }),
+                grow()
+                    .rounded(px(6.))
+                    .border_1()
+                    .border_color(rgb(if invalid { i.danger() } else { i.border }))
+                    .child(
+                        crate::ui::popup::field(self.finder.as_ref().unwrap())
+                            .appearance(false)
+                            .bordered(false),
+                    ),
+            );
+        for (id, title, hint, selected) in [
+            ("find-case", "Aa", tr("区分大小写"), opts.case),
+            ("find-word", "W", tr("全词匹配"), opts.word),
+            ("find-pattern", ".*", tr("正则表达式"), opts.regex),
+        ] {
+            top = top.child(
+                hit(id, i)
+                    .size(px(28.))
+                    .aria_label(hint)
+                    .bg(rgb(if selected { i.tint } else { i.paper }))
+                    .hover(move |s| s.bg(rgb(i.hover())))
+                    .child(strong(
+                        title,
+                        14.,
+                        if selected { i.highlight() } else { i.sub },
+                    ))
+                    .menu_hint(move |w, cx| component::tooltip::Tooltip::new(hint).build(w, cx))
+                    .on_click(cx.listener(move |s, _, w, cx| {
+                        let opts = &mut s.find_controls.options;
+                        match id {
+                            "find-case" => opts.case = !opts.case,
+                            "find-word" => opts.word = !opts.word,
+                            _ => opts.regex = !opts.regex,
+                        }
+                        s.preview_find(w, cx)
+                    })),
+            );
+        }
+        let info = || {
+            label(
+                status.clone(),
+                13.,
+                if invalid { i.danger() } else { i.sub },
             )
+            .truncate()
+            .id("find-status")
+        };
+        if !compact && !invalid {
+            top = top.child(info().max_w(px(176.)));
+        }
+        top = top
             .child(self.command_button("find-prev", "chevron-up", Cmd::FindPrev, i, cx))
             .child(self.command_button("find-next", "chevron-down", Cmd::FindNext, i, cx))
             .child(
-                tool("find-close", "x", tr("关闭查找"), i).on_click(cx.listener(|s, _, w, cx| {
-                    s.find_open = false;
-                    s.clear_find();
-                    s.focus_document(w, cx);
-                    cx.notify();
-                })),
-            )
+                tool("find-close", "x", tr("关闭查找"), i)
+                    .on_click(cx.listener(|s, _, w, cx| s.close_find(w, cx))),
+            );
+        let mut bar = col()
+            .flex_shrink_0()
+            .w_full()
+            .px(px(9.))
+            .py(px(3.))
+            .gap(px(3.))
+            .border_b_1()
+            .border_color(rgb(i.border))
+            .child(top);
+        if (compact || invalid) && !status.is_empty() {
+            bar = bar.child(row().pl(px(34.)).child(info()));
+        }
+        if expanded {
+            bar = bar.child(
+                row()
+                    .pl(px(33.))
+                    .gap(px(6.))
+                    .pb(px(3.))
+                    .child(grow().child(crate::ui::popup::field(
+                        self.find_controls.replacement.as_ref().unwrap(),
+                    )))
+                    .child(
+                        button("replace-one", tr("替换"), "", i, false)
+                            .on_click(cx.listener(|s, _, w, cx| s.replace_matches(false, w, cx))),
+                    )
+                    .child(
+                        button(
+                            "replace-all",
+                            if partial {
+                                tr("替换本段")
+                            } else {
+                                tr("全部替换")
+                            },
+                            "",
+                            i,
+                            true,
+                        )
+                        .on_click(cx.listener(|s, _, w, cx| s.replace_matches(true, w, cx))),
+                    ),
+            );
+        }
+        bar
     }
     pub(super) fn status_bar(&self, live: &Live, width: f32, i: Ink, cx: &Cx) -> Div {
         let n = live.doc.read(cx);

@@ -47,6 +47,7 @@ impl Editor {
                 steady: self.dragging || doc.composing.is_some(),
             }),
             selection: (!self.sel.range().is_empty()).then(|| self.sel.range()),
+            hits: self.hits.clone(),
             marked: self.marked.clone(),
         };
         if embeds.is_empty() {
@@ -173,6 +174,34 @@ impl Render for Editor {
             )
         } else {
             raw
+        };
+        let raw = if self.markers.is_empty() {
+            raw
+        } else {
+            let ticks = self.markers.clone();
+            raw.child(
+                canvas(
+                    |_, _, _| {},
+                    move |b, _, w, _| {
+                        let mut last = b.top() - px(3.);
+                        for &pct in ticks.iter() {
+                            let y = b.top() + (b.size.height - px(2.)) * pct;
+                            if y - last < px(2.) {
+                                continue;
+                            }
+                            last = y;
+                            let bounds =
+                                Bounds::new(point(b.left(), y), size(b.size.width, px(2.)));
+                            w.paint_quad(fill(bounds, rgba((ink.accent << 8) | 0xcf)));
+                        }
+                    },
+                )
+                .absolute()
+                .right(px(RAIL))
+                .top_0()
+                .bottom_0()
+                .w(px(4.)),
+            )
         };
         let raw = with_bar(raw, "markdown-scroll", &self.list, ink);
         raw.on_mouse_down(MouseButton::Right, move |event, w, cx| {
