@@ -92,7 +92,7 @@ Global shortcuts also work in the background. Other commands apply when LeafNote
 
 LeafNote is preparing for its first release. Local builds are in `dist/` alongside `LeafNote-Source.zip` and `SHA256SUMS.txt`. The [build and packaging guide](build.md) is in Chinese.
 
-On Windows, run [`.\scripts\dev.ps1`](../scripts/dev.ps1) at the repository root to open an existing build. Add `-Sticky` for a sticky note. On a fresh checkout or after editing the source, close the development windows and run `.\scripts\dev.ps1 -Build`. Development data stays in `local/dev-data` by default.
+On Windows, run [`.\scripts\dev.ps1`](../scripts/dev.ps1) at the repository root. The script builds the current source incrementally and opens LeafNote. Add `-Sticky` for a sticky note. Close the development windows before rebuilding. Normal launches keep local settings. Packaging clears `dist/` and `local/dev-data/`, including any notes stored there.
 
 | Platform | Build targets |
 | --- | --- |

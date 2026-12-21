@@ -9,15 +9,15 @@
 在 Windows PowerShell 5.1 或 PowerShell 7 里，从项目根目录任选一条命令。如果已在 `scripts` 目录，把 `.\scripts\dev.ps1` 简写为 `.\dev.ps1`。
 
 ```powershell
-.\scripts\dev.ps1                 # 直接打开，跳过编译
-.\scripts\dev.ps1 -Sticky         # 打开便签
-.\scripts\dev.ps1 -Build          # 按当前源码编译后打开
-.\scripts\dev.ps1 -Build -Sticky  # 编译后打开便签
+.\scripts\dev.ps1                # 编译最新源码并打开主窗口
+.\scripts\dev.ps1 -Sticky        # 编译后打开便签
+.\scripts\dev.ps1 -WhatIf        # 预览编译命令及数据目录
+.\scripts\dev.ps1 -Build:$false  # 直接运行上次编译的开发版
 ```
 
-[开发脚本](../scripts/dev.ps1)优先使用 `target/debug` 下的开发版。Windows 上若开发版不存在，查找本机架构的 `target/<Rust 目标>/package/leafnote.exe`。找不到程序时提示使用 `-Build`。加上 `-WhatIf` 可以查看将执行的操作。
+修改源码后先退出开发版主窗口和便签，再运行[开发脚本](../scripts/dev.ps1)。Cargo 会复用已编译的依赖。脚本只启动 `target/debug/` 里的开发版，编译失败时会停止。默认数据目录为 `local/dev-data/`，可通过 `LEAFNOTE_DATA` 指定独立绝对路径。
 
-脚本使用 `local/dev-data`，也可通过 `LEAFNOTE_DATA` 指定绝对路径。修改源码后，先退出开发环境里的主窗口和便签，再用 `-Build` 让 Cargo 复用已有依赖并编译改动。清理 `target/debug` 后需要重编依赖。macOS 和 Windows 均可用 `cargo run --locked` 从源码启动。
+**打包前请退出开发版。** `scripts/package/` 下的 `all.ps1`、`windows.ps1` 和 `macos.ps1` 会先清空本仓的 `dist/` 和 `local/dev-data/`，包含其中的测试笔记与设置。多架构用 `all.ps1` 一次构建，整批只清理一次。可以用 `./scripts/lib/reset-package.ps1 -WhatIf` 查看范围。日常开发启动、`-Lint`、源码归档与验包均保留这些目录。
 
 ## 脚本目录
 
@@ -102,7 +102,7 @@ pwsh -NoProfile -File scripts/package/macos.ps1
 
 ## 全套构建、校验和源码
 
-Windows 的全量入口会生成五组发行包、源码包与校验和并自动复验。也可用 `-WindowsOnly` 或 `-MacOnly` 选择平台，单平台构建保留原总清单。校验会对比构建目录与成品，请等验证完成再清理缓存。
+Windows 的全量入口会生成五组发行包、源码包与校验和并自动复验。也可用 `-WindowsOnly` 或 `-MacOnly` 选择平台，单平台构建只输出本批产物。校验会对比构建目录与成品，请等验证完成再清理缓存。
 
 ```powershell
 ./scripts/package/all.ps1

@@ -1,11 +1,14 @@
 #Requires -Version 7.4
 [CmdletBinding()]
-param([ValidateSet('x64','arm64','x86')][string]$Arch = 'x64')
+param([ValidateSet('x64','arm64','x86')][string]$Arch = 'x64', [Parameter(DontShow)][switch]$InBatch)
 . "$PSScriptRoot/../lib/windows-tools.ps1"
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $ErrorActionPreference = 'Stop'
+if (!$IsWindows) { throw 'Windows x64 with Rust MSVC required' }
+$Arch = $Arch.ToLowerInvariant()
 $source = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
+if (!$InBatch) { & "$PSScriptRoot/../lib/reset-package.ps1" }
 function New-LeafNotePortable([string]$Binary,[string]$ZipFile) {
     # Both entries are whitelisted. Never package an existing data directory.
     $zip = [IO.Compression.ZipFile]::Open($ZipFile, [IO.Compression.ZipArchiveMode]::Create)

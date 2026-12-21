@@ -202,17 +202,17 @@
 
 | 用途 | 命令 |
 | --- | --- |
-| 打开已有程序，跳过编译 | `.\scripts\dev.ps1` |
+| 按当前源码增量编译并打开主窗口 | `.\scripts\dev.ps1` |
 | 直接打开便签 | `.\scripts\dev.ps1 -Sticky` |
-| 首次从源码启动或查看改动 | `.\scripts\dev.ps1 -Build` |
+| 只查看将运行的命令和数据目录 | `.\scripts\dev.ps1 -WhatIf` |
 
-快速启动不会检查源码变化。修改代码后先退出已打开的开发窗口，再用 `-Build`。保留 `target/debug` 可以复用编译结果。开发数据默认放在 `local/dev-data`，与便携版分开。
+修改代码后先退出已打开的开发窗口，再运行同一条命令。Cargo 会复用 `target/debug/` 下的构建结果。日常启动保留开发数据。**打包会清空本仓的 `dist/` 和 `local/dev-data/`，包括后者中的测试笔记。** 请把需要保留的笔记放在这些目录以外。
 
 使用 Rust 2024 edition 和锁定的依赖。Windows 需要 MSVC C++ 工具链、相应架构的库和 Windows SDK，Mac 原生构建需 Xcode。打包和资源校验用 Node.js 标准库。打包和验收脚本使用 PowerShell 7.4 及以上。以下命令从项目根目录运行。
 
 ```powershell
 $env:CARGO_BUILD_JOBS = "4"
-./scripts/dev.ps1 -Build
+./scripts/dev.ps1
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked

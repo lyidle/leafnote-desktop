@@ -10,6 +10,11 @@
 - 正文用英文，和标题间隔一行，说明原因、影响或取舍。关联问题和破坏性变更放在页脚，如 `Fixes #123` 或 `BREAKING CHANGE: ...`。提交前结合实际差异复核表述。
 - Git 克隆后在本仓执行 `git config --local core.hooksPath .githooks` 启用 `commit-msg` 检查。用 `node .githooks/commit-msg --self-test` 验证格式和常见占位标题规则。
 
+## 开发预览与打包
+
+- 在仓库根目录运行 [`.\scripts\dev.ps1`](scripts/dev.ps1)。默认增量编译当前源码并启动 `target/debug/` 下的程序，日常重启保留开发数据。打包完成后，用这个入口复查启动，并用 `-Sticky` 检查便签。
+- `scripts/package/` 下的 `all.ps1`、`windows.ps1` 和 `macos.ps1` 每批打包前清空本仓的 `dist/` 和 `local/dev-data/`，目录内的测试笔记和设置一并清除。多架构用 `all.ps1` 一次构建，成品直接放在 `dist/`。仅归档源码或验包不清理。遇到占用或链接应停止，不跟随配置指向的外部目录，不动安装实例。
+
 ## 代码入口
 
 | 位置 | 职责 |
@@ -28,7 +33,7 @@
 | `src/platform/`、`src/ui/docking.rs` | 置顶、屏幕工作区和边条形状、贴边触发、定位文件、登录启动和第三方声明。`src/ui/docking/grip.rs` 统一绘制收起、过渡和设置预览中的边条，`src/ui/qa/edges.rs` 在隐藏窗口核对底色和短线 |
 | `src/platform/associations/`、`src/ui/settings/associations.rs` | 系统默认程序检测、保存、返回窗口时复核及候选项清理，详见[文件关联](README.md#登录启动与文件关联) |
 | `src/installer/`、`build.rs` | 安装与卸载向导、落盘与回滚、引导程序和图标资源。`integration.rs` 处理目标程序的笔记库、语言、登录启动与关联选项，`mac_entry.rs` 是 macOS 向导入口 |
-| [scripts/dev.ps1](scripts/dev.ps1) | 快速启动已有程序。`-Sticky` 打开便签，`-Build` 编译当前源码后启动，`-WhatIf` 查看命令。默认使用 `local/dev-data` |
+| [scripts/dev.ps1](scripts/dev.ps1) | 默认编译并启动当前源码。`-Sticky` 打开便签，`-WhatIf` 预览计划。默认使用 `local/dev-data` |
 | [scripts/package/](scripts/package/)、[scripts/check/](scripts/check/)、[scripts/lib/](scripts/lib/) | 打包与产物校验、运行检查与测量、共用工具，见[脚本目录](docs/build.md#脚本目录) |
 
 ## 维护要点

@@ -1,10 +1,11 @@
 #Requires -Version 7.4
 [CmdletBinding()]
-param([ValidateSet('arm64','x86_64')][string]$Arch, [switch]$Lint)
+param([ValidateSet('arm64','x86_64')][string]$Arch, [switch]$Lint, [Parameter(DontShow)][switch]$InBatch)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").ProviderPath
 if ($IsWindows) {
     if (!$Arch) { $Arch = 'arm64' }
+    if (!$InBatch -and !$Lint) { & "$PSScriptRoot/../lib/reset-package.ps1" }
     $options = @()
     if ($Lint) { $options += '-Lint' }
     # Keep the cross compiler environment inside the child.
@@ -29,6 +30,7 @@ try {
             else { throw 'Unsupported Rust host' }
     }
     $triple = if ($Arch -eq 'arm64') { 'aarch64-apple-darwin' } else { 'x86_64-apple-darwin' }
+    if (!$InBatch -and !$Lint) { & "$PSScriptRoot/../lib/reset-package.ps1" }
     $env:LEAFNOTE_MAC_ARCH = $Arch
     $env:MACOSX_DEPLOYMENT_TARGET = '12.0'
     $env:CARGO_TARGET_DIR = Join-Path $root 'target'
