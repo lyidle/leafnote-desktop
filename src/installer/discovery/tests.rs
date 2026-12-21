@@ -20,6 +20,8 @@ fn sandbox() -> Result<(tempfile::TempDir, PathBuf)> {
 
 fn receipt(dir: &Path) -> Receipt {
     Receipt {
+        #[cfg(target_os = "macos")]
+        desktop_id: None,
         app: "dev.leafnote.desktop".into(),
         version: VERSION.into(),
         spec: Install {

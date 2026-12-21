@@ -7,6 +7,8 @@ mod files;
 mod integration;
 #[cfg(any(target_os = "macos", test))]
 mod mac_bundle;
+#[cfg(any(target_os = "macos", test))]
+mod mac_desktop;
 mod maintenance;
 pub(crate) mod running;
 #[cfg(windows)]
@@ -37,6 +39,8 @@ pub struct Install {
 }
 #[derive(Serialize, Deserialize, Debug, Eq, PartialEq)]
 struct Receipt {
+    #[cfg(target_os = "macos")]
+    desktop_id: Option<mac_desktop::LinkId>,
     app: String,
     #[cfg(windows)]
     shortcut_name: String,
@@ -95,7 +99,7 @@ impl Install {
         Ok(Self {
             dir,
             data: None,
-            desktop: cfg!(windows),
+            desktop: true,
             menu: cfg!(windows),
         })
     }
@@ -187,9 +191,9 @@ pub(crate) fn installed_data(home: &Path) -> Result<PathBuf> {
 mod tests {
     use super::*;
     #[test]
-    fn new_install_defaults_to_both_windows_shortcuts() -> Result<()> {
+    fn new_install_defaults_to_desktop_and_windows_start_menu() -> Result<()> {
         let spec = Install::suggested()?;
-        assert_eq!((spec.desktop, spec.menu), (cfg!(windows), cfg!(windows)));
+        assert_eq!((spec.desktop, spec.menu), (true, cfg!(windows)));
         Ok(())
     }
 

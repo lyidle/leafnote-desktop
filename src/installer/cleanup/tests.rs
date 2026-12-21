@@ -12,6 +12,8 @@ fn fixture() -> Result<(tempfile::TempDir, Install, PathBuf)> {
     };
     fs::create_dir_all(&spec.dir)?;
     let receipt = Receipt {
+        #[cfg(target_os = "macos")]
+        desktop_id: None,
         app: "dev.leafnote.desktop".to_owned(),
         version: VERSION.into(),
         spec: spec.clone(),

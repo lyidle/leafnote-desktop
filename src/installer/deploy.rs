@@ -97,6 +97,8 @@ fn payload(spec: Install, source: &Path, tmp: &Path) -> Result<Receipt> {
     #[cfg(target_os = "macos")]
     let sha256 = mac_bundle::Snapshot::read(tmp, tr("安装副本签名校验失败"))?.sha256;
     Ok(Receipt {
+        #[cfg(target_os = "macos")]
+        desktop_id: None,
         app: "dev.leafnote.desktop".into(),
         #[cfg(windows)]
         shortcut_name: tr(crate::ui::NAME).into(),
@@ -144,6 +146,25 @@ fn stage(mut spec: Install, source: &Path) -> Result<Receipt> {
         .tempdir_in(&parent)?;
     let tmp = scratch.path();
     let receipt = payload(spec, source, tmp)?;
+    #[cfg(target_os = "macos")]
+    let (receipt, link) = {
+        let link = receipt
+            .spec
+            .desktop
+            .then(|| mac_desktop::prepare(&receipt.spec.dir))
+            .transpose()
+            .context(tr(
+                "无法创建桌面快捷方式。请检查桌面权限和同名项目，或关闭选项后重试。",
+            ))?;
+        let desktop_id = link.as_ref().map(|entry| entry.id);
+        (
+            Receipt {
+                desktop_id,
+                ..receipt
+            },
+            link,
+        )
+    };
     write_receipt(tmp, &receipt)?;
     ensure!(
         !receipt.spec.dir.try_exists()? && receipt.spec.dir.parent() == Some(&parent),
@@ -152,6 +173,10 @@ fn stage(mut spec: Install, source: &Path) -> Result<Receipt> {
     );
     fs::rename(tmp, &receipt.spec.dir).context(tr("无法写入程序目录"))?;
     let _ = scratch.keep();
+    #[cfg(target_os = "macos")]
+    if let Some(link) = link {
+        link.commit();
+    }
     Ok(receipt)
 }
 
@@ -273,6 +298,12 @@ fn remove_bundles(dir: &Path, expected: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
+fn remove_desktop(r: &Receipt) -> Result<()> {
+    mac_desktop::remove(&r.spec.dir, r.desktop_id)
+        .context(tr("无法移除桌面快捷方式。请检查桌面权限后重试。"))
+}
+
 fn remove_checked(r: &Receipt) -> Result<()> {
     let dir = &r.spec.dir;
     #[cfg(windows)]
@@ -284,6 +315,7 @@ fn remove_checked(r: &Receipt) -> Result<()> {
     #[cfg(target_os = "macos")]
     {
         check_receipt(r)?;
+        remove_desktop(r)?;
         remove_bundles(dir, &r.sha256)?;
     }
     fs::remove_file(dir.join(RECEIPT))?;
@@ -354,7 +386,12 @@ pub(super) async fn uninstall(
             #[cfg(windows)]
             windows::unregister(&receipt)?;
             #[cfg(target_os = "macos")]
-            remove_login(&executable(&receipt.spec.dir))?;
+            {
+                if !selection.program {
+                    remove_desktop(&receipt)?;
+                }
+                remove_login(&executable(&receipt.spec.dir))?;
+            }
         }
         plan.apply(&receipt.spec)?;
         if selection.program {

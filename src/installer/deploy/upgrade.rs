@@ -147,6 +147,11 @@ fn upgrade_with<C: FnOnce() -> Result<()>>(
             shortcut_name: old.shortcut_name.clone(),
             ..next
         };
+        #[cfg(target_os = "macos")]
+        let next = Receipt {
+            desktop_id: old.desktop_id,
+            ..next
+        };
         write_receipt(&stage.dir, &next)?;
         Ok(next)
     });

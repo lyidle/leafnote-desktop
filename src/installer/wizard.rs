@@ -311,7 +311,7 @@ pub fn show(remove: bool) -> Result<()> {
                                     s.step = Step::Options;
                                     cx.notify();
                                 } else if name == "options" {
-                                    assert_eq!(s.spec.desktop, cfg!(windows));
+                                    assert!(s.spec.desktop);
                                     assert_eq!(s.spec.menu, cfg!(windows));
                                     s.step = Step::Integration;
                                     cx.notify();
@@ -406,37 +406,32 @@ impl Wizard {
             .child(self.path(Library, i, cx))
             .child(self.path(Data, i, cx))
             .child(div().w_full().h(px(1.)).bg(rgb(i.border)));
-        if cfg!(windows) {
-            let mut items = row().gap(px(22.));
-            for (desktop, name, on) in [
-                (true, tr("桌面快捷方式"), self.spec.desktop),
-                (false, tr("开始菜单"), self.spec.menu),
-            ] {
-                items = items.child(
-                    hit(format!("shortcut-{desktop}"), i)
-                        .px(px(4.))
-                        .h(px(31.))
-                        .gap(px(8.))
-                        .child(switch(on, i))
-                        .child(label(name, 15., i.text))
-                        .on_click(cx.listener(move |s, _, _, cx| {
-                            if desktop {
-                                s.spec.desktop = !s.spec.desktop;
-                            } else {
-                                s.spec.menu = !s.spec.menu;
-                            }
-                            cx.notify();
-                        })),
-                );
+        let mut items = row().gap(px(22.));
+        for (desktop, name, on) in [
+            (true, tr("桌面快捷方式"), self.spec.desktop),
+            (false, tr("开始菜单"), self.spec.menu),
+        ] {
+            if !desktop && !cfg!(windows) {
+                continue;
             }
-            card = card.child(items);
-        } else {
-            card = card.child(label(
-                tr("只安装当前用户的应用。下一步可选择登录启动和文件关联。"),
-                14.,
-                i.sub,
-            ));
+            items = items.child(
+                hit(format!("shortcut-{desktop}"), i)
+                    .px(px(4.))
+                    .h(px(31.))
+                    .gap(px(8.))
+                    .child(switch(on, i))
+                    .child(label(name, 15., i.text))
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        if desktop {
+                            s.spec.desktop = !s.spec.desktop;
+                        } else {
+                            s.spec.menu = !s.spec.menu;
+                        }
+                        cx.notify();
+                    })),
+            );
         }
+        card = card.child(items);
         card
     }
     fn integration(&self, i: Ink, cx: &Cx) -> Div {

@@ -308,6 +308,11 @@ fn paths_follow_only_the_default_notebook_and_finish_readonly(cx: &mut TestAppCo
             click(&mut window, id);
             assert_eq!(links(&mut window), expected);
         }
+    } else {
+        assert_eq!(links(&mut window), (true, false));
+        assert!(window.debug_bounds("shortcut-false").is_none());
+        click(&mut window, "shortcut-true");
+        assert_eq!(links(&mut window), (false, false));
     }
     let initial = base.join("system-profile");
     let program = base.join("Apps").join("LeafNote");

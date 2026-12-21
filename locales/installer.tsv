@@ -26,9 +26,10 @@ zh-CN	en	ja
 更改	Change	変更
 选择父文件夹，将创建 LeafNote Data	Choose a parent folder for the new LeafNote Data folder	LeafNote Data フォルダーを作成する場所を選択
 选择父文件夹，将创建 LeafNote	Choose a parent folder for the new LeafNote folder	LeafNote フォルダーを作成する場所を選択
+无法创建桌面快捷方式。请检查桌面权限和同名项目，或关闭选项后重试。	Cannot create a desktop shortcut. Check permissions and existing items, or turn off the shortcut and try again.	デスクトップにショートカットを作成できません。権限と同名の項目を確認するか、オプションをオフにして再試行してください。
+无法移除桌面快捷方式。请检查桌面权限后重试。	Cannot remove the desktop shortcut. Check desktop access and try again.	デスクトップのショートカットを削除できません。アクセス権を確認して再試行してください。
 桌面快捷方式	Desktop shortcut	デスクトップショートカット
 开始菜单	Start menu	スタートメニュー
-只安装当前用户的应用。下一步可选择登录启动和文件关联。	Installs only for you. Choose login and file association options in the next step.	このユーザー専用です。次にログイン時の起動とファイルの関連付けを選べます。
 登录时启动	Start at login	ログイン時に起動
 默认使用墨页打开	Open with LeafNote by default	リーフノートを既定のアプリにする
 选择全部 Markdown	Select all Markdown	Markdown をすべて選択
@@ -87,7 +88,7 @@ zh-CN	en	ja
 应用数据	App data	アプリデータ
 主程序和卸载工具	The app and its uninstaller	アプリ本体とアンインストーラー
 快捷方式、登录启动、卸载登记和文件关联	Shortcuts, login items, uninstall entry and file associations	ショートカット・自動起動・アンインストール登録・関連付け
-登录启动和文件关联	Login items and file associations	ログイン項目とファイルの関連付け
+桌面快捷方式、登录启动和文件关联	Desktop shortcut, login item and file associations	デスクトップショートカット、ログイン時の起動とファイルの関連付け
 设置、搜索索引和日志	Settings, search index and logs	設定、検索インデックス、ログ
 所有笔记和附件都会保留。	All notes and attachments will be kept.	ノートと添付ファイルはすべて残ります。
 笔记和附件会保留。删除的应用数据无法恢复。	Notes and attachments will be kept. Deleted app data can’t be recovered.	ノートと添付ファイルは残ります。削除したアプリデータは復元できません。

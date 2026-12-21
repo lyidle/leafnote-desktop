@@ -30,7 +30,7 @@ impl Wizard {
         let system = if cfg!(windows) {
             tr("快捷方式、登录启动、卸载登记和文件关联")
         } else {
-            tr("登录启动和文件关联")
+            tr("桌面快捷方式、登录启动和文件关联")
         };
         let (note, color) = if selected.data {
             (tr("笔记和附件会保留。删除的应用数据无法恢复。"), i.danger())
