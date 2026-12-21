@@ -423,7 +423,7 @@ fn paths_follow_only_the_default_notebook_and_finish_readonly(cx: &mut TestAppCo
     store.change_data(&moved, &library, &config).unwrap();
     let active = store.root.clone();
     drop(store);
-    let file = active.join("settings.json");
+    let file = active.join("leafnote.db");
     let before = fs::read(&file).unwrap();
     window.update(|_, cx| {
         view.update(cx, |s, cx| {

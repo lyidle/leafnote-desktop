@@ -3,7 +3,7 @@
 mod cleanup;
 mod deploy;
 mod discovery;
-mod files;
+pub(crate) mod files;
 mod integration;
 #[cfg(any(target_os = "macos", test))]
 mod mac_bundle;

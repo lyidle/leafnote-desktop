@@ -117,8 +117,10 @@ mod tests {
         use crate::domain::settings::Settings;
         assert_eq!(Settings::default().language, Language::System);
         for language in Language::ALL {
-            let mut cfg = Settings::default();
-            cfg.language = language;
+            let cfg = Settings {
+                language,
+                ..Default::default()
+            };
             let mut loaded =
                 serde_json::from_slice::<Settings>(&serde_json::to_vec(&cfg).unwrap()).unwrap();
             loaded.normalize();

@@ -110,16 +110,18 @@ fn data_only_keeps_login_and_system_only_clears_just_login() -> Result<()> {
     let (_temp, spec, root) = fixture()?;
     let path = root.join(SETTINGS);
     let mode = Mode::Early;
-    let mut cfg = Preferences::default();
-    cfg.language = crate::i18n::Language::Japanese;
-    cfg.startup = mode;
-    cfg.startup_owner = Some(crate::platform::startup::identity(&executable(&spec.dir)));
-    fs::write(&path, serde_json::to_vec(&cfg)?)?;
+    let mut cfg = Preferences {
+        language: crate::i18n::Language::Japanese,
+        startup: mode,
+        startup_owner: Some(crate::platform::startup::identity(&executable(&spec.dir))),
+        ..Default::default()
+    };
+    storage::profile::save(&path, &cfg, false)?;
     Plan::prepare(&spec, data_only(), &root)?.apply(&spec)?;
-    let reset: Preferences = serde_json::from_slice(&fs::read(&path)?)?;
+    let reset: Preferences = storage::profile::load(&path)?.unwrap();
     assert_eq!(reset.startup, mode);
     assert_eq!(reset.language, crate::i18n::Language::System);
-    fs::write(&path, serde_json::to_vec(&cfg)?)?;
+    storage::profile::save(&path, &cfg, false)?;
     let system = Removal {
         program: false,
         ..Default::default()
@@ -127,7 +129,7 @@ fn data_only_keeps_login_and_system_only_clears_just_login() -> Result<()> {
     Plan::prepare(&spec, system, &root)?.apply(&spec)?;
     cfg.startup = Mode::Off;
     cfg.startup_owner = None;
-    let saved: Preferences = serde_json::from_slice(&fs::read(path)?)?;
+    let saved: Preferences = storage::profile::load(&path)?.unwrap();
     assert_eq!(serde_json::to_value(saved)?, serde_json::to_value(cfg)?);
     Ok(())
 }
@@ -136,11 +138,12 @@ fn data_only_keeps_login_and_system_only_clears_just_login() -> Result<()> {
 fn refuses_foreign_files_changed_selections_and_hard_links_before_deleting() -> Result<()> {
     let (temp, spec, root) = fixture()?;
     let path = root.join(SETTINGS);
-    let valid = serde_json::to_vec(&Preferences::default())?;
     fs::write(&path, "{}")?;
     assert!(Plan::prepare(&spec, data_only(), &root).is_err());
     assert_eq!(fs::read(&path)?, b"{}");
-    fs::write(&path, &valid)?;
+    fs::remove_file(&path)?;
+    storage::profile::save(&path, &Preferences::default(), true)?;
+    let valid = fs::read(&path)?;
     assert!(Plan::prepare(&spec, data_only(), temp.path()).is_err());
     let invalid = root.join("logs/events.log");
     fs::create_dir_all(invalid.parent().unwrap())?;
@@ -173,10 +176,12 @@ fn moved_profile_requires_both_owners_and_locks_and_can_reopen_after_reset() -> 
     fs::create_dir_all(&target)?;
     let pointer = root.join(POINTER);
     let settings = target.join(SETTINGS);
-    let mut cfg = Preferences::default();
-    cfg.language = crate::i18n::Language::Japanese;
-    let saved = serde_json::to_vec(&cfg)?;
-    fs::write(&settings, &saved)?;
+    let cfg = Preferences {
+        language: crate::i18n::Language::Japanese,
+        ..Default::default()
+    };
+    storage::profile::save(&settings, &cfg, true)?;
+    let saved = fs::read(&settings)?;
     fs::write(&pointer, serde_json::to_vec(&target)?)?;
     assert!(Plan::prepare(&spec, data_only(), &target).is_err());
     assert_eq!(fs::read(&settings)?, saved);

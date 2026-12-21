@@ -51,7 +51,7 @@ pub(crate) fn active(anchor: &Path) -> Result<PathBuf> {
             && separate(&root, anchor)
             && root.is_dir()
             && normal_path(&root)? == root
-            && regular(&root.join("settings.json"))?
+            && regular(&root.join(database::NAME))?
             && !regular(&root.join(POINTER))?,
         Message::new(INVALID)
     );
@@ -75,7 +75,6 @@ impl Store {
                 && !target.starts_with(program_dir(&exe)?),
             Message::new(OCCUPIED)
         );
-        let bytes = self.settings_bytes(cfg)?;
         let pointer = serde_json::to_vec(&target)?;
         ensure!(
             pointer.len() < 65536 && active(&self.anchor)? == self.root,
@@ -93,7 +92,12 @@ impl Store {
         let lock = lock(&target)?;
         // Publish only after a complete, non-overwriting settings write. On
         // failure the old profile, open documents and both old locks survive.
-        file::new_file(&target.join("settings.json"), &bytes)?;
+        self.writer.finish();
+        profile::save(
+            &target.join(database::NAME),
+            &Self::portable(cfg.clone(), &self.notes),
+            true,
+        )?;
         crate::installer::copy_data_owner(&self.root, &target)?;
         let path = self.anchor.join(POINTER);
         if self.root == self.anchor {
@@ -136,7 +140,7 @@ mod tests {
         fs::write(&note, "keep")?;
         cfg.remember(note.clone());
         store.save(&cfg)?;
-        let old = fs::read(anchor.join("settings.json"))?;
+        let old = fs::read(anchor.join(database::NAME))?;
         let library = base.join("notebook");
         fs::create_dir(&library)?;
         cfg.switch_library(Some(library.clone()));
@@ -156,7 +160,7 @@ mod tests {
         fs::create_dir(&next)?;
         store.change_data(&next, &library, &cfg)?;
         assert_eq!(active(&anchor)?, next.join(FOLDER));
-        assert_eq!(fs::read(anchor.join("settings.json"))?, old);
+        assert_eq!(fs::read(anchor.join(database::NAME))?, old);
         assert_eq!(fs::read_to_string(&note)?, "keep");
         Ok(())
     }
@@ -169,7 +173,7 @@ mod tests {
         let (mut store, cfg) = Store::open(anchor.clone())?;
         let library = store.notes.clone();
         fs::create_dir(base.join(FOLDER))?;
-        let occupied = base.join(FOLDER).join("settings.json");
+        let occupied = base.join(FOLDER).join(database::NAME);
         fs::write(&occupied, "keep")?;
         for parent in [&base, &library, &anchor, &occupied] {
             assert!(store.change_data(parent, &library, &cfg).is_err());
@@ -180,7 +184,7 @@ mod tests {
         fs::write(anchor.join(POINTER), b"invalid")?;
         drop(store);
         assert!(Store::open(anchor.clone()).is_err());
-        assert!(!anchor.join("settings.json").exists());
+        assert!(!anchor.join(database::NAME).exists());
         Ok(())
     }
 }

@@ -45,7 +45,8 @@ try {
     if ($items.Count -ne 2 -or 'LeafNote/LeafNote.exe' -notin $items -or 'LeafNote/data/portable.flag' -notin $items) { throw 'Unexpected package' }
 } finally { $handle.Dispose() }
 [IO.Compression.ZipFile]::ExtractToDirectory($zip,$stage)
-[IO.File]::WriteAllText("$stage/LeafNote/data/settings.json",'{"minimize_to_tray":false}')
+'{"minimize_to_tray":false}' | node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" write "$stage/LeafNote/data/leafnote.db"
+if ($LASTEXITCODE) {throw 'Failed to seed isolated profile'}
 $exe = (Resolve-Path -LiteralPath "$stage/LeafNote/LeafNote.exe").Path
 if (!$exe.StartsWith([IO.Path]::GetFullPath($out) + '\',[StringComparison]::OrdinalIgnoreCase)) { throw 'Unexpected executable' }
 $setupExe = Join-Path $stage 'LeafNote-Setup.exe'

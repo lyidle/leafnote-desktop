@@ -86,10 +86,18 @@ impl Editor {
             .data
             .as_ref()
             .map_or(0, |b| b.outline.rows.len());
-        cx.subscribe_in(&doc, w, |s, doc, event: &Change, w, cx| {
+        let mut resume = session
+            .read(cx)
+            .config
+            .places
+            .iter()
+            .find(|p| p.path == doc.read(cx).path && doc.read(cx).slice.is_none())
+            .cloned();
+        cx.subscribe_in(&doc, w, move |s, doc, event: &Change, w, cx| {
             let data = doc.read(cx).data.as_ref();
             match event {
                 Change::Loaded => {
+                    let resume = resume.take();
                     s.sel = Sel::default();
                     s.marked = None;
                     s.map.borrow_mut().clear();
@@ -106,6 +114,17 @@ impl Editor {
                         s.list.scroll_to_end();
                     } else if let Some(start) = s.pending_selection.take() {
                         s.select(start, true, w, cx);
+                    } else if let (Some(place), Some(slice), Some(buf)) =
+                        (resume, &doc.read(cx).slice, data)
+                        && place.size == slice.stamp.len
+                        && place.modified_ms == slice.stamp.modified_ms()
+                    {
+                        let top = slice.editor_at(&buf.text, place.top);
+                        s.sel = Sel::point(slice.editor_at(&buf.text, place.caret));
+                        s.list.scroll_to(ListOffset {
+                            item_ix: buf.outline.index(top),
+                            offset_in_item: px(0.),
+                        });
                     }
                 }
                 Change::State if doc.read(cx).error.is_some() => {
@@ -195,6 +214,20 @@ impl Editor {
             )
         });
         true
+    }
+    pub(super) fn reading_offsets(&self, cx: &App) -> Option<(u64, u64)> {
+        let note = self.doc.read(cx);
+        let data = note.data.as_ref()?;
+        let slice = note.slice.as_ref()?;
+        let top = data
+            .outline
+            .rows
+            .get(self.list.logical_scroll_top().item_ix)
+            .map_or(0, |row| row.range.start);
+        Some((
+            slice.raw_at(&data.text, self.sel.head),
+            slice.raw_at(&data.text, top),
+        ))
     }
     pub fn select_after_load(&mut self, sel: Sel) {
         self.pending_selection = Some(sel);

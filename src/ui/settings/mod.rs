@@ -108,7 +108,9 @@ pub(super) struct Preferences {
     pub(super) data_confirm: FocusHandle,
     scroll: [OnceCell<ScrollHandle>; PAGES.len()],
     logs: Option<Vec<storage::maintenance::LogEntry>>,
-    disk_usage: Option<(u64, bool, [u64; 2])>,
+    disk_usage: Option<storage_view::Usage>,
+    disk_task: Option<Task<()>>,
+    checking_db: bool,
     show_cache: bool,
     license: Option<(bool, SharedString)>,
     installed: OnceCell<bool>,
@@ -124,6 +126,7 @@ impl Preferences {
         self.draft = None;
         self.logs = None;
         self.disk_usage = None;
+        self.disk_task = None;
         self.license = None;
         self.show_cache = false;
         self.record = None;
@@ -197,6 +200,8 @@ impl Room {
             scroll: Default::default(),
             logs: None,
             disk_usage: None,
+            checking_db: false,
+            disk_task: None,
             show_cache: false,
             license: None,
             installed: OnceCell::new(),

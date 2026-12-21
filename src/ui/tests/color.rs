@@ -248,8 +248,8 @@ fn seed_draft_previews_only_here_and_cancel_never_persists(cx: &mut TestAppConte
     assert_eq!(visible(&mut sticky), saved);
     assert_eq!(profiles(&mut d), stored);
     d.act(|s, _, cx| s.book.update(cx, |b, cx| b.persist(cx)));
-    let settings = d.get(|s, cx| s.book.read(cx).store.root.join("settings.json"));
-    let disk: Settings = serde_json::from_slice(&fs::read(settings).unwrap()).unwrap();
+    let settings = d.get(|s, cx| s.book.read(cx).store.root.join("leafnote.db"));
+    let disk: Settings = crate::storage::profile::load(&settings).unwrap().unwrap();
     assert_eq!(disk.profiles, stored);
     d.click("cancel-look");
     assert_eq!(visible(&mut d), saved);
@@ -349,8 +349,8 @@ fn custom_palette_edit_rename_remove_and_reopen(cx: &mut TestAppContext) {
     assert_eq!(saved[0].colors.active().name, "山茶");
     assert_eq!(saved[0].colors.active().color, 0xffeeab);
     d.act(|s, _, cx| s.book.update(cx, |b, cx| b.persist(cx)));
-    let settings = d.get(|s, cx| s.book.read(cx).store.root.join("settings.json"));
-    let disk: Settings = serde_json::from_slice(&fs::read(settings).unwrap()).unwrap();
+    let settings = d.get(|s, cx| s.book.read(cx).store.root.join("leafnote.db"));
+    let disk: Settings = crate::storage::profile::load(&settings).unwrap().unwrap();
     assert_eq!(disk.profiles, saved);
     d.click("swatch-17");
     replace(&mut d, "scheme-name", "默认");

@@ -149,12 +149,62 @@ impl Room {
         self.push_cold(path, cx);
         self.activate(self.tabs.len() - 1, w, cx);
     }
+    fn remember_place(&self, k: usize, w: &Window, cx: &mut Cx) {
+        let Some(live) = self.tabs.get(k).and_then(|t| t.live.as_ref()) else {
+            return;
+        };
+        let note = live.doc.read(cx);
+        if note.busy() || note.dirty || note.error.is_some() {
+            return;
+        }
+        let Some(slice) = &note.slice else { return };
+        let Some((caret, top)) = live.editor.read(cx).reading_offsets(cx) else {
+            return;
+        };
+        let mut place = crate::domain::settings::Place {
+            path: note.path.clone(),
+            size: slice.stamp.len,
+            modified_ms: slice.stamp.modified_ms(),
+            caret,
+            top,
+            sticky: None,
+        };
+        if self.sticky && !w.is_maximized() && !w.is_fullscreen() {
+            let b = w.bounds();
+            place.sticky = Some(
+                [b.left(), b.top(), b.size.width, b.size.height]
+                    .map(|v| f32::from(v).round() as i32),
+            );
+        }
+        let old = self
+            .book
+            .read(cx)
+            .config
+            .places
+            .iter()
+            .find(|p| p.path == place.path);
+        place.sticky = place.sticky.or_else(|| old.and_then(|p| p.sticky));
+        if old == Some(&place) {
+            return;
+        }
+        self.config(
+            |cfg| {
+                cfg.places.retain(|p| p.path != place.path);
+                cfg.places.insert(0, place);
+                cfg.places.truncate(256);
+            },
+            cx,
+        );
+    }
     pub(super) fn activate(&mut self, k: usize, w: &mut Window, cx: &mut Cx) {
         if k >= self.tabs.len() {
             return;
         }
         self.preferences = None;
         if self.active != Some(k) {
+            if let Some(old) = self.active {
+                self.remember_place(old, w, cx);
+            }
             self.images.update(cx, |images, cx| images.clear(cx));
         }
         self.active = Some(k);
@@ -326,6 +376,13 @@ impl Room {
         }
     }
     pub(super) fn closed(&mut self, closing: Closing, w: &mut Window, cx: &mut Cx) {
+        if let Closing::Tab(k) = &closing {
+            self.remember_place(*k, w, cx);
+        } else {
+            for n in 0..self.tabs.len() {
+                self.remember_place(n, w, cx);
+            }
+        }
         match closing {
             Closing::Window => {
                 self.gallery = None;
@@ -356,7 +413,7 @@ impl Room {
                     w.set_window_title(tr(NAME));
                     self.images.update(cx, |s, cx| s.clear(cx));
                 } else {
-                    let next = self.active.unwrap_or(0);
+                    let next = self.active.take().unwrap_or(0);
                     self.activate(
                         if k < next {
                             next - 1
@@ -402,11 +459,12 @@ impl Room {
             }
             w.set_window_title(tr(NAME));
         } else {
-            self.activate(
-                self.active.unwrap_or_default().min(self.tabs.len() - 1),
-                w,
-                cx,
-            );
+            let next = self
+                .active
+                .take()
+                .unwrap_or_default()
+                .min(self.tabs.len() - 1);
+            self.activate(next, w, cx);
         }
         cx.notify();
     }

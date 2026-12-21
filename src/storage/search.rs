@@ -159,7 +159,16 @@ impl Index {
         !fs::metadata(&e.path)
             .is_ok_and(|m| m.len() == e.size && m.modified().ok() == Some(e.modified))
     }
+    #[cfg(test)]
     pub fn rebuild(old: &Self, entries: &[Entry], cancel: &Cancel) -> Self {
+        Self::build_with_progress(old, entries, cancel, |_| {})
+    }
+    pub fn build_with_progress(
+        old: &Self,
+        entries: &[Entry],
+        cancel: &Cancel,
+        mut progress: impl FnMut(usize),
+    ) -> Self {
         let mut out = Self::default();
         // Share the budget among the entire library so a few larger notes
         // can't evict thousands of small ones. The streaming fallback remains
@@ -174,7 +183,12 @@ impl Index {
                 .saturating_sub(RECORD)
                 .clamp(256, 131072)
                 .ilog2();
-        for entry in entries {
+        let mut last = std::time::Instant::now();
+        for (n, entry) in entries.iter().enumerate() {
+            if last.elapsed() >= std::time::Duration::from_millis(100) {
+                progress(n);
+                last = std::time::Instant::now();
+            }
             if cancelled(cancel) {
                 break;
             }

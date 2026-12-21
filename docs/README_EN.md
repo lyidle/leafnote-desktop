@@ -136,7 +136,7 @@ Under **Local storage**, select a folder for **Current notebook** and apply the 
 ### Back up or move your notes
 
 1. Open **Settings → Storage & migration** to locate **Current notebook** and **App data and settings**. Save your work and close all windows, including sticky notes.
-2. Back up `Notes/` in the initial data folder and `settings.json` in the active settings folder. If the portable copy uses its default data folder, you can copy the whole folder. **Back up external notebooks and images separately.**
+2. Back up `Notes/` in the initial data folder and `leafnote.db` in the active settings folder. If the portable copy uses its default data folder, you can copy the whole folder. **Back up external notebooks and images separately.**
 3. When moving between computers, use the build for the destination platform. Restore the files with LeafNote closed. Reopen any external notebooks and check your notes and images before removing the originals. You can rebuild the index in **Settings → Storage & migration**.
 
 Type or paste a folder path, or use the folder picker on the right. The setup completion page lets you copy each path or open the folder.

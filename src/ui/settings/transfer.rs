@@ -80,7 +80,7 @@ impl Room {
     pub(super) fn export_section(&self, payload: Payload, w: &mut Window, cx: &mut Cx) {
         let file = format!("LeafNote-{}.json", payload.part().slug());
         Picker::save(tr("导出配置"), file).pick(w, cx, move |s, path, _, cx| {
-            let result = if path == s.book.read(cx).store.root.join("settings.json") {
+            let result = if path == s.book.read(cx).store.root.join("leafnote.db") {
                 Err(anyhow::anyhow!(tr("请选择其他文件")))
             } else {
                 payload.write(&path)
@@ -290,6 +290,7 @@ impl Room {
             .on_click(cx.listener(|s, n: &usize, _, cx| {
                 if let Some(p) = &mut s.preferences {
                     p.storage_tab = *n;
+                    p.disk_usage = None;
                     p.scroll[Page::Storage as usize].take();
                     cx.notify();
                 }

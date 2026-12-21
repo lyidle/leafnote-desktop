@@ -58,11 +58,30 @@ impl GripSize {
 /// Keep custom positions per notebook, including the portable default
 /// notebook, whose identity stays None across a drive or directory move.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-struct Order {
-    folder: Option<PathBuf>,
-    sort: Sort,
-    descending: bool,
-    manual: Vec<PathBuf>,
+pub(crate) struct Order {
+    pub folder: Option<PathBuf>,
+    pub sort: Sort,
+    pub descending: bool,
+    pub manual: Vec<PathBuf>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Default, Serialize, Deserialize)]
+pub enum IndexMode {
+    Off,
+    #[default]
+    Demand,
+    Auto,
+}
+
+/// Last location in an unchanged note. File data never enters the profile.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub path: PathBuf,
+    pub size: u64,
+    pub modified_ms: u64,
+    pub caret: u64,
+    pub top: u64,
+    pub sticky: Option<[i32; 4]>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -89,9 +108,12 @@ pub struct Settings {
     pub sort: Sort,
     pub descending: bool,
     pub manual: Vec<PathBuf>,
-    orders: Vec<Order>,
+    pub(crate) orders: Vec<Order>,
+    #[serde(skip)]
+    pub places: Vec<Place>,
     pub recent: Vec<PathBuf>,
     pub allow_remote: bool,
+    pub index_mode: IndexMode,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -116,8 +138,10 @@ impl Default for Settings {
             descending: true,
             manual: vec![],
             orders: vec![],
+            places: vec![],
             recent: vec![],
             allow_remote: false,
+            index_mode: IndexMode::default(),
         }
     }
 }
@@ -146,7 +170,7 @@ impl Settings {
             manual: std::mem::take(&mut self.manual),
         };
         if let Some(k) = self.orders.iter().position(|o| o.folder == next) {
-            let saved = self.orders.swap_remove(k);
+            let saved = self.orders.remove(k);
             self.sort = saved.sort;
             self.descending = saved.descending;
             self.manual = saved.manual;
@@ -154,15 +178,15 @@ impl Settings {
             self.sort = Sort::Modified;
             self.descending = true;
         }
-        if previous.sort != Sort::Modified || !previous.descending || !previous.manual.is_empty() {
-            self.orders.push(previous);
-        }
+        // Keep a library even if the user has never changed its sort.
+        self.orders.insert(0, previous);
         self.directory = next;
     }
     pub fn file_paths_mut(&mut self) -> impl Iterator<Item = &mut PathBuf> {
         self.manual
             .iter_mut()
             .chain(&mut self.recent)
+            .chain(self.places.iter_mut().map(|place| &mut place.path))
             .chain(self.orders.iter_mut().flat_map(|o| &mut o.manual))
     }
     pub fn renamed(&mut self, old: &Path, new: &Path) {
@@ -175,6 +199,7 @@ impl Settings {
     }
     pub fn forget_files(&mut self, gone: &std::collections::HashSet<&PathBuf>) {
         self.recent.retain(|p| !gone.contains(p));
+        self.places.retain(|p| !gone.contains(&p.path));
         self.manual.retain(|p| !gone.contains(p));
         self.orders.retain_mut(|order| {
             order.manual.retain(|p| !gone.contains(p));

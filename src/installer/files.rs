@@ -62,7 +62,7 @@ pub(super) fn directory(dir: &Path) -> Result<bool> {
     Ok(true)
 }
 
-pub(super) fn regular(path: &Path) -> Result<Option<fs::Metadata>> {
+pub(crate) fn regular(path: &Path) -> Result<Option<fs::Metadata>> {
     Ok(inspect(path)?.map(|(meta, _)| meta))
 }
 

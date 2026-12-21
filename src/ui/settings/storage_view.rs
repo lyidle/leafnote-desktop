@@ -1,7 +1,125 @@
 use super::*;
+use crate::domain::settings::IndexMode;
+use crate::ui::capacity::capacity;
 use anyhow::Context as _;
 use path_field::Location;
 use storage::maintenance;
+
+#[derive(Clone, Copy)]
+pub(super) struct Usage {
+    key: (u64, bool),
+    bytes: Option<[u64; 3]>,
+}
+
+impl Room {
+    fn check_database(&mut self, cx: &mut Cx) {
+        let Some(p) = &mut self.preferences else {
+            return;
+        };
+        if p.checking_db {
+            return;
+        }
+        p.checking_db = true;
+        let root = self.book.read(cx).store.root.clone();
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let target = root.clone();
+            let result = cx
+                .background_executor()
+                .spawn(async move { storage::database::check(&target) })
+                .await;
+            let _ = this.update(cx, |s, cx| {
+                if let Some(p) = &mut s.preferences {
+                    p.checking_db = false;
+                }
+                if s.book.read(cx).store.root != root {
+                    cx.notify();
+                    return;
+                }
+                match result {
+                    Ok(true) => s.success(tr("数据库检查通过"), cx),
+                    Ok(false) => s.msg(tr("数据库尚未创建"), cx),
+                    Err(_) => s.failure(tr("数据库检查失败，请先备份应用数据。").into(), cx),
+                }
+            });
+        })
+        .detach();
+    }
+    fn space_overview(
+        &self,
+        p: &mut Preferences,
+        key: (u64, bool),
+        i: Ink,
+        cx: &mut Cx,
+    ) -> (Div, [u64; 3]) {
+        if p.disk_usage.is_none_or(|u| u.key != key) {
+            let root = self.book.read(cx).store.root.clone();
+            p.disk_usage = Some(Usage { key, bytes: None });
+            p.disk_task = Some(cx.spawn(async move |this, cx| {
+                let bytes = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let db = std::fs::symlink_metadata(root.join(storage::database::NAME))
+                            .ok()
+                            .filter(|m| m.is_file())
+                            .map_or(0, |m| m.len());
+                        [
+                            db,
+                            maintenance::usage(&root, false),
+                            maintenance::usage(&root, true),
+                        ]
+                    })
+                    .await;
+                let _ = this.update(cx, |s, cx| {
+                    if let Some(usage) = s.preferences.as_mut().and_then(|p| p.disk_usage.as_mut())
+                        && usage.key == key
+                    {
+                        usage.bytes = Some(bytes);
+                        cx.notify();
+                    }
+                });
+            }));
+        }
+        let bytes = p.disk_usage.and_then(|u| u.bytes);
+        let used = bytes.unwrap_or_default();
+        let mut header = row()
+            .gap(px(10.))
+            .child(strong(tr("应用占用"), 17., i.text));
+        if bytes.is_some() {
+            header = header
+                .child(strong(
+                    index::size_label(used.iter().sum()),
+                    18.,
+                    i.highlight(),
+                ))
+                .child(grow())
+                .child(label(
+                    tf("可清理 {0}", &[&index::size_label(used[1])]),
+                    14.,
+                    i.sub,
+                ));
+        } else {
+            header = header
+                .child(label(tr("正在读取空间占用…"), 14., i.sub))
+                .child(grow());
+        }
+        let refresh = tool("space-refresh", "refresh-cw", tr("刷新"), i).on_click(cx.listener(
+            |s, _, _, cx| {
+                if let Some(p) = &mut s.preferences {
+                    p.disk_usage = None;
+                    cx.notify();
+                }
+            },
+        ));
+        let card = panel(i).child(header.child(refresh)).child(capacity(
+            i,
+            [tr("用户数据"), tr("可重建缓存"), tr("运行日志")],
+            used,
+            index::size_label,
+        ));
+        (card, used)
+    }
+}
 
 pub(super) struct Draft {
     current: PathBuf,
@@ -257,6 +375,23 @@ impl Room {
                 .child(self.location_setting(p, Location::Library, i, w, cx))
                 .child(self.location_setting(p, Location::Data, i, w, cx));
             let session = self.book.read(cx);
+            for (id, name, path) in [
+                (
+                    "cache",
+                    tr("缓存位置"),
+                    maintenance::cache(&session.store.root),
+                ),
+                (
+                    "logs",
+                    tr("运行日志位置"),
+                    maintenance::logs(&session.store.root),
+                ),
+            ] {
+                folders = folders.child(
+                    line(name, path.display().to_string(), i)
+                        .child(self.path_actions(id, path, i, cx)),
+                );
+            }
             if session.store.notes != session.folder {
                 let notes = &session.store.notes;
                 folders =
@@ -275,10 +410,20 @@ impl Room {
         let root = &session.store.root;
         let cache = maintenance::cache(root);
         let logs = maintenance::logs(root);
-        let status = if !session.indexed {
+        let mode = session.config.index_mode;
+        let status = if mode == IndexMode::Off {
+            tr("索引已关闭，将直接查找原文。").to_owned()
+        } else if !session.indexed {
             tr("按需加载 · 开启正文搜索时读取索引").to_owned()
         } else if session.indexing {
-            tr("正在后台索引").to_owned()
+            if session.scanning {
+                tr("正在后台索引").to_owned()
+            } else {
+                tf(
+                    "正在索引 {0} / {1}",
+                    &[&session.indexed_files, &session.entries.len()],
+                )
+            }
         } else {
             tf(
                 "已索引 {0} / {1} 份文件",
@@ -286,46 +431,66 @@ impl Room {
             )
         };
         let mut rebuild = button("rebuild", tr("重建索引"), "refresh-cw", i, false);
-        if session.scanning || session.indexing {
+        if session.indexing {
+            rebuild = button("stop-index", tr("取消构建"), "", i, false).on_click(cx.listener(
+                |s, _, _, cx| {
+                    s.book.update(cx, |b, cx| {
+                        b.release_index();
+                        cx.notify();
+                    });
+                },
+            ));
+        } else if session.scanning || mode == IndexMode::Off {
             rebuild = rebuild.opacity(0.6);
         } else {
             rebuild = rebuild.on_click(cx.listener(|s, _, _, cx| {
                 s.book.update(cx, |b, cx| b.rebuild(true, cx));
             }));
         }
+        let mut choices = row().gap(px(5.));
+        for (id, name, option) in [
+            ("index-off", tr("关闭"), IndexMode::Off),
+            ("index-demand", tr("按需"), IndexMode::Demand),
+            ("index-auto", tr("自动"), IndexMode::Auto),
+        ] {
+            choices = choices.child(choice(id, name, i, mode == option).on_click(cx.listener(
+                move |s, _, _, cx| {
+                    s.book.update(cx, |b, cx| {
+                        b.update_config(|cfg| cfg.index_mode = option, cx);
+                        b.apply_index_mode(cx);
+                    });
+                },
+            )));
+        }
         let mut body = panel(i)
+            .child(
+                row()
+                    .child(strong(tr("索引方式"), 16., i.text))
+                    .child(grow())
+                    .child(choices),
+            )
             .child(line(tr("全文搜索"), status, i).child(rebuild))
             .child(label(
                 tr("索引只保存检索特征。未索引、超大或有改动的文件直接查找原文。"),
                 14.,
                 i.sub,
             ));
-        // Page entry and changes to the library/index refresh disk metadata.
-        // Hover and transition frames reuse the same snapshot.
-        let pending = session.scanning || session.indexing;
-        let usage = match p.disk_usage {
-            Some((serial, busy, usage)) if serial == session.serial && busy == pending => usage,
-            _ => {
-                let usage = [
-                    maintenance::usage(root, false),
-                    maintenance::usage(root, true),
-                ];
-                p.disk_usage = Some((session.serial, pending, usage));
-                usage
-            }
-        };
+        let (overview, usage) = self.space_overview(
+            p,
+            (session.serial, session.scanning || session.indexing),
+            i,
+            cx,
+        );
+        let session = self.book.read(cx);
         for (is_log, id, name, dir) in [
             (false, "cache", tr("缓存"), cache),
             (true, "logs", tr("运行日志"), logs),
         ] {
-            let used = index::size_label(usage[usize::from(is_log)]);
+            let used = index::size_label(usage[1 + usize::from(is_log)]);
             let detail = if is_log {
                 tf("磁盘 {0}  ·  最近 40 条事件", &[&used])
             } else {
-                tf(
-                    "索引 {0}  ·  本窗口图片 {1}",
-                    &[&used, &index::size_label(self.images.read(cx).usage())],
-                )
+                used.clone()
             };
             let mut controls = row().gap(px(6.)).child(self.path_actions(id, dir, i, cx));
             if is_log {
@@ -433,6 +598,49 @@ impl Room {
                 .line_height(px(23.)),
             );
         }
-        body
+        let release =
+            pill("clear-memory", tr("释放内存"), i, false).on_click(cx.listener(|s, _, _, cx| {
+                s.book.update(cx, |book, cx| {
+                    book.cache_generation += 1;
+                    cx.notify();
+                });
+                s.success(tr("已释放图片缓存"), cx);
+            }));
+        let check = button(
+            "check-database",
+            if p.checking_db {
+                tr("正在检查数据库…")
+            } else {
+                tr("检查完整性")
+            },
+            "",
+            i,
+            false,
+        )
+        .on_click(cx.listener(|s, _, _, cx| s.check_database(cx)));
+        body = body
+            .child(rule(i))
+            .child(
+                line(
+                    tr("图片缓存（内存）"),
+                    index::size_label(self.images.read(cx).usage()),
+                    i,
+                )
+                .child(release),
+            )
+            .child(rule(i))
+            .child(
+                line(
+                    tr("本地数据库"),
+                    format!(
+                        "{}  ·  {}",
+                        storage::database::NAME,
+                        index::size_label(usage[0])
+                    ),
+                    i,
+                )
+                .child(check),
+            );
+        col().gap(px(16.)).child(overview).child(body)
     }
 }

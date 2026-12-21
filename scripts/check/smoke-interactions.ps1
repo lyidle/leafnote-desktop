@@ -19,7 +19,8 @@ $run=Join-Path $base ('interaction-'+[Guid]::NewGuid().ToString('N'))
 $data=Join-Path $run 'data'
 $notes=Join-Path $data 'Notes'
 [void][IO.Directory]::CreateDirectory($notes)
-[IO.File]::WriteAllText("$data/settings.json",'{"minimize_to_tray":false,"auto_save":[true,true]}')
+'{"minimize_to_tray":false,"auto_save":[true,true]}' | node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" write "$data/leafnote.db"
+if ($LASTEXITCODE) {throw 'Failed to seed isolated profile'}
 $note=Join-Path $notes '勾选和定位.md'
 $initial="- [ ] 第一项" + [Environment]::NewLine + ("- [ ] 旅行手册里的另一项" + [Environment]::NewLine)*30000
 [IO.File]::WriteAllText($note,$initial)
@@ -141,7 +142,7 @@ try {
     }
 }
 if ($app.ExitCode) {throw 'Interaction test process failed'}
-$cfg=Get-Content -LiteralPath "$data/settings.json" -Raw | ConvertFrom-Json
+$cfg=node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" read "$data/leafnote.db" | ConvertFrom-Json
 if ($cfg.auto_hide -or $cfg.grip.length -ne 68 -or $cfg.grip.thickness -ne 14) {throw 'Settings were not saved'}
 "Verified build $((Get-FileHash -LiteralPath $exe).Hash)"
 'Checkbox, live drag, resizing a folded sticky, resetting and disabling auto-hide passed'

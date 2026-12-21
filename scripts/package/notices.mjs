@@ -65,6 +65,13 @@ for(const [key,p] of [...deps].sort(([a],[b])=>a<b?-1:a>b?1:0)){
     }
   }
   if(p.repository==='https://github.com/madsmtm/objc2')ids.push(store(join(root,'assets/notices/objc2.txt')));
+  if(p.name==='libsqlite3-sys'){
+    const src = readFileSync(join(dir,'sqlite3/sqlite3.c'),'utf8');
+    const version = src.match(/^#define SQLITE_VERSION\s+"([\d.]+)"/m)[1];
+    const dedication = src.match(/\*\* The author disclaims copyright[\s\S]+?never taking more than you give\./)[0];
+    const ref = put(dedication.replace(/^\*\* ?/gm,''));
+    groups.push('SQLite '+version+' (libsqlite3-sys)  ·  Public domain  ·  ['+ref+']');
+  }
   if(!ids.length)missing.push(key+' · '+p.license);
   groups.push(key+'  ·  '+(p.license||'see included license')+'  ·  '+ids.map(n=>'['+n+']').join(' '));
 }

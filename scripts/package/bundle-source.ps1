@@ -33,7 +33,7 @@ $files = @('.gitattributes','.gitignore','.githooks/commit-msg','AGENTS.md','REA
 $trees = [ordered]@{
     docs = '^docs/(?:(?:build|performance|nesting|README_EN|README_JA)\.md|(?:badges|cover(?:-en|-ja)?)\.svg|(?:icon|tiles|setup-folders|setup-startup|theme|sticky-dark|sticky-sort|(?:en|ja)(?:-sticky)?)\.png)$'
     locales = '^locales/[a-z_]+\.tsv$'
-    src = '^src/(?:[a-z0-9_]+/)*[a-z0-9_]+\.(?:rs|ps1)$'
+    src = '^src/(?:[a-z0-9_]+/)*[a-z0-9_]+\.(?:rs|ps1|sql)$'
     scripts = '^scripts/(?:(?:lib|package|check)/)?[a-z0-9-]+\.(?:mjs|ps1|psm1|rs|json)$'
     assets = '^assets/(?:LXGWWenKai-Regular\.packed\.br|OFL\.txt|THIRD-PARTY\.txt\.br|LICENSE-LUCIDE|notices/[\w.-]+\.txt)$'
 }

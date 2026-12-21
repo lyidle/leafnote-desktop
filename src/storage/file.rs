@@ -28,6 +28,12 @@ pub struct Stamp {
 }
 
 impl Stamp {
+    pub fn modified_ms(self) -> u64 {
+        self.modified
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis() as u64
+    }
     fn of(metadata: Metadata) -> Result<Self> {
         ensure!(metadata.is_file(), Message::new("请选择普通文本文件"));
         Ok(Self {

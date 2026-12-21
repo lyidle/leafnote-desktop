@@ -167,3 +167,26 @@ LEAFNOTE_DATA 需要使用绝对路径	LEAFNOTE_DATA must be an absolute path.	L
 样式目标	Apply styles to	スタイルの適用先
 导出运行日志	Export log	ログを書き出す
 运行日志已导出	Log exported	ログを書き出しました
+应用占用	App storage	アプリの使用量
+用户数据	User data	ユーザーデータ
+可清理 {0}	{0} reclaimable	{0} を解放可能
+刷新	Refresh	更新
+缓存位置	Cache folder	キャッシュの場所
+运行日志位置	Log folder	ログの場所
+本地数据库	Local database	ローカルデータベース
+检查完整性	Check integrity	整合性を確認
+正在检查数据库…	Checking database…	データベースを確認中…
+数据库检查通过	Database check passed	データベースは正常です
+数据库尚未创建	No database yet	データベースは未作成です
+数据库检查失败，请先备份应用数据。	Database check failed. Back up your app data first.	データベースの確認に失敗しました。まずアプリのデータをバックアップしてください。
+按需	On demand	必要時
+自动	Automatic	自動
+索引方式	Indexing	インデックス作成
+索引已关闭，将直接查找原文。	Indexing is off. Searches read the original files.	インデックスはオフです。元のファイルを直接検索します。
+取消构建	Cancel indexing	作成を中止
+可重建缓存	Rebuildable cache	再作成できるキャッシュ
+正在读取空间占用…	Measuring storage…	使用量を取得中…
+释放内存	Free memory	メモリを解放
+已释放图片缓存	Image cache released	画像キャッシュを解放しました
+图片缓存（内存）	Image cache in memory	画像キャッシュ（メモリ）
+正在索引 {0} / {1}	Indexing {0} of {1}	インデックス作成中 {0} / {1}

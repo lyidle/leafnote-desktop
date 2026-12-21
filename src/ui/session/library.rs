@@ -18,9 +18,15 @@ impl Session {
         cx: &mut Context<Self>,
     ) {
         let was = self.sidebars.insert(view, body);
-        if body && !self.indexed {
+        if (body || self.config.index_mode == IndexMode::Auto)
+            && !self.indexed
+            && self.config.index_mode != IndexMode::Off
+        {
             self.rebuild(false, cx);
-        } else if was == Some(true) && !self.sidebars.values().any(|&v| v) {
+        } else if was == Some(true)
+            && self.config.index_mode != IndexMode::Auto
+            && !self.sidebars.values().any(|&v| v)
+        {
             self.release_index();
             cx.notify();
         }
@@ -32,7 +38,10 @@ impl Session {
         };
         if self.sidebars.is_empty() {
             self.release_listing(cx);
-        } else if body && !self.sidebars.values().any(|&v| v) {
+        } else if body
+            && self.config.index_mode != IndexMode::Auto
+            && !self.sidebars.values().any(|&v| v)
+        {
             self.release_index();
             cx.notify();
         }

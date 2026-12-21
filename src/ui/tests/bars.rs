@@ -190,7 +190,7 @@ fn settings_offer_independent_locations_and_rollback_on_cancel(cx: &mut TestAppC
         base.join("LeafNote Data")
     );
     assert_eq!(desk.get(|s, cx| s.book.read(cx).folder.clone()), library);
-    assert!(base.join("LeafNote Data/settings.json").is_file());
+    assert!(base.join("LeafNote Data/leafnote.db").is_file());
 }
 
 #[gpui_kit::test]

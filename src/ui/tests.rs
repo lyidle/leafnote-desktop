@@ -158,7 +158,8 @@ fn closing_asks_once_and_cancel_keeps_the_decision_open(cx: &mut TestAppContext)
             let cfg = s.book.read(cx);
             assert_eq!(cfg.config.minimize_to_tray, Some(choice));
             let saved: crate::domain::settings::Settings =
-                serde_json::from_slice(&fs::read(cfg.store.root.join("settings.json")).unwrap())
+                crate::storage::profile::load(&cfg.store.root.join(crate::storage::database::NAME))
+                    .unwrap()
                     .unwrap();
             assert_eq!(saved.minimize_to_tray, Some(choice));
         }
@@ -228,11 +229,7 @@ fn clear_shortcuts_requires_confirmation_and_restores_both_scopes(cx: &mut TestA
     // startup on an isolated copy of exactly what that session persisted.
     let reload = || {
         let copy = tempfile::tempdir().unwrap();
-        fs::copy(
-            root.join("settings.json"),
-            copy.path().join("settings.json"),
-        )
-        .unwrap();
+        fs::copy(root.join("leafnote.db"), copy.path().join("leafnote.db")).unwrap();
         Store::open(copy.path().to_owned()).unwrap().1
     };
     let persisted = reload();
@@ -938,7 +935,9 @@ fn auto_save_follows_the_edit_source_and_keeps_shared_manual_edits(cx: &mut Test
     assert_eq!(fs::read_to_string(&path).unwrap(), memo.text());
     let root = main.get(|s, cx| s.book.read(cx).store.root.clone());
     let settings: crate::domain::settings::Settings =
-        serde_json::from_slice(&fs::read(root.join("settings.json")).unwrap()).unwrap();
+        crate::storage::profile::load(&root.join(crate::storage::database::NAME))
+            .unwrap()
+            .unwrap();
     assert_eq!(settings.auto_save, [true, false]);
 }
 
@@ -1133,7 +1132,7 @@ fn unused_cache_and_unchanged_settings_do_not_write(cx: &mut TestAppContext) {
     let mut d = Desk::new(cx, false);
     let root = d.get(|s, cx| s.book.read(cx).store.root.clone());
     let cache = crate::storage::maintenance::cache(&root);
-    let settings = root.join("settings.json");
+    let settings = root.join("leafnote.db");
     d.act(|s, _, cx| s.book.update(cx, |book, cx| book.persist(cx)));
     assert!(!cache.exists() && !settings.exists());
     d.act(|s, _, cx| {
@@ -1143,9 +1142,9 @@ fn unused_cache_and_unchanged_settings_do_not_write(cx: &mut TestAppContext) {
         })
     });
     assert!(settings.exists());
-    let saved = fs::read(&settings).unwrap();
     assert!(
-        serde_json::from_slice::<crate::domain::settings::Settings>(&saved)
+        crate::storage::profile::load(&settings)
+            .unwrap()
             .unwrap()
             .allow_remote
     );
@@ -1259,4 +1258,82 @@ fn only_the_initiator_reveals_and_reversing_cancels_stale_motion(cx: &mut TestAp
     memo.draw();
     assert!(main.get(|s, _| s.reveal.is_none() && s.fade.is_none()));
     assert!(memo.get(|s, _| s.reveal.is_none() && s.fade.is_none()));
+}
+
+#[test]
+fn sticky_bounds_fit_negative_displays_and_reject_unreachable_origins() {
+    let monitor = Bounds::new(
+        gpui_kit::point(px(-1080.), px(0.)),
+        size(px(1080.), px(692.)),
+    );
+    assert!(super::fit_sticky([500, 100, 500, 500], monitor).is_none());
+    let b = super::fit_sticky([-30, 670, 400, 2000], monitor).unwrap();
+    assert_eq!(b.size, size(px(426.), px(692.)));
+    assert_eq!(b.right(), px(0.));
+    assert_eq!(b.top(), px(0.));
+}
+
+#[gpui_kit::test]
+fn reopen_restores_markdown_offsets_only_for_an_unchanged_note(cx: &mut TestAppContext) {
+    let mut d = Desk::new(cx, false);
+    let p = d.get(|s, cx| s.book.read(cx).folder.join("旅途.md"));
+    fs::write(
+        &p,
+        format!("\u{feff}{}\r\n尾页", "雨后\r\n\r\n".repeat(19840)),
+    )
+    .unwrap();
+    d.act(|s, w, cx| s.open(p.clone(), w, cx));
+    d.act(|s, _, cx| {
+        s.doc()
+            .unwrap()
+            .update(cx, |doc, cx| doc.load(super::Direction::Next, cx))
+    });
+    d.key("right right");
+    let offsets = |s: &Room, cx: &App| {
+        s.current()
+            .unwrap()
+            .editor
+            .read(cx)
+            .reading_offsets(cx)
+            .unwrap()
+    };
+    let (caret, top) = d.get(offsets);
+    assert!(top > 80_000 && caret > top);
+    d.act(|s, w, cx| s.close_tab(0, w, cx));
+    d.act(|s, w, cx| s.open(p.clone(), w, cx));
+    assert_eq!(d.get(offsets), (caret, top));
+    d.act(|s, w, cx| s.close_tab(0, w, cx));
+    fs::write(&p, "新内容").unwrap();
+    d.act(|s, w, cx| s.open(p, w, cx));
+    assert_eq!(d.get(offsets), (0, 0));
+}
+
+#[gpui_kit::test]
+fn index_policy_and_cache_cleanup_do_not_remove_preferences_or_sources(cx: &mut TestAppContext) {
+    let mut d = Desk::new(cx, false);
+    let path = d.get(|s, cx| s.book.read(cx).folder.join("本地.md"));
+    fs::write(&path, "文字保留").unwrap();
+    d.click("settings");
+    d.click("prefs-Storage");
+    d.click("storage-space");
+    d.click("index-auto");
+    assert!(d.get(|s, cx| s.book.read(cx).indexed && s.book.read(cx).hints.count() == 1));
+    d.click("index-off");
+    d.act(|s, _, cx| {
+        s.book.update(cx, |b, cx| {
+            b.rebuild(true, cx);
+            b.persist(cx);
+            b.clean(false, cx).unwrap();
+        })
+    });
+    assert!(d.get(|s, cx| !s.book.read(cx).indexed && s.book.read(cx).hints.count() == 0));
+    let root = d.get(|s, cx| s.book.read(cx).store.root.clone());
+    assert!(crate::storage::database::check(&root).unwrap());
+    let cfg = crate::storage::profile::load(&root.join(crate::storage::database::NAME))
+        .unwrap()
+        .unwrap();
+    assert_eq!(cfg.index_mode, crate::domain::settings::IndexMode::Off);
+    d.click("index-demand");
+    assert!(!d.get(|s, cx| s.book.read(cx).indexed));
+    assert_eq!(fs::read_to_string(path).unwrap(), "文字保留");
 }

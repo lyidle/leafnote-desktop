@@ -13,9 +13,10 @@ $run=Join-Path $base ('languages-'+[Guid]::NewGuid().ToString('N'))
 $data=Join-Path $run 'data'
 $notes=Join-Path $data 'Notes'
 $profile=$data
-$prefs=Join-Path $profile 'settings.json'
+$prefs=Join-Path $profile 'leafnote.db'
 [void][IO.Directory]::CreateDirectory($notes)
-[IO.File]::WriteAllText("$data/settings.json",'{"minimize_to_tray":false}')
+'{"minimize_to_tray":false}' | node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" write "$data/leafnote.db"
+if ($LASTEXITCODE) {throw 'Failed to seed isolated profile'}
 $files=[ordered]@{}
 foreach ($ext in 'md','markdown','mdown','mkd','txt') {
     $name='日本語 空格 {0} 提示.'+$ext
@@ -63,9 +64,10 @@ $sticky=Import-Csv -LiteralPath "$locales/storage.tsv" -Delimiter ([char]9) | Wh
 foreach ($locale in @([pscustomobject]@{variant='System'})+@($names)) {
     $system=$locale.variant -eq 'System'
     if (!$system) {
-        $settings=Get-Content -Raw -LiteralPath $prefs | ConvertFrom-Json -AsHashtable
+        $settings=node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" read $prefs | ConvertFrom-Json -AsHashtable
         $settings.language=$locale.variant
-        $settings | ConvertTo-Json -Depth 64 -Compress | Set-Content -LiteralPath $prefs -Encoding utf8NoBOM
+        $settings | ConvertTo-Json -Depth 64 -Compress | node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" write $prefs
+        if ($LASTEXITCODE) {throw 'Failed to update isolated profile'}
         $tag=$locale.tag
         $template=$title.$tag
     }
@@ -90,7 +92,7 @@ foreach ($locale in @([pscustomobject]@{variant='System'})+@($names)) {
         }
     }
     if ($app.ExitCode) {throw 'Unexpected exit code'}
-    $saved=Get-Content -Raw -LiteralPath $prefs | ConvertFrom-Json -AsHashtable
+    $saved=node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" read $prefs | ConvertFrom-Json -AsHashtable
     if ($saved.language -cne $locale.variant -or $saved.startup -ne 'Off') {throw 'Profile changed'}
     foreach ($file in $files.Keys) {
         if ((Get-FileHash -LiteralPath (Join-Path $notes $file)).Hash -ne $files[$file]) {throw "File changed: $file"}
@@ -103,7 +105,7 @@ foreach ($locale in @([pscustomobject]@{variant='System'})+@($names)) {
         $savedHash=(Get-FileHash -LiteralPath $original).Hash
         $profile=Join-Path $run 'LeafNote Data'
         [void][IO.Directory]::CreateDirectory($profile)
-        $prefs=Join-Path $profile 'settings.json'
+        $prefs=Join-Path $profile 'leafnote.db'
         Copy-Item -LiteralPath $original -Destination $prefs
         ConvertTo-Json -InputObject $profile -Compress | Set-Content -LiteralPath "$data/profile-location.json" -Encoding utf8NoBOM
     } else {

@@ -549,7 +549,7 @@ mod tests {
         let record = fs::read(&receipt)?;
         let (store, cfg) = storage::Store::open(data.clone())?;
         store.save(&cfg)?;
-        let settings = fs::read(data.join("settings.json"))?;
+        let settings = fs::read(data.join("leafnote.db"))?;
         fs::write(store.notes.join("保留.md"), "installed")?;
         drop(store);
         assert_eq!(storage::data_dir_for(&exe)?, data);
@@ -568,7 +568,7 @@ mod tests {
         assert!(remove_checked(&old).is_err());
         assert_eq!(fs::read(&receipt)?, record);
         assert_eq!(hash(&exe)?, hash(&next)?);
-        assert!(!portable.join("settings.json").exists());
+        assert!(!portable.join("leafnote.db").exists());
 
         // Isolate the portable files. An unverified replacement still cannot
         // be removed. Restore the exact former payload before uninstalling it.
@@ -583,7 +583,7 @@ mod tests {
         check(&new)?;
         assert_ne!(old.sha256, new.sha256);
         assert_eq!(storage::data_dir_for(&exe)?, data);
-        assert_eq!(fs::read(data.join("settings.json"))?, settings);
+        assert_eq!(fs::read(data.join("leafnote.db"))?, settings);
         assert_eq!(fs::read_to_string(data.join("Notes/保留.md"))?, "installed");
         assert_eq!(
             storage::data_dir_for(&executable(&backup))?,

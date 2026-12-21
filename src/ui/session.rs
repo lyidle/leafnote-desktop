@@ -2,7 +2,7 @@ mod library;
 mod transfer;
 use super::Room;
 use crate::{
-    domain::settings::Settings,
+    domain::settings::{IndexMode, Settings},
     i18n::Message,
     markdown::buffer::Buffer,
     storage::{
@@ -56,6 +56,7 @@ pub struct Session {
     pub serial: u64,
     pub hints: Arc<Index>,
     pub indexing: bool,
+    pub indexed_files: usize,
     index_job: Cancel,
     cache_flush: Option<Task<()>>,
     watcher: Option<(Library, Task<()>)>,
@@ -95,6 +96,7 @@ impl Session {
             cache_generation: 0,
             hints: Default::default(),
             indexing: false,
+            indexed_files: 0,
             index_job: Default::default(),
             cache_flush: None,
             watcher: None,
@@ -132,7 +134,11 @@ impl Session {
         if self.config.allow_remote != next.allow_remote {
             self.cache_generation += 1;
         }
+        let changed_mode = self.config.index_mode != next.index_mode;
         self.config = next;
+        if changed_mode {
+            self.apply_index_mode(cx);
+        }
         self.flush = None;
         self.settings_dirty = false;
         if auto {
@@ -166,7 +172,25 @@ impl Session {
             cx.background_executor()
                 .timer(Duration::from_millis(350))
                 .await;
-            let _ = this.update(cx, |s, cx| s.persist(cx));
+            let Ok(Some(save)) = this.update(cx, |s, _| {
+                s.settings_dirty.then(|| s.store.deferred_save(&s.config))
+            }) else {
+                return;
+            };
+            let result = cx.background_executor().spawn(async move { save() }).await;
+            let _ = this.update(cx, |s, cx| match result {
+                Ok(true) => s.settings_dirty = false,
+                Ok(false) => {}
+                Err(e) => {
+                    maintenance::record(&s.store.root, maintenance::Event::Error);
+                    super::failure::show(
+                        Message::from_error(&e)
+                            .context("无法保存设置 · {0}")
+                            .to_string(),
+                        cx,
+                    );
+                }
+            });
         }));
         cx.notify();
     }
@@ -207,6 +231,16 @@ impl Session {
             cx.notify();
         }
     }
+    pub fn apply_index_mode(&mut self, cx: &mut Context<Self>) {
+        self.release_index();
+        if self.config.index_mode == IndexMode::Auto
+            || (self.config.index_mode == IndexMode::Demand && self.sidebars.values().any(|v| *v))
+        {
+            self.rebuild(false, cx);
+        }
+        cx.notify();
+    }
+
     pub fn release_index(&mut self) {
         index::cancel(&self.index_job);
         self.watcher = None;
@@ -231,7 +265,11 @@ impl Session {
         self.refresh_library(false, cx);
     }
     pub fn rebuild(&mut self, force: bool, cx: &mut Context<Self>) {
+        if self.config.index_mode == IndexMode::Off {
+            return;
+        }
         self.indexed = true;
+        self.indexed_files = 0;
         self.refresh_library(force, cx);
     }
     fn refresh_library(&mut self, force: bool, cx: &mut Context<Self>) {
@@ -308,6 +346,26 @@ impl Session {
         index::cancel(&self.index_job);
         self.index_job = Default::default();
         let token = self.index_job.clone();
+        self.indexed_files = 0;
+        let (tx, rx) = async_channel::bounded::<usize>(1);
+        let progress_token = token.clone();
+        cx.spawn(async move |this, cx| {
+            while let Ok(n) = rx.recv().await {
+                if index::cancelled(&progress_token)
+                    || this
+                        .update(cx, |s, cx| {
+                            if s.indexing {
+                                s.indexed_files = n;
+                                cx.notify();
+                            }
+                        })
+                        .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
         let entries = self.entries.clone();
         let old = self.hints.clone();
         let root = self.store.root.clone();
@@ -334,7 +392,9 @@ impl Session {
                             }
                         }
                     };
-                    let mut index = Index::rebuild(&prev, &entries, &abort);
+                    let mut index = Index::build_with_progress(&prev, &entries, &abort, |n| {
+                        let _ = tx.try_send(n);
+                    });
                     index.track(snapshot);
                     let changed = rewrite || !index.matches(&prev);
                     let delay = live_update && !rewrite && changed;
@@ -500,7 +560,8 @@ impl Session {
             return note;
         }
         let session = cx.entity();
-        let doc = cx.new(|cx| Note::new(path.clone(), session, bookmark, cx));
+        let place = self.config.places.iter().find(|p| p.path == path).cloned();
+        let doc = cx.new(|cx| Note::new(path.clone(), session, bookmark, place, cx));
         self.registry.insert(path, doc.downgrade());
         doc
     }
@@ -546,6 +607,7 @@ impl Note {
         path: PathBuf,
         session: Entity<Session>,
         bookmark: Option<Bookmark>,
+        place: Option<crate::domain::settings::Place>,
         cx: &mut Context<Self>,
     ) -> Self {
         let mut s = Self {
@@ -573,7 +635,7 @@ impl Note {
             s.trail = pos.trail;
             s.load(Direction::Resume, cx);
         } else {
-            s.load(Direction::Reload, cx);
+            s.load_page(Direction::Reload, place, cx);
         }
         s
     }
@@ -595,6 +657,14 @@ impl Note {
         }
     }
     pub fn load(&mut self, dir: Direction, cx: &mut Context<Self>) {
+        self.load_page(dir, None, cx);
+    }
+    fn load_page(
+        &mut self,
+        dir: Direction,
+        resume: Option<crate::domain::settings::Place>,
+        cx: &mut Context<Self>,
+    ) {
         if self.loading || self.composing.is_some() {
             return;
         }
@@ -633,6 +703,8 @@ impl Note {
             (Direction::Reload, _) => Fetch::Page(Start::default(), None, None),
             _ => return,
         };
+        // Only the first load may return to a remembered page. A manual
+        // reload, scrollbar seek or explicit search always takes precedence.
         let path = self.path.clone();
         self.loading = true;
         self.debounce = None;
@@ -643,9 +715,21 @@ impl Note {
                 .background_executor()
                 .spawn(async move {
                     let result = match fetch {
-                        Fetch::Page(start, end, stamp) => {
-                            file::read(&path, start, end, stamp).map(|page| (page, None))
-                        }
+                        Fetch::Page(start, end, stamp) => file::read(&path, start, end, stamp)
+                            .and_then(|page| {
+                                if let Some(pos) = resume
+                                    && pos.size == page.slice.stamp.len
+                                    && pos.modified_ms == page.slice.stamp.modified_ms()
+                                    && pos.top >= page.slice.next.byte
+                                    && pos.top < pos.size
+                                {
+                                    let mut map = file::PageMap::new(&page.slice, &[]);
+                                    return map
+                                        .read_near(&path, || Some(pos.top))
+                                        .map(|(page, trail)| (page, Some((map, trail))));
+                                }
+                                Ok((page, None))
+                            }),
                         Fetch::Seek(mut pages, target) => pages
                             .read_near(&path, || Some(target.upgrade()?.load(Ordering::Relaxed)))
                             .map(|(page, trail)| (page, Some((pages, trail)))),
@@ -671,8 +755,8 @@ impl Note {
                             Direction::Previous => {
                                 s.trail.pop();
                             }
-                            Direction::Reload => s.trail.clear(),
-                            Direction::Seek(_) => {
+                            Direction::Reload | Direction::Seek(_) => {
+                                s.trail.clear();
                                 if let Some((pages, visited)) = trail {
                                     s.pages = Some(pages);
                                     s.trail = visited;

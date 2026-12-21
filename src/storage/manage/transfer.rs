@@ -632,7 +632,7 @@ mod tests {
         let git = root.join(".git");
         let staging = root.join(format!("{COPY_PREFIX}other"));
         let note = root.join("随笔.md");
-        let settings = data.join("settings.json");
+        let settings = data.join("leafnote.db");
         for dir in [&child, &git, &staging] {
             fs::create_dir_all(dir)?;
         }
@@ -803,7 +803,7 @@ mod tests {
         let target = root.join("目标");
         fs::create_dir(&source)?;
         fs::create_dir(&target)?;
-        let secret = data.join("settings.json");
+        let secret = data.join("leafnote.db");
         fs::write(&secret, "保留")?;
         let alias = source.join("别名");
         fs::hard_link(&secret, &alias)?;
@@ -823,7 +823,7 @@ mod tests {
         }
         assert!(Transfer::inspect(&root, &alias, &target, &data, true).is_err());
         assert!(
-            Transfer::inspect(&root, &alias.join("settings.json"), &target, &data, false).is_err()
+            Transfer::inspect(&root, &alias.join("leafnote.db"), &target, &data, false).is_err()
         );
         assert!(Transfer::inspect(&root, &target, &alias, &data, true).is_err());
         let plan = Transfer::inspect(&root, &source, &target, &data, true)?;

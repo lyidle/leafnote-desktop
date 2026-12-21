@@ -239,8 +239,9 @@ impl Room {
         }
         if !book.listed || book.scanning || (body && book.indexing) {
             let start = !book.listed;
-            // Never stream-read every file in parallel with a full rebuild.
-            self.sidebar.result = Some(vec![]);
+            // Publish name matches immediately while the body index is busy.
+            self.sidebar.result =
+                Some(index::search(&list, &q, false, &Default::default(), &hints));
             self.sidebar.searching = true;
             self.sidebar.waiting = true;
             if start {

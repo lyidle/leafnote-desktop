@@ -58,7 +58,8 @@ function Measure-LeafNoteImport([string]$Label,[string]$Mode,[int]$Trial) {
     [void][IO.Directory]::CreateDirectory($notes)
     [void][IO.Directory]::CreateDirectory("$profileDir/cache")
     [IO.File]::WriteAllText("$profileDir/portable.flag",'1')
-    [IO.File]::WriteAllText("$profileDir/settings.json",'{"minimize_to_tray":false}')
+    '{"minimize_to_tray":false}' | node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" write "$profileDir/leafnote.db"
+if ($LASTEXITCODE) {throw 'Failed to seed isolated profile'}
     $index = Join-Path $profileDir 'cache/search.lni'
     [IO.File]::WriteAllBytes($index,$initial)
     for ($i = 0; $i -lt $Count; $i++) {

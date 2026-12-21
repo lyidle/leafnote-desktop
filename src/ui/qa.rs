@@ -403,8 +403,10 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                         use crate::i18n::Language;
                         s.book.update(cx, |b, cx| b.persist(cx));
                         let book = s.book.read(cx);
-                        let bytes = fs::read(book.store.root.join("settings.json")).unwrap();
-                        let saved = serde_json::from_slice::<Settings>(&bytes).unwrap();
+                        let saved =
+                            storage::profile::load(&book.store.root.join(storage::database::NAME))
+                                .unwrap()
+                                .unwrap();
                         assert_eq!(saved.language, book.config.language);
                         assert_ne!(saved.language, Language::System);
                         let before = i18n::tag();

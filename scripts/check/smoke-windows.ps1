@@ -93,7 +93,8 @@ if ($PackageOnly) {
     return
 }
 [IO.File]::WriteAllText((Join-Path $dir 'portable.flag'),'1')
-[IO.File]::WriteAllText("$dir/settings.json",'{"minimize_to_tray":false}')
+'{"minimize_to_tray":false}' | node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" write "$dir/leafnote.db"
+if ($LASTEXITCODE) {throw 'Failed to seed isolated profile'}
 $note = Join-Path $run '开窗测试 1.md'
 [IO.File]::WriteAllText($note,'# 一份笔记')
 $params = @{
@@ -185,7 +186,7 @@ try {
         if ($other.Count -ne 1) { throw 'Missing second sticky' }
         [void]$app.WaitForExit(700)
         [LeafNoteEdgeProbe]::Together($app,$sticky[0],$other[0])
-        $cfg = Get-Content -LiteralPath "$dir/settings.json" -Raw | ConvertFrom-Json
+        $cfg = node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" read "$dir/leafnote.db" | ConvertFrom-Json
         if (!$cfg.sync_mode -or $cfg.sync -or !$cfg.auto_hide -or $cfg.profiles.Count -ne 2 -or
             $cfg.profiles[0].mode -ne $cfg.profiles[1].mode -or $cfg.profiles[0].mode -notin 'Light','Dark') {
             throw 'The saved mode and sticky preferences do not match the windows'
@@ -210,7 +211,7 @@ try {
     }
 }
 if ($app.ExitCode -ne 0) { throw "Unexpected shutdown $($app.ExitCode)" }
-if (!(Test-Path -LiteralPath "$dir/settings.json")) { throw 'Missing private configuration' }
+if (!(Test-Path -LiteralPath "$dir/leafnote.db")) { throw 'Missing private configuration' }
 if (Get-ChildItem -LiteralPath "$dir/open-requests" -Filter '*.open') { throw 'Mailbox still has requests' }
 if ([IO.File]::ReadAllText($files[0].FullName) -cne $text) { throw 'Saved note changed at shutdown' }
 if ($CheckSticky) {
@@ -218,9 +219,8 @@ if ($CheckSticky) {
     # sticky-only theme distinguishes mode sync from style sync.
     $profile = Join-Path $run 'custom'
     [void][IO.Directory]::CreateDirectory($profile)
-    $settings = Join-Path $profile 'settings.json'
-    $pref = Get-Content -LiteralPath "$dir/settings.json" -Raw | ConvertFrom-Json -AsHashtable
-    $pref.recent = @()
+    $settings = Join-Path $profile 'leafnote.db'
+    $pref = node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" read "$dir/leafnote.db" | ConvertFrom-Json -AsHashtable
     $pref.profiles[0].mode = 'Dark'
     $pref.profiles[1].mode = 'Dark'
     $accent = 0x73D7AC
@@ -248,7 +248,8 @@ if ($CheckSticky) {
             $pref.profiles[0].mode = 'Light'
             $pref.profiles[1].mode = 'Light'
         }
-        $pref | ConvertTo-Json -Depth 15 | Set-Content -LiteralPath $settings -Encoding utf8NoBOM
+        $pref | ConvertTo-Json -Depth 15 | node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" write $settings
+        if ($LASTEXITCODE) {throw 'Failed to update isolated profile'}
         $single = Start-Process @params -ArgumentList '--sticky'
         try {
             $wait = [Diagnostics.Stopwatch]::StartNew()
@@ -293,7 +294,7 @@ if ($CheckSticky) {
             }
         }
         if ($single.ExitCode -ne 0) { throw 'Standalone sticky failed' }
-        $pref = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json -AsHashtable
+        $pref = node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" read $settings | ConvertFrom-Json -AsHashtable
         $main = if ($enabled) { 'Dark' } else { 'Light' }
         if ($pref.grip.length -ne 113 -or $pref.grip.thickness -ne 19 -or
             $pref.sync_mode -ne $enabled -or $pref.auto_hide -ne $enabled -or $pref.sync -or

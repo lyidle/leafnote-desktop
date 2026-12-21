@@ -1,9 +1,11 @@
+pub(crate) mod database;
 pub mod dispatch;
 mod endings;
 pub mod file;
 pub mod find;
 pub mod index;
 pub(crate) mod location;
+pub(crate) mod profile;
 pub mod watch;
 
 use crate::domain::settings::{Settings, Startup};
@@ -84,8 +86,14 @@ pub struct Store {
     pub anchor: PathBuf,
     pub root: PathBuf,
     pub notes: PathBuf,
+    writer: std::sync::Arc<profile::Writer>,
     _lock: fs::File,
     profile_lock: Option<fs::File>,
+}
+impl Drop for Store {
+    fn drop(&mut self) {
+        self.writer.finish();
+    }
 }
 impl Store {
     pub fn mark_running(&self) -> bool {
@@ -128,6 +136,7 @@ impl Store {
                 root,
                 notes,
                 anchor,
+                writer: Default::default(),
                 _lock: lock,
                 profile_lock,
             },
@@ -135,25 +144,22 @@ impl Store {
         ))
     }
     fn read_settings(root: &Path) -> Result<Settings> {
-        let path = root.join("settings.json");
-        let settings = if location::regular(&path)? {
-            ensure!(
-                path.metadata()?.len() < 16 * 1024 * 1024,
-                Message::new("设置文件过大，请先备份并检查设置")
-            );
-            serde_json::from_slice(&fs::read(&path)?).with_context(|| {
-                Message::value("无法读取设置，原文件已保留 · {0}", path.display())
-            })?
-        } else {
-            Settings::default()
-        };
-        Ok(settings)
+        Ok(profile::load(&root.join(database::NAME))?.unwrap_or_default())
+    }
+    pub fn deferred_save(
+        &self,
+        settings: &Settings,
+    ) -> impl FnOnce() -> Result<bool> + Send + 'static + use<> {
+        let writer = self.writer.clone();
+        let token = writer.issue();
+        let path = self.root.join(database::NAME);
+        let notes = self.notes.clone();
+        let snapshot = settings.clone();
+        move || writer.commit(token, &path, &Self::portable(snapshot, &notes))
     }
     pub fn save(&self, settings: &Settings) -> Result<()> {
-        file::atomic_write(
-            &self.root.join("settings.json"),
-            &self.settings_bytes(settings)?,
-        )
+        ensure!(self.deferred_save(settings)()?);
+        Ok(())
     }
 
     /// Publish the UI selection only if the installed copy can reopen it.
@@ -169,16 +175,13 @@ impl Store {
         Ok(())
     }
 
-    fn settings_bytes(&self, settings: &Settings) -> Result<Vec<u8>> {
-        let mut stored = settings.clone();
+    fn portable(mut stored: Settings, notes: &Path) -> Settings {
         for path in stored.file_paths_mut() {
-            if let Ok(relative) = path.strip_prefix(&self.notes) {
+            if let Ok(relative) = path.strip_prefix(notes) {
                 *path = relative.to_owned();
             }
         }
-        let bytes = serde_json::to_vec(&stored)?;
-        ensure!(bytes.len() < 16 * 1024 * 1024, Message::new("设置项过多"));
-        Ok(bytes)
+        stored
     }
 }
 /// Store notebook-relative filenames so recents and custom order survive a
@@ -250,7 +253,7 @@ mod tests {
         let id = crate::platform::startup::identity(&exe);
         settings.startup = Startup::Standard;
         settings.startup_owner = Some(id.clone());
-        fs::create_dir(store.root.join("settings.json"))?;
+        fs::create_dir(store.root.join(database::NAME))?;
         for mode in [Startup::Early, Startup::Off] {
             assert!(store.save_startup(&mut settings, &exe, mode).is_err());
             assert_eq!(settings.startup, Startup::Standard);

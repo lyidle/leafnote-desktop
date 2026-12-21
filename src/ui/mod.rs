@@ -5,6 +5,7 @@ mod editor;
 mod failure;
 mod message;
 use message::Message;
+mod capacity;
 mod files;
 mod find;
 mod flip;
@@ -234,6 +235,25 @@ pub(crate) fn window_options() -> WindowOptions {
     opts
 }
 
+fn fit_sticky([x, y, width, height]: [i32; 4], work: Bounds<Pixels>) -> Option<Bounds<Pixels>> {
+    let origin = point(px(x as f32), px(y as f32));
+    // Require the title bar to be reachable after disconnecting a display.
+    if !work.contains(&origin) || work.size.width < px(426.) || work.size.height < px(286.) {
+        return None;
+    }
+    let size = size(
+        px(width.max(426) as f32).min(work.size.width),
+        px(height.max(286) as f32).min(work.size.height),
+    );
+    Some(Bounds::new(
+        point(
+            origin.x.min(work.right() - size.width),
+            origin.y.min(work.bottom() - size.height),
+        ),
+        size,
+    ))
+}
+
 fn launch(
     book: Entity<Session>,
     sticky: bool,
@@ -271,11 +291,29 @@ fn launch(
         (1216., 782., 800., 544.)
     };
     let mut bounds = Bounds::centered(None, size(px(width), px(height)), cx);
-    if sticky {
+    let mut display_id = None;
+    if sticky
+        && let Some(path) = files.first()
+        && let Some(saved) = book
+            .read(cx)
+            .config
+            .places
+            .iter()
+            .find(|p| &p.path == path)
+            .and_then(|p| p.sticky)
+        && let Some((id, rect)) = cx
+            .displays()
+            .into_iter()
+            .find_map(|d| fit_sticky(saved, d.visible_bounds()).map(|r| (d.id(), r)))
+    {
+        display_id = Some(id);
+        bounds = rect;
+    } else if sticky {
         let offset = px((cx.windows().len() % 6) as f32 * 21.);
         bounds.origin += point(offset, offset);
     }
     let opts = WindowOptions {
+        display_id,
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(minw), px(minh))),
         titlebar: Some(TitlebarOptions {

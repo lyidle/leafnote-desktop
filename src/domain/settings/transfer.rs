@@ -89,6 +89,7 @@ pub enum Payload {
         minimize_to_tray: Option<bool>,
         smart_pairs: bool,
         allow_remote: bool,
+        index_mode: super::IndexMode,
     },
     Space(Typography),
     Callouts(Vec<Callout>),
@@ -145,6 +146,7 @@ impl Payload {
                 minimize_to_tray: c.minimize_to_tray,
                 smart_pairs: c.smart_pairs,
                 allow_remote: c.allow_remote,
+                index_mode: c.index_mode,
             },
             Part::Space => Self::Space(p.typography.clone()),
             Part::Callouts => Self::Callouts(p.callouts.clone()),
@@ -254,7 +256,8 @@ impl Payload {
             Self::All { config, .. } => {
                 next = (**config).clone();
                 next.startup_owner = None;
-                next.recent = current.recent.clone();
+                next.recent.clone_from(&current.recent);
+                next.places.clone_from(&current.places);
             }
             &Self::General {
                 language,
@@ -266,6 +269,7 @@ impl Payload {
                 minimize_to_tray,
                 smart_pairs,
                 allow_remote,
+                index_mode,
             } => {
                 next.language = language;
                 for (p, view) in next.profiles.iter_mut().zip(views) {
@@ -278,6 +282,7 @@ impl Payload {
                 next.minimize_to_tray = minimize_to_tray;
                 next.smart_pairs = smart_pairs;
                 next.allow_remote = allow_remote;
+                next.index_mode = index_mode;
             }
             Self::Keys { bindings, modifier } => {
                 next.keys = bindings.clone();
@@ -415,6 +420,7 @@ mod tests {
             sync: false,
             allow_remote: true,
             startup_owner: Some("local owner".into()),
+            index_mode: super::super::IndexMode::Off,
             ..Settings::default()
         };
         prefs.recent.push(temp.path().join("private-note.md"));
@@ -437,7 +443,7 @@ mod tests {
             assert!(
                 !raw.contains("local owner")
                     && !raw.contains("private-note.md")
-                    && !raw.contains("index")
+                    && !raw.replace("index_mode", "").contains("index")
             );
             assert!(
                 Payload::read(
@@ -462,6 +468,10 @@ mod tests {
                 assert_eq!(next.profiles[0].code_themes[0].name, "Graphite");
             }
             assert_eq!(next.allow_remote, matches!(part, Part::All | Part::General));
+            assert_eq!(
+                next.index_mode == super::super::IndexMode::Off,
+                next.allow_remote
+            );
         }
         Ok(())
     }

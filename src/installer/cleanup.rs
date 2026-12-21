@@ -10,7 +10,7 @@ mod tests;
 const OWNER: &str = ".leafnote-owner.json";
 const POINTER: &str = "profile-location.json";
 const LOCK: &str = "leafnote.lock";
-const SETTINGS: &str = "settings.json";
+const SETTINGS: &str = storage::database::NAME;
 const UNKNOWN: &str = "无法确认数据归属，请取消勾选应用数据或检查所选目录";
 const CHANGED: &str = "数据位置或文件已改变，请重新打开向导";
 
@@ -212,20 +212,11 @@ impl KnownFile {
 }
 
 fn preferences(path: &Path, exe: &Path) -> Result<Option<Preferences>> {
-    let Some(meta) = files::regular(path)? else {
+    let Some(cfg) = storage::profile::load(path).context(tr(UNKNOWN))? else {
         return Ok(None);
     };
-    ensure!(meta.len() < 16 * 1024 * 1024, tr(UNKNOWN));
-    let bytes = fs::read(path)?;
-    let cfg: Preferences = serde_json::from_slice(&bytes).context(tr(UNKNOWN))?;
-
-    let raw: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(&bytes)?;
-    // Config defaults alone must not turn an unrelated {} into app settings.
-    let shape = serde_json::to_value(&cfg)?;
     ensure!(
-        shape
-            .as_object()
-            .is_some_and(|obj| obj.len() == raw.len() && obj.keys().all(|k| raw.contains_key(k))),
+        storage::database::check(path.parent().context(tr(UNKNOWN))?)?,
         tr(UNKNOWN)
     );
     let id = crate::platform::startup::identity(exe);
@@ -350,7 +341,7 @@ impl Plan {
         if let Some((prior, cfg)) = &self.settings {
             prior.verify()?;
             Owner::new(spec, &self.locations.active)?.check()?;
-            storage::file::atomic_write(&prior.path, &serde_json::to_vec(cfg)?)?;
+            storage::profile::save(&prior.path, cfg, false)?;
         }
         if !self.selection.data {
             return Ok(());

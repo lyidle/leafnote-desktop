@@ -127,7 +127,7 @@ fn configure_preferences(
         && mode == Startup::Off
         && library.is_none()
         && !storage::location::active(&data)?
-            .join("settings.json")
+            .join(storage::database::NAME)
             .try_exists()?
     {
         return Ok(());
@@ -171,19 +171,9 @@ fn configure_preferences(
 pub(super) fn installed_preferences(
     spec: &Install,
 ) -> Option<(Language, Option<PathBuf>, PathBuf)> {
-    #[derive(Deserialize)]
-    struct Preference {
-        language: Language,
-        directory: Option<PathBuf>,
-    }
     let anchor = storage::normal_path(&spec.data_dir().ok()?).ok()?;
     let root = storage::location::active(&anchor).ok()?;
-    let path = root.join("settings.json");
-    let info = fs::symlink_metadata(&path).ok()?;
-    if !info.is_file() || info.len() >= 16 * 1024 * 1024 {
-        return None;
-    }
-    let cfg = serde_json::from_slice::<Preference>(&fs::read(path).ok()?).ok()?;
+    let cfg = storage::profile::load(&root.join(storage::database::NAME)).ok()??;
     Some((cfg.language, cfg.directory, root))
 }
 

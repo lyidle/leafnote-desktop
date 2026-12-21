@@ -206,7 +206,9 @@ fn settings_persist_and_change_drag_actions_in_sticky_and_main(cx: &mut TestAppC
     main.act(|s, _, cx| s.book.update(cx, |b, cx| b.persist(cx)));
     let profile = main.get(|s, cx| s.book.read(cx).store.root.clone());
     let saved: crate::domain::settings::Settings =
-        serde_json::from_slice(&fs::read(profile.join("settings.json")).unwrap()).unwrap();
+        crate::storage::profile::load(&profile.join(crate::storage::database::NAME))
+            .unwrap()
+            .unwrap();
     assert_eq!(saved.browser, cfg);
     let to = sticky.bounds("file-0").center();
     let other = dir.join(file.file_name().unwrap());
