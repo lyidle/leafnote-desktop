@@ -276,6 +276,23 @@ impl Room {
         }
     }
 
+    #[cfg(all(windows, feature = "qa", debug_assertions))]
+    pub(super) fn park_for_sample(&mut self, w: &mut Window, cx: &mut Cx) {
+        assert!(self.sticky && !w.is_visible());
+        let now = dock::Sample::offscreen(w);
+        let anchor = Anchor {
+            frame: now.frame,
+            edge: dock::Edge::Top,
+        };
+        let size = self.book.read(cx).config.grip;
+        let slot = free_grip(now, anchor, size, None, cx).unwrap();
+        self.dock.anchor = Some(anchor);
+        self.dock.size = size;
+        self.dock.folded = Some((dock::prepare(w).unwrap(), slot));
+        self.start_motion(true, w, cx);
+        assert!(self.dock.hidden() && self.dock.motion.is_none());
+    }
+
     pub(super) fn unfold(&mut self, w: &mut Window, cx: &mut Cx) {
         if self.dock.hidden() && !self.dock.motion.as_ref().is_some_and(|m| !m.closing) {
             self.start_motion(false, w, cx);

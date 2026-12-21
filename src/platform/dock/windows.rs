@@ -64,6 +64,30 @@ pub fn sample(w: &Window) -> Option<Sample> {
     }
 }
 
+// Hidden QA windows do not participate in pointer hit testing or snapping.
+// Measure their own client rectangle without moving a window on the desktop.
+#[cfg(all(feature = "qa", debug_assertions))]
+impl Sample {
+    pub(crate) fn offscreen(w: &Window) -> Self {
+        let h = handle(w).unwrap();
+        let mut r = RECT::default();
+        let mut origin = POINT::default();
+        unsafe {
+            assert_eq!(IsWindowVisible(h), 0);
+            assert_ne!(GetClientRect(h, &mut r), 0);
+            assert_ne!(ClientToScreen(h, &mut origin), 0);
+        }
+        let frame = Rect::from(r).at(origin.x, origin.y);
+        Self {
+            frame,
+            work: frame,
+            scale: w.scale_factor(),
+            pressed: false,
+            inside: false,
+        }
+    }
+}
+
 fn outer(w: &Window) -> Result<(HWND, Rect)> {
     let h = handle(w).ok_or_else(|| anyhow::anyhow!(crate::i18n::tr("窗口句柄不可用")))?;
     let mut r = RECT::default();

@@ -1,8 +1,8 @@
 #Requires -Version 7.4
-# Offscreen, debug-only GPUI samples. Never launch a release or a setup wizard.
+# Offscreen, debug-only GPUI samples. The wizard preview never installs files.
 [CmdletBinding()]
 param(
-    [ValidateSet('welcome','sticky','pictures','long','tabs')][string[]]$Cases=@('welcome','sticky','pictures'),
+    [ValidateSet('welcome','sticky','pictures','long','tabs','setup','folded','restored')][string[]]$Cases=@('welcome','sticky','pictures'),
     [ValidatePattern('^leafnote(?:-[a-z0-9-]+)?\.exe$')][string]$Binary='leafnote.exe'
 )
 $ErrorActionPreference='Stop'
@@ -36,7 +36,7 @@ foreach ($case in $Cases) {
     $options=@{
         FilePath=$program
         WorkingDirectory=$out
-        ArgumentList='--snapshots'
+        ArgumentList=if ($case -eq 'setup') { '--snap-setup' } else { '--snapshots' }
         WindowStyle='Hidden'
         RedirectStandardError=$log
         RedirectStandardOutput="$log.out"

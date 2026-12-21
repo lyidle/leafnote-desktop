@@ -191,6 +191,10 @@ pub fn show(remove: bool) -> Result<()> {
             if preview {
                 ui::qa::size_hidden(w, size);
                 window.update(cx, |_, cx| {
+                    if env::var("LEAFNOTE_QA_IDLE").as_deref() == Ok("setup") {
+                        ui::qa::idle::capture(w, cx, |_, _, _, _| {});
+                        return;
+                    }
                     cx.spawn_in(w, async move |view, cx| {
                         use crate::i18n::{Language, tag};
                         let original = tag();

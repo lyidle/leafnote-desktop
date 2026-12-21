@@ -4,6 +4,8 @@ use super::*;
 pub(super) fn sample(case: &str, notes: &Path) -> Result<Vec<PathBuf>> {
     match case {
         "welcome" | "sticky" => Ok(Vec::new()),
+        #[cfg(windows)]
+        "folded" | "restored" => Ok(Vec::new()),
         "long" => {
             use std::io::Write;
             let note = notes.join("long.md");
@@ -47,13 +49,23 @@ pub(super) fn sample(case: &str, notes: &Path) -> Result<Vec<PathBuf>> {
     }
 }
 
-pub(super) fn capture(w: &mut Window, cx: &mut Cx) {
-    cx.spawn_in(w, async move |_, cx| {
+pub(crate) fn capture<V: 'static>(
+    w: &mut Window,
+    cx: &mut Context<V>,
+    step: impl Fn(usize, &mut V, &mut Window, &mut Context<V>) + 'static,
+) {
+    fs::create_dir_all(dest()).unwrap();
+    cx.spawn_in(w, async move |view, cx| {
         // Allow asynchronous file reads and image uploads to complete.
         for n in 0..4 {
             cx.background_executor()
                 .timer(Duration::from_millis(600))
                 .await;
+            view.update_in(cx, |state, w, cx| {
+                assert!(!w.is_visible());
+                step(n, state, w, cx);
+            })
+            .unwrap();
             cx.update(|w, cx| {
                 assert!(!w.is_visible());
                 if n == 0 {

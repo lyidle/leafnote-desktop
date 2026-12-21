@@ -2,7 +2,7 @@
 //! All files, including generated notes and settings, live in a private temp tree.
 mod documents;
 mod edges;
-mod idle;
+pub(crate) mod idle;
 mod scene;
 use super::*;
 pub(crate) use scene::tap;
@@ -46,7 +46,7 @@ pub fn screens() -> Result<()> {
             store,
             cfg,
             paths,
-            matches!(case.as_str(), "sticky" | "pictures"),
+            matches!(case.as_str(), "sticky" | "pictures" | "folded" | "restored"),
             false,
         );
         return Ok(());
@@ -117,9 +117,20 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
         size(px(1216.), px(782.))
     };
     size_hidden(w, target);
-    if std::env::var_os("LEAFNOTE_QA_IDLE").is_some() {
-        idle::capture(w, cx);
-        return;
+    match std::env::var("LEAFNOTE_QA_IDLE").as_deref() {
+        #[cfg(windows)]
+        Ok(case @ ("folded" | "restored")) => {
+            let restore = case == "restored";
+            idle::capture(w, cx, move |n, room, w, cx| match n {
+                1 => room.park_for_sample(w, cx),
+                2 if restore => room.unfold(w, cx),
+                3 => assert_ne!(room.dock.hidden(), restore),
+                _ => {}
+            });
+            return;
+        }
+        Ok(_) => return idle::capture(w, cx, |_, _, _, _| {}),
+        Err(_) => {}
     }
     let names: &[&str] = if sticky {
         &[
