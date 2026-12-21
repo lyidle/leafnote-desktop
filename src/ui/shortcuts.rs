@@ -13,7 +13,7 @@ pub(super) fn global(book: &Entity<Session>, cmd: Cmd, cx: &mut App) {
             .update(cx, |s, cx| {
                 if let Some(record) = s.preferences.as_ref().and_then(|p| p.record) {
                     let key = s.book.read(cx).config.keys.key(cmd).to_owned();
-                    s.assign(record, key, cx);
+                    s.capture_key(record, key, cx);
                     return true;
                 }
                 false

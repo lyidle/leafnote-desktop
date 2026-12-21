@@ -36,6 +36,10 @@ impl Room {
         if escape && cmd != Cmd::Dismiss {
             return;
         }
+        if self.preferences.as_ref().is_some_and(|p| p.testing) {
+            self.capture_key(cmd, shortcuts::chord(k).unwrap_or_default(), cx);
+            return;
+        }
         let key = if cmd.plain_allowed(k) {
             shortcuts::chord(k).ok_or_else(|| anyhow::anyhow!("{}", tr("需要一个主键")))
         } else {
@@ -46,9 +50,24 @@ impl Room {
             Err(error) => self.key_error(cmd, error.to_string(), cx),
         }
     }
+    pub(in crate::ui) fn capture_key(&mut self, cmd: Cmd, key: String, cx: &mut Cx) {
+        if let Some(p) = &mut self.preferences
+            && p.testing
+        {
+            p.testing = false;
+            p.record = None;
+            let expected = self.book.read(cx).config.keys.key(cmd);
+            p.matched = Some((cmd, !key.is_empty() && key == expected));
+            cx.notify();
+        } else {
+            self.assign(cmd, key, cx)
+        }
+    }
     fn key_error(&mut self, cmd: Cmd, why: String, cx: &mut Cx) {
         if let Some(p) = &mut self.preferences {
             p.record = None;
+            p.testing = false;
+            p.matched = None;
             p.key_error = Some((cmd, why));
         }
         cx.notify();
@@ -70,6 +89,8 @@ impl Room {
         self.book.update(cx, |book, cx| book.installed(next, cx));
         if let Some(p) = &mut self.preferences {
             p.record = None;
+            p.testing = false;
+            p.matched = None;
             p.key_error = issue;
             if p.key_error.is_some() {
                 p.global_keys = true;
@@ -86,6 +107,8 @@ impl Room {
         self.install_config(next, cx)?;
         if let Some(p) = &mut self.preferences {
             p.record = None;
+            p.testing = false;
+            p.matched = None;
             p.key_error = None;
         }
         Ok(())
@@ -96,10 +119,16 @@ impl Room {
             self.key_error(cmd, error.to_string(), cx);
         }
     }
-    fn listen_key(&mut self, c: Cmd, w: &mut Window, cx: &mut Cx) {
+    fn listen_key(&mut self, c: Cmd, testing: bool, w: &mut Window, cx: &mut Cx) {
         if let Some(p) = &mut self.preferences {
-            p.record = (p.record != Some(c)).then_some(c);
+            p.record = (p.record != Some(c) || testing != p.testing).then_some(c);
+            p.testing = testing;
+            p.matched = None;
             p.key_error = None;
+            if testing && self.book.read(cx).config.keys.key(c).is_empty() {
+                p.record = None;
+                p.key_error = Some((c, tr("未绑定快捷键").to_owned()));
+            }
         }
         self.focus.focus(w, cx);
         cx.notify();
@@ -117,7 +146,9 @@ impl Room {
         let active = p.record == Some(c);
         let blocked = native_keys::blocked(c, keys, cx);
         let problem = p.key_error.as_ref().is_some_and(|e| e.0 == c) || blocked;
-        let title = if active {
+        let title = if active && p.testing {
+            tr("请按绑定的快捷键…")
+        } else if active {
             tr("请按新快捷键…")
         } else if key.is_empty() {
             tr("未绑定")
@@ -132,7 +163,7 @@ impl Room {
         let record = hit(format!("bind-{c:?}"), i)
             .role(Role::Button)
             .aria_label(format!("{}  {title}", c.label()))
-            .w(px(if compact { 177. } else { 236. }))
+            .w(px(if compact { 158. } else { 205. }))
             .h(px(34.))
             .px(px(7.))
             .border_1()
@@ -154,7 +185,7 @@ impl Room {
                 .truncate(),
             )
             .menu_hint(move |w, cx| component::tooltip::Tooltip::new(tip).build(w, cx))
-            .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, w, cx)));
+            .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, false, w, cx)));
         row()
             .gap(px(6.))
             .w_full()
@@ -166,6 +197,12 @@ impl Room {
                     .line_clamp(2),
             )
             .child(record)
+            .child(
+                pill(format!("test-{c:?}"), tr("检测"), i, active && p.testing)
+                    .role(Role::Button)
+                    .opacity(if key.is_empty() { 0.45 } else { 1. })
+                    .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, true, w, cx))),
+            )
             .child(
                 tool(format!("clear-{c:?}"), "x", tr("清除"), i)
                     .on_click(cx.listener(move |s, _, _, cx| s.assign(c, String::new(), cx))),
@@ -185,7 +222,15 @@ impl Room {
             let filter = cx.new(|cx| InputState::new(w, cx).clean_on_escape());
             let scroll = UniformListScrollHandle::new();
             let handle = scroll.clone();
-            cx.subscribe(&filter, move |_, _, event: &InputEvent, cx| {
+            cx.subscribe(&filter, move |s, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(p) = &mut s.preferences
+                {
+                    p.record = None;
+                    p.matched = None;
+                    p.testing = false;
+                    p.key_error = None;
+                }
                 if matches!(event, InputEvent::Change) {
                     handle.scroll_to_item(0, ScrollStrategy::Top);
                     cx.notify();
@@ -248,6 +293,8 @@ impl Room {
                 if let Some(p) = &mut s.preferences {
                     p.global_keys = *n == 1;
                     p.record = None;
+                    p.testing = false;
+                    p.matched = None;
                     p.key_error = None;
                 }
                 handle.scroll_to_item(0, ScrollStrategy::Top);
@@ -262,6 +309,8 @@ impl Room {
             action(id, name, glyph, i.sub, hover).on_click(cx.listener(move |s, _, w, cx| {
                 if let Some(p) = &mut s.preferences {
                     p.record = None;
+                    p.testing = false;
+                    p.matched = None;
                 }
                 s.focus.focus(w, cx);
                 s.dialog = Some(if clear {
@@ -282,7 +331,14 @@ impl Room {
             .gap(px(10.))
             .child(scopes.suffix(actions))
             .child(filter.cleanable(true));
-        if let Some((cmd, error)) = &p.key_error {
+        if let Some((cmd, matched)) = p.matched {
+            let (status, color) = if matched {
+                (tr("快捷键匹配"), i.highlight())
+            } else {
+                (tr("按键不匹配"), i.danger())
+            };
+            content = content.child(label(format!("{} · {status}", cmd.label()), 13., color));
+        } else if let Some((cmd, error)) = &p.key_error {
             content = content.child(
                 row()
                     .rounded(px(7.))
@@ -303,7 +359,7 @@ impl Room {
                 if p.global_keys {
                     tr("应用在后台时也可用。红框表示系统占用，点击重新录制。")
                 } else {
-                    tr("点击快捷键录制，按 Esc 取消。冲突时保留原快捷键。")
+                    tr("点击快捷键录制，按 Esc 取消。检测只检查按键，不执行命令。")
                 },
                 13.,
                 i.sub,

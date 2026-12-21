@@ -213,6 +213,26 @@ fn clear_shortcuts_requires_confirmation_and_restores_both_scopes(cx: &mut TestA
     d.click("settings");
     d.click("prefs-Keys");
     let modifier = d.get(|s, cx| s.book.read(cx).config.browser.modifier);
+    d.click("test-New");
+    d.key(if cfg!(target_os = "macos") {
+        "cmd-n"
+    } else {
+        "ctrl-n"
+    });
+    assert_eq!(
+        d.get(|s, _| s.preferences.as_ref().unwrap().matched),
+        Some((Cmd::New, true))
+    );
+    d.click("test-New");
+    d.key(if cfg!(target_os = "macos") {
+        "cmd-o"
+    } else {
+        "ctrl-o"
+    });
+    assert_eq!(
+        d.get(|s, _| s.preferences.as_ref().unwrap().matched),
+        Some((Cmd::New, false))
+    );
     d.click("bind-New");
     d.click("clear-keys");
     d.click("cancel");

@@ -93,6 +93,8 @@ pub(super) struct Preferences {
     target: usize,
     dark: bool,
     pub record: Option<Cmd>,
+    pub testing: bool,
+    pub matched: Option<(Cmd, bool)>,
     pub global_keys: bool,
     pub key_error: Option<(Cmd, String)>,
     picker: Option<color::Picker>,
@@ -130,6 +132,8 @@ impl Preferences {
         self.license = None;
         self.show_cache = false;
         self.record = None;
+        self.testing = false;
+        self.matched = None;
         self.key_error = None;
         self.code_error = None;
         self.callout_errors = [None; 2];
@@ -181,6 +185,8 @@ impl Room {
             },
             target,
             record: None,
+            testing: false,
+            matched: None,
             global_keys: false,
             key_error: None,
             dark: self.book.read(cx).config.profiles[target]
