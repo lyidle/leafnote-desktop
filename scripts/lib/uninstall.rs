@@ -54,6 +54,8 @@ unsafe extern "system" {
         startup: *mut StartupInfo,
         info: *mut ProcessInfo,
     ) -> i32;
+    fn GetThreadErrorMode() -> u32;
+    fn SetThreadErrorMode(mode: u32, old: *mut u32) -> i32;
     fn GetLastError() -> u32;
     fn FormatMessageW(
         flags: u32,
@@ -67,9 +69,130 @@ unsafe extern "system" {
     fn ExitProcess(status: u32) -> !;
 }
 
+type Handle = *const c_void;
+
+#[derive(Clone, Copy)]
+#[repr(C)]
+struct Rect {
+    left: i32,
+    top: i32,
+    right: i32,
+    bottom: i32,
+}
+
+// DRAWITEMSTRUCT for the only owner-drawn control, the dismiss button.
+#[repr(C)]
+struct DrawItem {
+    kind: u32,
+    id: u32,
+    index: u32,
+    action: u32,
+    state: u32,
+    control: Handle,
+    dc: Handle,
+    rect: Rect,
+    data: usize,
+}
+
 #[link(name = "user32")]
 unsafe extern "system" {
-    fn MessageBoxW(owner: *const c_void, text: *const u16, title: *const u16, flags: u32) -> i32;
+    fn DialogBoxParamW(
+        module: Handle,
+        template: *const u16,
+        owner: Handle,
+        callback: unsafe extern "system" fn(Handle, u32, usize, isize) -> isize,
+        param: isize,
+    ) -> isize;
+    fn EndDialog(window: Handle, result: isize) -> i32;
+    fn SetDlgItemTextW(window: Handle, id: i32, text: *const u16) -> i32;
+    fn GetDlgCtrlID(control: Handle) -> i32;
+    fn GetWindowTextW(window: Handle, text: *mut u16, limit: i32) -> i32;
+    fn SendMessageW(window: Handle, msg: u32, wp: usize, lp: isize) -> isize;
+    fn FillRect(dc: Handle, rect: *const Rect, brush: Handle) -> i32;
+    fn DrawTextW(dc: Handle, text: *const u16, len: i32, rect: *mut Rect, flags: u32) -> i32;
+}
+
+#[link(name = "gdi32")]
+unsafe extern "system" {
+    fn GetStockObject(index: i32) -> Handle;
+    fn SetDCBrushColor(dc: Handle, color: u32) -> u32;
+    fn SetTextColor(dc: Handle, color: u32) -> u32;
+    fn SetBkColor(dc: Handle, color: u32) -> u32;
+    fn SetBkMode(dc: Handle, mode: i32) -> i32;
+    fn SelectObject(dc: Handle, object: Handle) -> Handle;
+    fn RoundRect(dc: Handle, x: i32, y: i32, right: i32, bottom: i32, rx: i32, ry: i32) -> i32;
+    fn SaveDC(dc: Handle) -> i32;
+    fn RestoreDC(dc: Handle, state: i32) -> i32;
+}
+
+// Keep the diagnostics surface and accent in sync with src/native_report.rs.
+const PAPER: u32 = 0xfcf6f2;
+const ACCENT: u32 = 0x9e5838;
+const TEXT: u32 = 0x301c15;
+const DC_BRUSH: i32 = 18;
+
+unsafe extern "system" fn report(hwnd: Handle, msg: u32, wp: usize, lp: isize) -> isize {
+    unsafe {
+        match msg {
+            0x0110 => {
+                // WM_INITDIALOG
+                SetDlgItemTextW(hwnd, 3, lp as *const u16);
+                1
+            }
+            0x0111 if matches!(wp & 0xffff, 1 | 2) => {
+                // IDOK, IDCANCEL / Esc
+                EndDialog(hwnd, 1);
+                1
+            }
+            0x0010 => {
+                // WM_CLOSE
+                EndDialog(hwnd, 1);
+                1
+            }
+            0x0133 | 0x0136 | 0x0138 => {
+                // WM_CTLCOLOREDIT, WM_CTLCOLORDLG, WM_CTLCOLORSTATIC
+                let dc = wp as Handle;
+                SetDCBrushColor(dc, PAPER);
+                SetBkColor(dc, PAPER);
+                SetTextColor(
+                    dc,
+                    if GetDlgCtrlID(lp as Handle) == 4 {
+                        ACCENT
+                    } else {
+                        TEXT
+                    },
+                );
+                GetStockObject(DC_BRUSH) as isize
+            }
+            0x002b if wp == 1 && lp != 0 => {
+                // WM_DRAWITEM
+                let item = &*(lp as *const DrawItem);
+                let dc = item.dc;
+                let saved = SaveDC(dc);
+                let brush = GetStockObject(DC_BRUSH);
+                SetDCBrushColor(dc, PAPER);
+                FillRect(dc, &item.rect, brush);
+                SetDCBrushColor(dc, if item.state & 1 != 0 { TEXT } else { ACCENT });
+                SelectObject(dc, brush);
+                SelectObject(dc, GetStockObject(8)); // NULL_PEN
+                let mut rect = item.rect;
+                let radius = rect.bottom / 3;
+                RoundRect(dc, 0, 0, rect.right, rect.bottom, radius, radius);
+                let mut label = [0u16; 48];
+                let len = GetWindowTextW(item.control, label.as_mut_ptr(), 48);
+                let font = SendMessageW(item.control, 0x31, 0, 0); // WM_GETFONT
+                if font != 0 {
+                    SelectObject(dc, font as Handle);
+                }
+                SetTextColor(dc, 0xffffff);
+                SetBkMode(dc, 1);
+                DrawTextW(dc, label.as_ptr(), len, &mut rect, 0x825); // single line, centered
+                RestoreDC(dc, saved);
+                1
+            }
+            _ => 0,
+        }
+    }
 }
 
 #[panic_handler]
@@ -80,6 +203,10 @@ fn panic(_: &core::panic::PanicInfo<'_>) -> ! {
 // One call on the entry thread. Keep large UTF-16 buffers in zero-filled BSS.
 #[unsafe(no_mangle)]
 pub extern "C" fn launch() -> ! {
+    // Return file errors here without changing policy for the installed app.
+    unsafe {
+        SetThreadErrorMode(GetThreadErrorMode() | 0x8001, core::ptr::null_mut());
+    }
     static mut PATH: [u16; CAPACITY] = [0; CAPACITY];
     static mut DIR: [u16; CAPACITY] = [0; CAPACITY];
     let (path, dir) = unsafe { (&mut *(&raw mut PATH), &mut *(&raw mut DIR)) };
@@ -152,25 +279,29 @@ pub extern "C" fn launch() -> ! {
 }
 
 fn fail(code: u32) -> ! {
-    let mut message = MaybeUninit::<[u16; 512]>::uninit();
-    let mut title = [0u16; APP.len() + 1];
-    for (unit, byte) in title.iter_mut().zip(APP.bytes()) {
-        *unit = byte as u16;
-    }
+    // Preserve a useful diagnostic even if the OS has no text for this code.
+    // FormatMessage never interpolates unknown insertion strings.
+    const { assert!(APP.len() + 15 + 512 <= 576) };
+    let mut buffer = MaybeUninit::<[u16; 576]>::uninit();
+    let text = buffer.as_mut_ptr().cast::<u16>();
     unsafe {
-        // Use the system's localized message without expanding parameter inserts.
-        if FormatMessageW(
-            0x1200,
-            null(),
-            code,
-            0,
-            message.as_mut_ptr().cast(),
-            512,
-            null(),
-        ) != 0
-        {
-            MessageBoxW(null(), message.as_ptr().cast(), title.as_ptr(), 0x10);
+        let mut cursor = text;
+        for byte in APP.bytes().chain(b"   0x".iter().copied()) {
+            cursor.write(byte as u16);
+            cursor = cursor.add(1);
         }
+        for shift in (0..8).rev() {
+            let digit = (code >> (shift * 4)) & 15;
+            cursor.write(b"0123456789ABCDEF"[digit as usize] as u16);
+            cursor = cursor.add(1);
+        }
+        cursor.write(13);
+        cursor.add(1).write(10);
+        let detail = cursor.add(2);
+        if FormatMessageW(0x1200, null(), code, 0, detail, 512, null()) == 0 {
+            detail.write(0);
+        }
+        DialogBoxParamW(null(), 81 as *const u16, null(), report, text as isize);
         ExitProcess(code.max(1))
     }
 }

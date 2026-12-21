@@ -35,6 +35,7 @@ fn write_resources(out: &Path, app: &str, product: &str, title: &str) {
     let tags = launcher.lines().next().unwrap().split('\t');
     let names = row(&launcher, product);
     let descriptions = row(&installer, title);
+    let captions = row(&launcher, "关闭窗口");
     let icon = out
         .join(format!("{app}.ico"))
         .to_str()
@@ -42,7 +43,26 @@ fn write_resources(out: &Path, app: &str, product: &str, title: &str) {
         .replace('\\', "\\\\");
     let mut rc = format!("#pragma code_page(65001)\nLANGUAGE 0, 0\n1 ICON \"{icon}\"\n");
     let version = out.join("uninstall-version.rc");
-    for ((tag, name), description) in tags.zip(names).zip(descriptions) {
+    // Offline SDKs provide rc.exe without adding WinRes.h to INCLUDE.
+    rc.push_str(
+        r#"
+#define DS_SETFONT 0x40
+#define DS_CENTER 0x800
+#define WS_POPUP 0x80000000
+#define WS_CAPTION 0xc00000
+#define WS_SYSMENU 0x80000
+#define WS_MINIMIZEBOX 0x20000
+#define WS_EX_APPWINDOW 0x40000
+#define SS_NOPREFIX 0x80
+#define ES_READONLY 0x800
+#define ES_MULTILINE 4
+#define ES_AUTOVSCROLL 0x40
+#define WS_VSCROLL 0x200000
+#define WS_TABSTOP 0x10000
+#define BS_OWNERDRAW 11
+"#,
+    );
+    for (((tag, name), description), close) in tags.zip(names).zip(descriptions).zip(captions) {
         if tag == "key" {
             continue;
         }
@@ -50,6 +70,21 @@ fn write_resources(out: &Path, app: &str, product: &str, title: &str) {
         let id = unsafe { LocaleNameToLCID(wide.as_ptr(), 0) } as u16;
         assert_ne!(id, 0, "invalid Windows locale: {tag}");
         writeln!(rc, "LANGUAGE {}, {}", id & 0x3ff, id >> 10).unwrap();
+        // This report must be available even when the installed app is missing.
+        // Dialog units follow the system font size. No secondary runtime is loaded.
+        let caption = description.replace('"', "\"\"");
+        let button = close.replace('"', "\"\"");
+        writeln!(rc, r#"
+81 DIALOGEX 0, 0, 286, 143
+STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+EXSTYLE WS_EX_APPWINDOW
+CAPTION "{caption}"
+FONT 10, "Segoe UI"
+BEGIN
+    LTEXT "{caption}", 4, 14, 12, 258, 20, SS_NOPREFIX
+    CONTROL "", 3, "EDIT", ES_READONLY | ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP, 14, 35, 258, 66
+    CONTROL "{button}", 1, "BUTTON", BS_OWNERDRAW | WS_TABSTOP, 210, 112, 62, 21
+END"#).unwrap();
         winresource::WindowsResource::new()
             .set_language(id)
             .set("ProductName", name)
