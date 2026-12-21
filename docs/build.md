@@ -12,10 +12,10 @@
 .\scripts\dev.ps1                # 编译最新源码并打开主窗口
 .\scripts\dev.ps1 -Sticky        # 编译后打开便签
 .\scripts\dev.ps1 -WhatIf        # 预览编译命令及数据目录
-.\scripts\dev.ps1 -Build:$false  # 直接运行上次编译的开发版
+.\scripts\dev.ps1 -Build:$false  # 打开 target/debug 下的已有版本
 ```
 
-修改源码后先退出开发版主窗口和便签，再运行[开发脚本](../scripts/dev.ps1)。Cargo 会复用已编译的依赖。脚本只启动 `target/debug/` 里的开发版，编译失败时会停止。默认数据目录为 `local/dev-data/`，可通过 `LEAFNOTE_DATA` 指定独立绝对路径。
+修改源码后先退出开发版主窗口和便签，再运行[开发脚本](../scripts/dev.ps1)。Cargo 会复用已编译的依赖。脚本启动 Cargo 本次返回的程序。指定目标架构时会使用对应子目录的程序，编译失败或有多个目标时会停止。`-Build:$false` 只打开默认 `target/debug/` 里的已有程序。默认数据目录为 `local/dev-data/`，可通过 `LEAFNOTE_DATA` 指定独立绝对路径。
 
 **打包前请退出开发版。** `scripts/package/` 下的 `all.ps1`、`windows.ps1` 和 `macos.ps1` 会先清空本仓的 `dist/` 和 `local/dev-data/`，包含其中的测试笔记与设置。多架构用 `all.ps1` 一次构建，整批只清理一次。可以用 `./scripts/lib/reset-package.ps1 -WhatIf` 查看范围。日常开发启动、`-Lint`、源码归档与验包均保留这些目录。
 

@@ -3,7 +3,7 @@
 .SYNOPSIS
 默认增量编译当前源码并启动墨页。
 .PARAMETER Build
-默认开启。-Build:$false 只启动已有开发版。
+默认开启。-Build:$false 只启动 target/debug 下的已有开发版。
 .PARAMETER Sticky
 打开便签窗口。
 .EXAMPLE
@@ -23,15 +23,34 @@ $data = if ($env:LEAFNOTE_DATA) { $ExecutionContext.SessionState.Path.GetUnresol
         else { Join-Path $root 'local/dev-data' }
 
 if ($Build) {
-    $buildArgs = @('build','--locked','--bin','leafnote','--target-dir','target','-j','4')
-    if (!$PSCmdlet.ShouldProcess("$binary ($data)", "cargo $($buildArgs -join ' ')")) { return }
-    Push-Location -LiteralPath $root
+    $buildArgs = 'build --locked --bin leafnote --target-dir target -j 4 --message-format=json-render-diagnostics'
+    $command = "cargo $buildArgs"
+    if (!$PSCmdlet.ShouldProcess("$root ($data)", $command)) { return }
+    $cargo = (Get-Command cargo -CommandType Application | Select-Object -First 1).Source
+    $cargoStart = [Diagnostics.ProcessStartInfo]::new($cargo, $buildArgs)
+    $cargoStart.WorkingDirectory = $root
+    $cargoStart.UseShellExecute = $false
+    $cargoStart.RedirectStandardOutput = $true
+    $cargoStart.StandardOutputEncoding = [Text.Encoding]::UTF8
+
+    # A configured Cargo target changes the output path even for a native build.
+    # Read UTF-8 directly so Windows PowerShell can handle non-ASCII checkouts.
+    $compiler = [Diagnostics.Process]::Start($cargoStart)
     try {
-        cargo @buildArgs
-        if ($LASTEXITCODE) { throw '开发版编译失败，未启动旧程序。' }
-    } finally {
-        Pop-Location
-    }
+        $outputs = @(
+            while ($null -ne ($line = $compiler.StandardOutput.ReadLine())) {
+                if ($line -notmatch '"executable"\s*:\s*"') { continue }
+                $item = ConvertFrom-Json -InputObject $line
+                if ($item.reason -ceq 'compiler-artifact' -and $item.target.name -ceq 'leafnote' -and $item.target.kind -contains 'bin') {
+                    $item.executable
+                }
+            }
+        )
+        $compiler.WaitForExit()
+        if ($compiler.ExitCode) { throw '开发版编译失败，未启动旧程序。' }
+        if ($outputs.Count -ne 1) { throw '无法确定本次编译的开发程序，请检查 Cargo 的目标架构。' }
+        $binary = $outputs[0]
+    } finally { $compiler.Dispose() }
 }
 
 if (!(Test-Path -LiteralPath $binary -PathType Leaf)) {
