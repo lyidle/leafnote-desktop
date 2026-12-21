@@ -44,6 +44,8 @@ commands! {
     ToggleStickies, "全局快捷键","显示或隐藏全部便签","Ctrl + Shift + A";
     New, "文件","新建笔记","Ctrl + N";
     Open, "文件","打开文件","Ctrl + O";
+    ImportNotes, "文件","导入笔记文件","Ctrl + Alt + I";
+    ImportFolder, "文件","导入整个文件夹","Ctrl + Alt + Shift + I";
     Folder, "文件","打开文件夹","Ctrl + Shift + O";
     Save, "文件","保存","Ctrl + S";
     SaveAs, "文件","另存副本","Ctrl + Shift + S";
@@ -54,6 +56,7 @@ commands! {
     Pin, "便签","切换便签置顶","Ctrl + Shift + P";
     Main, "便签","显示主窗口","Ctrl + Shift + H";
     Search, "工作区","搜索笔记","Ctrl + P";
+    FullSearch, "工作区","全库搜索","Ctrl + Shift + F";
     Find, "工作区","在文内查找","Ctrl + F";
     Replace, "工作区","查找和替换","Ctrl + H";
     FindNext, "工作区","下一处匹配","F3";

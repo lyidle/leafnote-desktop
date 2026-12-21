@@ -15,7 +15,7 @@ mod images;
 mod rename;
 mod transfer;
 pub use rename::Rename;
-pub use transfer::Transfer;
+pub use transfer::{Transfer, incoming};
 
 pub(crate) const COPY_PREFIX: &str = ".leafnote-copy-";
 

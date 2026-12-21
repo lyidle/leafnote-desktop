@@ -26,8 +26,12 @@ impl Room {
         let gap = px(if compact { 2. } else { 4. });
         let action_size = px(if compact { 24. } else { 30. });
         let search_input = self.sidebar.search.as_ref().expect("visible search input");
-        let search_label = tr("搜索整个笔记库");
-        let placeholder = if (narrow && !raised) || compact {
+        let search_label = if self.sidebar.scope.folder {
+            tr("搜索当前文件夹")
+        } else {
+            tr("搜索整个笔记库")
+        };
+        let placeholder = if (narrow && !raised) || compact || actual < 310. {
             tr("搜索笔记")
         } else {
             search_label
@@ -80,9 +84,7 @@ impl Room {
                 .parent_drop(location, parent, i, cx)
                 .on_click(cx.listener(|s, _, w, cx| s.parent_folder(w, cx)));
         } else if !self.sticky {
-            location = location
-                .child(icon("chevron-down", 13., i.sub))
-                .on_click(cx.listener(|s, _, w, cx| s.command(Cmd::Folder, w, cx)));
+            location = location.child(icon("chevron-down", 13., i.sub));
         } else {
             location = location.on_click(cx.listener(|s, _, _, cx| {
                 let folder = s.sidebar_folder(cx);
@@ -135,6 +137,11 @@ impl Room {
                 }
                 popup::open(e.position, rows, i.menu(), w, cx)
             });
+        let location = if !sticky && !nested {
+            self.library_chooser(location, i, cx).flex_1().min_w_0()
+        } else {
+            div().flex_1().min_w_0().child(location.w_full())
+        };
         let mut title = row()
             .h(px(if sticky { 44. } else { 54. }))
             .flex_shrink_0()
@@ -175,27 +182,7 @@ impl Room {
                     .size(action_size),
             );
         }
-        let mut search_mode = tool(
-            "search-body",
-            "scan-search",
-            if self.sidebar.body {
-                tr("正在搜索文件名和正文，点击只查文件名")
-            } else {
-                tr("同时搜索正文")
-            },
-            i,
-        )
-        .on_click(cx.listener(|s, _, w, cx| {
-            s.sidebar.body = !s.sidebar.body;
-            let id = cx.entity_id();
-            s.book
-                .update(cx, |b, cx| b.use_sidebar(id, s.sidebar.body, cx));
-            s.update_search(w, cx);
-            cx.notify();
-        }));
-        if self.sidebar.body {
-            search_mode = search_mode.bg(rgb(i.tint()));
-        }
+        let search_mode = self.search_picker(i, compact || (narrow && !raised), cx);
         let search = row()
             .mx(if sticky { px(0.) } else { inset })
             .h(px(if sticky { 34. } else { 38. }))

@@ -157,6 +157,9 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
             "gallery",
             "missing",
             "files",
+            "replace",
+            "search",
+            "import",
             "general",
             "language-switch",
             "theme",
@@ -171,6 +174,8 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
             "code",
             "keys",
             "data",
+            "paths",
+            "storage-space",
             "associations",
             "library-settings",
             "about",
@@ -363,6 +368,49 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                     }
                     "files" => {
                         s.parent_folder(w, cx);
+                        s.show_find(Cmd::Replace, w, cx);
+                        let q = match i18n::tag() {
+                            "en" => "camera",
+                            "ja" => "カメラ",
+                            _ => "相机",
+                        };
+                        s.finder
+                            .as_ref()
+                            .unwrap()
+                            .update(cx, |field, cx| field.set_value(q, w, cx));
+                        s.preview_find(w, cx);
+                    }
+                    "replace" => {
+                        s.close_find(w, cx);
+                        s.full_search(w, cx);
+                        let q = match i18n::tag() {
+                            "en" => "camera",
+                            "ja" => "カメラ",
+                            _ => "相机",
+                        };
+                        s.sidebar
+                            .search
+                            .as_ref()
+                            .unwrap()
+                            .update(cx, |field, cx| field.set_value(q, w, cx));
+                        s.update_search(w, cx);
+                    }
+                    "search" => {
+                        s.end_search(w, cx);
+                        let dir = dest().join(documents::example().folder);
+                        fs::create_dir_all(&dir).unwrap();
+                        for title in documents::example().names {
+                            fs::write(dir.join(title), documents::example().page).unwrap();
+                        }
+                        s.preview_import(
+                            storage::manage::incoming::SourceSet::Directory(dir),
+                            w,
+                            cx,
+                        );
+                    }
+                    "import" => {
+                        assert!(matches!(s.dialog, Some(Dialog::Import(_))));
+                        s.dismiss(w, cx);
                         s.book.update(cx, |b, cx| b.rebuild(false, cx));
                         s.settings_for(0, w, cx);
                     }
@@ -499,12 +547,20 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                             "callouts" => Code,
                             "code" => Keys,
                             "keys" => Storage,
-                            "data" => Associations,
+                            "data" => {
+                                p.storage_tab = 1;
+                                Storage
+                            }
+                            "paths" => {
+                                p.storage_tab = 2;
+                                Storage
+                            }
+                            "storage-space" => Associations,
                             "associations" => Library,
                             _ => About,
                         };
                         p.invalidate();
-                        if name == "data" {
+                        if name == "storage-space" {
                             s.refresh_links(cx);
                         }
                     }

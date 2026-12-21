@@ -107,3 +107,38 @@ Markdown · 纯文本	Markdown · Plain text	Markdown · プレーンテキス�
 目录已更改或有笔记正在编辑，请刷新后重试	The folder changed or a note is being edited. Refresh and try again.	フォルダーが変更されたか、編集中のノートがあります。更新してからもう一度お試しください。
 正在清理…	Cleaning up…	クリーンアップ中…
 已永久删除并清理关联数据	Permanently deleted and related data cleared.	完全に削除し、関連データを消去しました。
+全库搜索	Search library	ライブラリ内検索
+当前文件夹及子文件夹	This folder and subfolders	このフォルダーと下位フォルダー
+整个笔记库	Entire library	ライブラリ全体
+搜索当前文件夹	Search this folder	このフォルダーを検索
+笔记内容已变化，请重新搜索	The note changed. Search again.	ノートが変更されました。もう一度検索してください
+输入关键词查找笔记，按 Enter 打开匹配位置。	Type to search. Press Enter to open the match.	検索語を入力して Enter で該当箇所を開きます。
+搜索范围	Search scope	検索範囲
+全文	All	全文
+文件名与路径	Name and path	名前とパス
+文件名与正文	Name and text	名前と本文
+仅搜索正文	Text only	本文のみ
+导入笔记	Import notes	ノートをインポート
+导入整个文件夹	Import a folder	フォルダーをインポート
+导入笔记文件	Import note files	ノートファイルをインポート
+请选择笔记文件	Select one or more notes	ノートを選択してください
+请勿导入包含目标或应用数据的目录	Choose a source outside the destination and app data.	コピー先やアプリデータを含まないフォルダーを選択してください
+导入目录包含链接或特殊文件	The source contains a link or special file.	リンクまたは特殊ファイルが含まれています
+请选择同一文件夹中的 Markdown 笔记	Choose Markdown files in the same folder.	同じフォルダーの Markdown ノートを選択してください
+没有找到 Markdown 笔记	No Markdown notes found.	Markdown ノートがありません
+正在读取导入内容…	Preparing import…	インポートを準備中…
+笔记库已更改，请重新导入	The library changed. Import again.	ライブラリが変更されました。再度インポートしてください
+搜索文件或文件夹	Search files or folders	ファイルとフォルダーを検索
+正在导入笔记…	Importing notes…	ノートをインポート中…
+已导入 {0} 篇笔记	Imported {0} notes	{0} 件のノートをインポートしました
+{0} 个附件	{0} attachments	添付ファイル {0} 件
+{0} 篇笔记	{0} notes	ノート {0} 件
+来源 · {0}	Source · {0}	コピー元 · {0}
+复制到 · {0}	Copy to · {0}	コピー先 · {0}
+目标名称	Save as	保存名
+已有同名项目，已为副本选择新名称。	The name is taken. A new name is ready for the copy.	同じ名前があるため、コピーの名前を変更しました。
+取消选择	Deselect	選択を解除
+导入后建立正文索引	Index imported notes	インポート後に本文を索引に追加
+已选择 {0} 篇笔记	{0} notes selected	{0} 件のノートを選択中
+开始导入	Import	インポート
+正在搜索正文，点击只查文件名	Searching note text. Click to search names only.	本文を検索中。クリックしてファイル名だけを検索します。

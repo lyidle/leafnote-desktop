@@ -89,6 +89,15 @@ impl Room {
         if matches!(event.input_preference, InputPreference::CharacterInput) {
             return;
         }
+        if let Some(token) = &self.import_job {
+            if keys::chord(k).is_some_and(|key| {
+                self.book.read(cx).config.keys.lookup(&key, false) == Some(Cmd::Dismiss)
+            }) {
+                index::cancel(token)
+            }
+            consume(w, cx);
+            return;
+        }
         let m = k.modifiers;
         let list = self.sidebar.list_focused(w);
         let search = self.sidebar.open
@@ -143,6 +152,9 @@ impl Room {
             } else if self.preferences.is_some() {
                 self.preferences = None;
                 self.focus_document(w, cx);
+            } else if self.sidebar.full_search() || (self.sidebar.has_results() && (search || list))
+            {
+                self.end_search(w, cx);
             } else if self.sticky && self.sidebar.open {
                 self.toggle_sidebar(w, cx);
             } else if self.find_open {
@@ -312,11 +324,14 @@ impl Room {
             OpenItem | DeleteItem => {
                 if let Some(path) = self.sidebar.selected().cloned() {
                     if c == OpenItem {
-                        self.browse(path, w, cx);
+                        self.open_result(path, w, cx);
                     } else {
                         self.request_removal(path, w, cx);
                     }
                 }
+            }
+            ImportNotes | ImportFolder if !self.sticky => {
+                self.pick_import(c == ImportFolder, w, cx)
             }
             Folder if !self.sticky => {
                 picker::Picker::folder(tr("选择笔记文件夹"))
@@ -425,7 +440,13 @@ impl Room {
                     self.settings_for(0, w, cx);
                 }
             }
-            Search => self.focus_search(w, cx),
+            FullSearch => self.full_search(w, cx),
+            Search => {
+                if self.sidebar.full_search() {
+                    self.end_search(w, cx);
+                }
+                self.focus_search(w, cx)
+            }
             Find | Replace | FindNext | FindPrev if self.current().is_some() => {
                 self.show_find(c, w, cx)
             }

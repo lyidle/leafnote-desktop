@@ -2,7 +2,9 @@
 mod directory;
 mod drag;
 mod items;
+mod search;
 mod sorting;
+pub(super) use search::Jump;
 mod view;
 use super::*;
 use crate::domain::settings::{BrowserOptions, DragModifier, LibraryView};
@@ -30,7 +32,10 @@ pub(super) struct Sidebar {
     pub width: f32,
     pub resizing: bool,
     motion: Option<(Instant, f32)>,
-    body: bool,
+    scope: index::Search,
+    panel: Option<search::Panel>,
+    return_to: Option<(UniformListScrollHandle, Option<PathBuf>, Option<Layout>)>,
+    previews: std::collections::HashMap<usize, index::Excerpt>,
     result: Option<Vec<usize>>,
     searching: bool,
     cancel: index::Cancel,
@@ -54,10 +59,16 @@ impl Sidebar {
                 .placeholder(tr("搜索整个笔记库"))
                 .clean_on_escape()
         });
-        cx.subscribe_in(&search, w, |s, _, ev, w, cx| {
-            if matches!(ev, InputEvent::Change) {
-                s.sidebar.dir.cursor = None;
-                s.sidebar.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        cx.subscribe_in(&search, w, |s, field, ev, w, cx| {
+            if matches!(ev, InputEvent::Change) && s.sidebar.open && !field.read(cx).is_composing()
+            {
+                s.sidebar
+                    .change_query(field.read(cx).value().trim().is_empty());
+                if !field.read(cx).value().trim().is_empty()
+                    && s.sidebar.scope.scope != index::Scope::Paths
+                {
+                    s.apply_scope(cx);
+                }
                 s.update_search(w, cx);
                 cx.notify();
             }
@@ -65,7 +76,7 @@ impl Sidebar {
         .detach();
         self.search = Some(search);
     }
-    pub fn new(width: f32, open: bool) -> Self {
+    pub fn new(width: f32, open: bool, scope: index::Search) -> Self {
         Self {
             search: None,
             focus: None,
@@ -77,7 +88,10 @@ impl Sidebar {
             serial: u64::MAX,
             resizing: false,
             motion: None,
-            body: false,
+            scope,
+            panel: None,
+            return_to: None,
+            previews: Default::default(),
             result: None,
             searching: false,
             cancel: Default::default(),
@@ -110,9 +124,7 @@ impl Sidebar {
 impl Room {
     pub(super) fn show_sidebar(&mut self, w: &mut Window, cx: &mut Cx) {
         self.sidebar.init_input(w, cx);
-        let id = cx.entity_id();
-        self.book
-            .update(cx, |b, cx| b.use_sidebar(id, self.sidebar.body, cx));
+        self.apply_scope(cx);
         self.read_folder(cx);
     }
     pub(super) fn focus_search(&mut self, w: &mut Window, cx: &mut Cx) {
@@ -129,18 +141,19 @@ impl Room {
     fn release_sidebar(&mut self, cx: &mut Cx) {
         let cwd = self.sidebar.dir.cwd.take();
         self.sidebar.dir.reset(cwd);
-        self.sidebar.result = None;
-        self.sidebar.searching = false;
-        self.sidebar.pending_open = None;
+        self.sidebar.reset_results();
         if self.sticky {
             self.sidebar.search = None;
             self.sidebar.focus = None;
-            self.sidebar.body = false;
         }
         let id = cx.entity_id();
         self.book.update(cx, |s, cx| s.leave_sidebar(id, cx));
     }
     pub(super) fn toggle_sidebar(&mut self, w: &mut Window, cx: &mut Cx) {
+        if self.sidebar.full_search() {
+            self.end_search(w, cx);
+            return;
+        }
         let start = self.sidebar.fraction();
         self.sidebar.open = !self.sidebar.open;
         self.sidebar.motion =
@@ -187,111 +200,13 @@ impl Room {
         }
         cx.notify();
     }
-    pub(super) fn open_first(&mut self, w: &mut Window, cx: &mut Cx) {
-        let Some(input) = &self.sidebar.search else {
-            return;
-        };
-        if !self.sidebar.open || !input.read(cx).focus_handle(cx).is_focused(w) {
-            self.sidebar.pending_open = None;
-            return;
-        }
-        self.sidebar.pending_open = self
-            .sidebar
-            .searching
-            .then(|| input.read(cx).value().to_string());
-        if !self.sidebar.searching
-            && let Some(entry) = self.sidebar.item(0, self.book.read(cx))
-        {
-            self.browse(entry.path.clone(), w, cx);
-        }
-    }
-
-    pub(super) fn update_search(&mut self, w: &mut Window, cx: &mut Cx) {
-        let book = self.book.read(cx);
-        self.sidebar.serial = book.serial;
-        self.sidebar.waiting = false;
-        if !self.sidebar.open {
-            self.sidebar.result = None;
-            return;
-        }
-        index::cancel(&self.sidebar.cancel);
-        let Some(search) = &self.sidebar.search else {
-            return;
-        };
-        let q = search.read(cx).value();
-        // InputState may emit another Change for the same query after Enter.
-        // Honor that selection once when the first recursive scan completes.
-        if self
-            .sidebar
-            .pending_open
-            .as_deref()
-            .is_some_and(|old| old != q.as_ref())
-        {
-            self.sidebar.pending_open = None;
-        }
-        let body = self.sidebar.body;
-        let list = book.entries.clone();
-        let hints = book.hints.clone();
-        self.sidebar.searching = false;
-        if q.trim().is_empty() {
-            self.sidebar.result = None;
-            return;
-        }
-        if !book.listed || book.scanning || (body && book.indexing) {
-            let start = !book.listed;
-            // Publish name matches immediately while the body index is busy.
-            self.sidebar.result =
-                Some(index::search(&list, &q, false, &Default::default(), &hints));
-            self.sidebar.searching = true;
-            self.sidebar.waiting = true;
-            if start {
-                self.book.update(cx, |b, cx| b.scan(cx));
-            }
-            return;
-        }
-        let token = index::Cancel::default();
-        self.sidebar.cancel = token.clone();
-        if !body && list.len() < 5000 {
-            self.sidebar.result = Some(index::search(&list, &q, false, &token, &hints));
-            if self.sidebar.pending_open.is_some() {
-                self.open_first(w, cx);
-            }
-            return;
-        }
-        self.sidebar.result = Some(vec![]);
-        self.sidebar.searching = true;
-        cx.spawn_in(w, async move |this, cx| {
-            cx.background_executor()
-                .timer(Duration::from_millis(135))
-                .await;
-            if index::cancelled(&token) {
-                return;
-            }
-            let abort = token.clone();
-            let out = cx
-                .background_executor()
-                .spawn(async move { index::search(&list, &q, body, &abort, &hints) })
-                .await;
-            if index::cancelled(&token) {
-                return;
-            }
-            let _ = this.update_in(cx, |s, w, cx| {
-                s.sidebar.result = Some(out);
-                s.sidebar.searching = false;
-                if s.sidebar.pending_open.is_some() {
-                    s.open_first(w, cx);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
     pub(super) fn switch_folder(&mut self, p: PathBuf, w: &mut Window, cx: &mut Cx) {
         match storage::normal_path(&p) {
             Ok(path) if path.is_dir() => {
                 if let Some(input) = &self.sidebar.search {
                     input.update(cx, |v, cx| v.set_value("", w, cx));
                 }
+                self.sidebar.reset_results();
                 self.sidebar.dir = Default::default();
                 self.book.update(cx, |s, cx| s.switch_folder(path, cx));
                 self.update_search(w, cx);

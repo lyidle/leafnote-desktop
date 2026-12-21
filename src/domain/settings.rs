@@ -114,6 +114,7 @@ pub struct Settings {
     pub recent: Vec<PathBuf>,
     pub allow_remote: bool,
     pub index_mode: IndexMode,
+    pub search: crate::storage::index::Search,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -142,6 +143,7 @@ impl Default for Settings {
             recent: vec![],
             allow_remote: false,
             index_mode: IndexMode::default(),
+            search: Default::default(),
         }
     }
 }

@@ -3,6 +3,7 @@ use crate::i18n::{tf, tr};
 use storage::manage::{Deletion, Rename};
 use tabs::Closing;
 pub(super) enum Dialog {
+    Import(Box<import::Review>),
     Rename(Rename, Entity<InputState>),
     Folder(PathBuf, Entity<InputState>),
     Unsaved(Closing),
@@ -17,6 +18,7 @@ pub(super) enum Dialog {
 }
 impl Room {
     pub(super) fn dismiss(&mut self, w: &mut Window, cx: &mut Cx) {
+        self.jump = None;
         self.dialog = None;
         self.field_error = None;
         if self.sticky && self.sidebar.open {
@@ -76,6 +78,10 @@ impl Room {
     fn confirm(&mut self, w: &mut Window, cx: &mut Cx) {
         let Some(d) = self.dialog.take() else { return };
         match d {
+            Dialog::Import(review) => {
+                self.dialog = Some(Dialog::Import(review));
+                self.start_import(w, cx);
+            }
             Dialog::Rename(plan, field) => {
                 let value = field.read(cx).value();
                 let result = self
@@ -169,6 +175,7 @@ impl Room {
     }
     pub(super) fn modal(&self, d: &Dialog, i: Ink, cx: &Cx) -> Div {
         let (title, message, button_name, danger) = match d {
+            Dialog::Import(review) => return self.import_dialog(review, i, cx),
             Dialog::Rename(plan, _) => (
                 if plan.folder() {
                     tr("重命名文件夹")

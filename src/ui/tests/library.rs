@@ -307,3 +307,123 @@ fn compact_picker_keeps_sort_trigger_and_both_directions_in_view(cx: &mut TestAp
         assert!(d.get(|s, cx| s.book.read(cx).config.descending));
     }
 }
+
+fn search_notes(d: &mut Desk, word: &str) {
+    d.window.update(|_, cx| {
+        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(word.to_owned()))
+    });
+    d.key("ctrl-a ctrl-v");
+    d.window
+        .executor()
+        .advance_clock(std::time::Duration::from_millis(160));
+    d.draw();
+}
+#[gpui_kit::test]
+fn full_search_finds_short_chinese_words_and_lands_in_a_saved_segment(cx: &mut TestAppContext) {
+    let mut d = Desk::new(cx, false);
+    let p = root(&mut d).join("日记.md");
+    fs::write(
+        &p,
+        format!(
+            "\u{feff}{}下过一场雨\r\n万里晴空",
+            "年轮里的故事\r\n\r\n".repeat(14000)
+        ),
+    )
+    .unwrap();
+    d.key("ctrl-shift-f");
+    assert!(d.get(|s, _| s.sidebar.full_search()));
+    search_notes(&mut d, "晴");
+    d.bounds("result-0");
+    d.key("enter");
+    assert_eq!(current(&mut d), p);
+    assert!(!d.get(|s, _| s.sidebar.full_search()));
+    assert_eq!(
+        d.get(|s, cx| {
+            let live = s.current().unwrap();
+            let n = live.doc.read(cx);
+            assert!(n.slice.as_ref().unwrap().start.byte > 0);
+            n.data.as_ref().unwrap().text[live.editor.read(cx).sel.range()].to_owned()
+        }),
+        "晴"
+    );
+    d.write("彩");
+    d.key("ctrl-shift-f");
+    search_notes(&mut d, "晴空");
+    d.click("result-0");
+    assert!(d.text().contains("彩空"));
+    assert!(fs::read_to_string(&p).unwrap().contains("晴空"));
+}
+
+#[gpui_kit::test]
+fn sidebar_remembers_scope_and_restores_the_directory_on_escape(cx: &mut TestAppContext) {
+    let mut d = Desk::new(cx, false);
+    let dir = root(&mut d).join("旅行");
+    fs::create_dir_all(dir.join("夏日")).unwrap();
+    fs::write(dir.join("夏日/夜.md"), "西湖").unwrap();
+    fs::write(dir.join("西湖.md"), "日记").unwrap();
+    fs::write(root(&mut d).join("夏天.md"), "西湖").unwrap();
+    d.act(|s, w, cx| s.enter_folder(dir.clone(), w, cx));
+    d.click("search-options");
+    d.click("search-body-only");
+    d.click("search-options");
+    d.click("search-here");
+    search_notes(&mut d, "西湖");
+    d.bounds("file-0");
+    assert!(d.position("file-1").is_none());
+    d.key("escape");
+    assert_eq!(folder(&mut d), dir);
+    assert!(d.get(|s, cx| {
+        let cfg = s.book.read(cx).config.search;
+        cfg.scope == crate::storage::index::Scope::Text && cfg.folder && !s.sidebar.has_results()
+    }));
+    d.key("ctrl-p");
+    search_notes(&mut d, "西湖");
+    d.key("down enter");
+    assert_eq!(current(&mut d), dir.join("夏日/夜.md"));
+}
+
+#[gpui_kit::test]
+fn import_review_is_selective_and_keeps_the_source(cx: &mut TestAppContext) {
+    use crate::storage::manage::incoming::SourceSet;
+    let mut d = Desk::sized(cx, false, 800., 544.);
+    let target = root(&mut d);
+    let src = tempfile::tempdir().unwrap();
+    let p = src.path().join("读书");
+    fs::create_dir(&p).unwrap();
+    fs::write(p.join("甲.md"), "春分").unwrap();
+    fs::write(p.join("乙.md"), "初夏").unwrap();
+    d.click("change-folder");
+    d.bounds("import-folder");
+    d.bounds("import-notes");
+    d.key("escape");
+    d.act(|s, w, cx| s.preview_import(SourceSet::Directory(p.clone()), w, cx));
+    d.click("import-none");
+    d.click("confirm");
+    assert!(d.get(|s, _| s.field_error.is_some() && matches!(s.dialog, Some(Dialog::Import(_)))));
+    d.click("import-select");
+    d.click("import-choice-0");
+    d.click("confirm");
+    assert!(d.get(|s, cx| s.dialog.is_none() && !s.book.read(cx).copying));
+    assert_eq!(fs::read_dir(&p).unwrap().count(), 2);
+    assert_eq!(fs::read_dir(target.join("读书")).unwrap().count(), 1);
+    assert_eq!(folder(&mut d), target.join("读书"));
+}
+
+#[gpui_kit::test]
+fn full_search_keeps_a_match_across_a_hard_page_boundary(cx: &mut TestAppContext) {
+    let mut d = Desk::new(cx, false);
+    let p = root(&mut d).join("长行.md");
+    let filler = "a".repeat(crate::storage::file::PAGE_BYTES - 3);
+    fs::write(&p, format!("{filler}枫叶{filler}")).unwrap();
+    d.key("ctrl-shift-f");
+    search_notes(&mut d, "枫叶");
+    d.key("enter");
+    assert_eq!(current(&mut d), p);
+    assert_eq!(
+        d.get(|s, cx| {
+            let t = s.current().unwrap();
+            t.doc.read(cx).data.as_ref().unwrap().text[t.editor.read(cx).sel.range()].to_owned()
+        }),
+        "枫叶"
+    );
+}

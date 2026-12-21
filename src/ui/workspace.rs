@@ -251,6 +251,9 @@ impl Room {
     fn work(&mut self, opacity: f32, w: &mut Window, i: Ink, cx: &mut Cx) -> Div {
         let mut layout = row().relative().flex_1().min_h_0().items_stretch();
         let mut width = f32::from(w.viewport_size().width);
+        if self.sidebar.full_search() {
+            return layout.child(self.search_panel(i, w, cx));
+        }
         if self.sticky && self.sidebar.open {
             // The picker replaces the document surface, keeping its editor
             // mounted in the tab so a return preserves position and history.
@@ -383,7 +386,13 @@ impl Render for Room {
                     .occlude()
                     .justify_center()
                     .bg(rgba(0x141b3238))
-                    .child(panel(i).child(label(text.clone(), 16., i.text))),
+                    .child(panel(i).child(label(text.clone(), 16., i.text)).children(
+                        self.import_job.as_ref().map(|token| {
+                            let token = token.clone();
+                            button("stop-import", crate::i18n::tr("取消"), "", i, false)
+                                .on_click(move |_, _, _| index::cancel(&token))
+                        }),
+                    )),
             );
         }
         if let Some(note) = self.notice.take() {

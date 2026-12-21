@@ -84,6 +84,7 @@ impl Room {
         if let Some(input) = &self.sidebar.search {
             input.update(cx, |v, cx| v.set_value("", w, cx));
         }
+        self.sidebar.reset_results();
         self.sidebar.dir.reset(Some(path));
         self.sidebar.scroll.scroll_to_item(0, ScrollStrategy::Top);
         self.focus_list(w, cx);
@@ -238,6 +239,7 @@ impl Room {
         let previous = sidebar.dir.cursor.as_ref().and_then(|path| {
             (0..len).find(|&k| sidebar.item(k, book).is_some_and(|e| e.path == *path))
         });
+        let previous = previous.or_else(|| sidebar.full_search().then_some(0));
         let k = previous.map_or(if step < 0 { len - 1 } else { 0 }, |k| {
             k.saturating_add_signed(step).min(len - 1)
         });
@@ -245,7 +247,9 @@ impl Room {
         sidebar
             .scroll
             .scroll_to_item(k / sidebar.columns(), ScrollStrategy::Nearest);
-        self.focus_list(w, cx);
+        if self.sidebar.result.is_none() {
+            self.focus_list(w, cx);
+        }
         cx.notify();
     }
 }

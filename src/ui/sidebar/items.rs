@@ -44,7 +44,15 @@ impl Layout {
 
 impl Sidebar {
     pub(super) fn arrange(&self, view: LibraryView, width: f32, sticky: bool) -> Layout {
-        let layout = Layout::new(view, width, sticky);
+        let layout = if self.result.is_some() {
+            Layout {
+                columns: 1,
+                tiles: false,
+                height: if sticky { 58 } else { 72 },
+            }
+        } else {
+            Layout::new(view, width, sticky)
+        };
         if let Some(old) = self.layout.replace(Some(layout))
             && old != layout
             && self.count() > 0
@@ -67,7 +75,11 @@ impl Sidebar {
         layout
     }
     pub(in crate::ui) fn columns(&self) -> usize {
-        self.layout.get().map_or(1, |l| l.columns)
+        if self.has_results() {
+            1
+        } else {
+            self.layout.get().map_or(1, |l| l.columns)
+        }
     }
 }
 
@@ -298,7 +310,17 @@ impl Room {
             if !self.sticky {
                 target = target.child(icon(glyph, 17., brush));
             }
-            if self.sticky {
+            if filtered {
+                let mut lines = col()
+                    .min_w_0()
+                    .flex_1()
+                    .child(name)
+                    .child(label(detail, 12., i.sub).truncate());
+                if let Some(x) = k.and_then(|ix| self.sidebar.preview(ix)) {
+                    lines = lines.child(search::snippet(x, i, 13.));
+                }
+                target = target.child(lines);
+            } else if self.sticky {
                 target = target
                     .child(name.flex_1())
                     .child(label(detail, 13., i.sub).max_w(relative(0.48)).truncate());
@@ -326,12 +348,12 @@ impl Room {
         let menu_path = path.clone();
         let weak = cx.weak_entity();
         let item = target
-            .when(!self.sticky, |v| {
+            .when(!self.sticky && !filtered, |v| {
                 v.child(self.item_actions(k, path, i, cx).top(px(actions_top)))
             })
             .on_click(cx.listener(move |s, _, w, cx| {
                 s.sidebar.dir.cursor = None;
-                s.browse(go.clone(), w, cx);
+                s.open_result(go.clone(), w, cx);
             }));
         item.on_mouse_down(MouseButton::Right, move |e, w, cx| {
             cx.stop_propagation();

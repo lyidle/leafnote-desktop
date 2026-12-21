@@ -90,6 +90,7 @@ pub enum Payload {
         smart_pairs: bool,
         allow_remote: bool,
         index_mode: super::IndexMode,
+        search: crate::storage::index::Search,
     },
     Space(Typography),
     Callouts(Vec<Callout>),
@@ -147,6 +148,7 @@ impl Payload {
                 smart_pairs: c.smart_pairs,
                 allow_remote: c.allow_remote,
                 index_mode: c.index_mode,
+                search: c.search,
             },
             Part::Space => Self::Space(p.typography.clone()),
             Part::Callouts => Self::Callouts(p.callouts.clone()),
@@ -270,6 +272,7 @@ impl Payload {
                 smart_pairs,
                 allow_remote,
                 index_mode,
+                search,
             } => {
                 next.language = language;
                 for (p, view) in next.profiles.iter_mut().zip(views) {
@@ -283,6 +286,7 @@ impl Payload {
                 next.smart_pairs = smart_pairs;
                 next.allow_remote = allow_remote;
                 next.index_mode = index_mode;
+                next.search = search;
             }
             Self::Keys { bindings, modifier } => {
                 next.keys = bindings.clone();

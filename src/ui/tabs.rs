@@ -268,6 +268,7 @@ impl Room {
             self.preview_find(w, cx);
         }
         if matches!(event, Change::Loaded) && self.doc().as_ref() == Some(doc) {
+            self.land_search(w, cx);
             self.images.update(cx, |images, cx| images.clear(cx));
         }
         if matches!(event, Change::Saved | Change::Loaded) {

@@ -12,6 +12,7 @@ mod flip;
 pub(crate) mod font;
 mod gallery;
 mod images;
+mod import;
 mod lifecycle;
 mod motion;
 mod native_keys;
@@ -107,6 +108,8 @@ struct Room {
     tab_scroll: component::VirtualListScrollHandle,
     tab_sizes: std::cell::OnceCell<std::rc::Rc<Vec<Size<Pixels>>>>,
     sidebar: Sidebar,
+    jump: Option<sidebar::Jump>,
+    import_job: Option<index::Cancel>,
     preferences: Option<Preferences>,
     gallery: Option<Gallery>,
     images: Entity<Images>,
@@ -378,6 +381,7 @@ impl Room {
         let session = book.read(cx);
         let width = session.config.sidebar_width;
         let open = session.config.sidebar_open;
+        let search_scope = session.config.search;
         let cache_generation = session.cache_generation;
         let mut language = session.config.language;
         let images = cx.new(Images::new);
@@ -387,7 +391,7 @@ impl Room {
             }
         })
         .detach();
-        let sidebar = Sidebar::new(width, open && !sticky);
+        let sidebar = Sidebar::new(width, open && !sticky, search_scope);
         cx.observe_in(&book, w, move |s, b, w, cx| {
             let session = b.read(cx);
             let serial = session.serial;
@@ -498,6 +502,8 @@ impl Room {
             images,
             cache_generation,
             sidebar,
+            jump: None,
+            import_job: None,
             preferences: None,
             gallery: None,
             dialog: None,

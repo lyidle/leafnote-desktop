@@ -190,66 +190,10 @@ pub fn sort(entries: &mut [Entry], sort: Sort, descending: bool, custom: &[PathB
     })
 }
 
-/// Stream in fixed-size windows; keep enough overlap for a match straddling a read.
-#[derive(Default)]
-struct Scratch {
-    buf: Vec<u8>,
-    carry: String,
-}
-fn contains(path: &Path, query: &str, token: &Cancel, scratch: &mut Scratch) -> Result<bool> {
-    let mut file = File::open(path)?;
-    let Scratch { buf, carry } = scratch;
-    // Allocated once on the first candidate and reused across the query.
-    buf.resize(32 * 1024, 0);
-    carry.clear();
-    let mut pending = 0;
-    while !cancelled(token) {
-        let n = file.read(&mut buf[pending..])?;
-        if n == 0 {
-            break;
-        }
-        let total = pending + n;
-        let valid = match std::str::from_utf8(&buf[..total]) {
-            Ok(s) => s,
-            Err(err) if err.error_len().is_none() => {
-                std::str::from_utf8(&buf[..err.valid_up_to()])?
-            }
-            Err(_) => return Ok(false),
-        };
-        let size = valid.len();
-        carry.push_str(&valid.to_lowercase());
-        if carry.contains(query) {
-            return Ok(true);
-        }
-        let at = carry.floor_char_boundary(carry.len().saturating_sub(query.len()));
-        carry.drain(..at);
-        buf.copy_within(size..total, 0);
-        pending = total - size;
-    }
-    Ok(false)
-}
-pub fn search(
-    entries: &[Entry],
-    query: &str,
-    body: bool,
-    token: &Cancel,
-    hints: &super::search::Index,
-) -> Vec<usize> {
-    let q = query.trim().to_lowercase();
-    let mut scratch = Scratch::default();
-    entries
-        .iter()
-        .enumerate()
-        .take_while(|_| !cancelled(token))
-        .filter_map(|(i, e)| {
-            (e.matches(&q)
-                || (body
-                    && hints.candidate(e, &q)
-                    && contains(&e.path, &q, token, &mut scratch).unwrap_or(false)))
-            .then_some(i)
-        })
-        .collect()
-}
+mod query;
+#[cfg(any(test, all(feature = "qa", debug_assertions)))]
+pub use query::search;
+pub use query::{Excerpt, Scope, Search, bodies, names};
 
 pub fn size_label(n: u64) -> String {
     if n < 1024 {

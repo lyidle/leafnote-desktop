@@ -115,7 +115,7 @@ pub(super) struct Preferences {
     license: Option<(bool, SharedString)>,
     installed: OnceCell<bool>,
     links: associations::FileLinks,
-    storage_tab: usize,
+    pub(super) storage_tab: usize,
     pending_links: Option<Vec<String>>,
     _activation: Subscription,
 }

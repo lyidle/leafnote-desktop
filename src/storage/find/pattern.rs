@@ -47,7 +47,7 @@ impl Query {
             .build()
             .map_err(|_| Invalid::Syntax)?;
         if matcher.is_match("")
-            || (options.regex && matcher.find_iter("中文 abc 123").any(|hit| hit.is_empty()))
+            || (options.regex && matcher.find_iter("abc 123").any(|hit| hit.is_empty()))
         {
             return Err(Invalid::Empty);
         }
