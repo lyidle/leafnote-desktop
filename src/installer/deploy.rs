@@ -489,22 +489,14 @@ mod tests {
     #[ignore = "requires the Windows release executable"]
     fn measure_release_install() -> Result<()> {
         let target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target");
-        for cpu in ["x86_64", "i686", "aarch64"] {
-            measure_copy(&target, cpu)?;
-        }
-        Ok(())
-    }
-
-    fn measure_copy(target: &Path, cpu: &str) -> Result<()> {
+        // The test executable embeds its own architecture's uninstall launcher.
+        // Never count its bytes towards a different architecture's installation.
+        let cpu = match std::env::consts::ARCH {
+            "x86" => "i686",
+            other => other,
+        };
         let exe = target.join(format!("{cpu}-pc-windows-msvc/package/leafnote.exe"));
-        if !exe.try_exists()? {
-            let required = match std::env::consts::ARCH {
-                "x86" => "i686",
-                arch => arch,
-            };
-            ensure!(cpu != required, "请先构建 Windows {cpu} 发布版");
-            return Ok(());
-        }
+        ensure!(exe.try_exists()?, "请先构建 Windows {cpu} 发布版");
         let tmp = tempfile::tempdir_in(target)?;
         let parent = storage::normal_path(tmp.path())?;
         let folder = parent.join("LeafNote");
