@@ -37,7 +37,7 @@ fn resolves_to(path: &Path, application: &Path) -> bool {
         .is_some_and(|p| p == application)
 }
 
-pub(super) fn refresh(desktop: &Path, exe: &Path, bytes: &[u8]) {
+pub(super) fn refresh(exe: &Path, bytes: &[u8]) {
     let Some(contents) = exe.parent().and_then(Path::parent) else {
         return;
     };
@@ -54,7 +54,18 @@ pub(super) fn refresh(desktop: &Path, exe: &Path, bytes: &[u8]) {
         let Some(image) = icon(bytes) else {
             return;
         };
-        for entry in entries(desktop) {
+        let Some(dirs) = directories::UserDirs::new() else {
+            return;
+        };
+        let applications = dirs.home_dir().join("Applications");
+        let roots = dirs
+            .desktop_dir()
+            .into_iter()
+            .chain([applications.as_path()]);
+        for entry in roots
+            .filter(|d| std::fs::symlink_metadata(d).is_ok_and(|m| m.is_dir()))
+            .flat_map(entries)
+        {
             let Some(name) = entry.to_str() else {
                 continue;
             };

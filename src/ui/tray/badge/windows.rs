@@ -1,4 +1,5 @@
 use super::*;
+mod locations;
 use ::windows as shell_api;
 use gpui_kit::Window;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -9,8 +10,8 @@ use shell_api::{
             CoInitializeEx, CoUninitialize, IPersistFile, STGM_READ,
         },
         UI::Shell::{
-            IShellLinkW, SHCNE_UPDATEITEM, SHCNF_FLUSHNOWAIT, SHCNF_PATHW, SHChangeNotify,
-            SLGP_RAWPATH, ShellLink,
+            IShellLinkW, SHCNE_UPDATEDIR, SHCNE_UPDATEITEM, SHCNF_FLUSHNOWAIT, SHCNF_PATHW,
+            SHChangeNotify, SLGP_RAWPATH, ShellLink,
         },
     },
     core::{Interface, PCWSTR},
@@ -43,9 +44,9 @@ impl Drop for Caption {
     }
 }
 impl Caption {
-    pub(super) fn replace(&mut self, image: &RgbaImage, window: &Window) {
+    pub(super) fn replace(&mut self, color: u32, window: &Window) {
         let icons = [24, 64].map(|side| {
-            let bytes = png(&scaled(image, side));
+            let bytes = png(&tinted(color, side));
             // SAFETY: PNG icon data remains valid throughout the call.
             unsafe {
                 CreateIconFromResourceEx(
@@ -85,13 +86,13 @@ impl Caption {
     }
 }
 
-fn ico(image: &RgbaImage) -> Vec<u8> {
+pub(super) fn ico(color: u32) -> Vec<u8> {
     let sizes = [16, 24, 32, 48, 64, 128, 256];
     let mut bytes = vec![0, 0, 1, 0, sizes.len() as u8, 0];
     let mut data = vec![];
     let start = 6 + 16 * sizes.len();
     for n in sizes {
-        let frame = png(&scaled(image, n));
+        let frame = png(&tinted(color, n));
         bytes.extend([n as u8, n as u8, 0, 0, 1, 0, 32, 0]);
         bytes.extend((frame.len() as u32).to_le_bytes());
         bytes.extend(((start + data.len()) as u32).to_le_bytes());
@@ -174,19 +175,21 @@ fn load(path: &Path) -> shell_api::core::Result<(IShellLinkW, IPersistFile)> {
     }
 }
 
-pub(super) fn refresh(desktop: &Path, exe: &Path, cache: &Path, image: &RgbaImage) {
-    let Some(_apartment) = init() else {
-        return;
-    };
+pub(super) fn refresh(pins_only: bool, exe: &Path, cache: &Path, variant: &Variant) {
+    let Some(_apartment) = init() else { return };
+    update_links(locations::roots(pins_only), exe, cache, variant);
+}
+
+fn update_links(roots: Vec<(PathBuf, bool)>, exe: &Path, cache: &Path, variant: &Variant) {
     let mut icon = None;
-    for path in
-        entries(desktop).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("lnk")))
-    {
+    let mut changed = std::collections::HashSet::new();
+    let mut target = vec![0u16; 32768];
+    for path in locations::shortcuts(roots) {
         let Some(before) = stamp(&path) else { continue };
         let Ok((link, store)) = load(&path) else {
             continue;
         };
-        let mut target = vec![0u16; 32768];
+        target[0] = 0;
         // SAFETY: all buffers live through these synchronous COM calls on
         // the current apartment. Leave all non-icon properties untouched.
         unsafe {
@@ -198,7 +201,8 @@ pub(super) fn refresh(desktop: &Path, exe: &Path, cache: &Path, image: &RgbaImag
                 continue;
             }
             if icon.is_none() {
-                icon = crate::storage::desktop_icons::store(cache, &ico(image)).map(|p| wide(&p));
+                icon =
+                    crate::storage::desktop_icons::store(cache, variant.bytes()).map(|p| wide(&p));
             }
             let Some(ico) = icon.as_ref() else {
                 return;
@@ -216,6 +220,9 @@ pub(super) fn refresh(desktop: &Path, exe: &Path, cache: &Path, image: &RgbaImag
                 && stamp(&path) == Some(before)
                 && store.Save(PCWSTR(name.as_ptr()), true).is_ok()
             {
+                if let Some(parent) = path.parent() {
+                    changed.insert(parent.to_owned());
+                }
                 SHChangeNotify(
                     SHCNE_UPDATEITEM,
                     SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
@@ -223,6 +230,18 @@ pub(super) fn refresh(desktop: &Path, exe: &Path, cache: &Path, image: &RgbaImag
                     None,
                 );
             }
+        }
+    }
+    // Notify each affected menu once. Preserve Explorer's global cache and pin order.
+    for dir in changed {
+        let name = wide(&dir);
+        unsafe {
+            SHChangeNotify(
+                SHCNE_UPDATEDIR,
+                SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
+                Some(name.as_ptr().cast()),
+                None,
+            );
         }
     }
 }
@@ -241,12 +260,36 @@ mod tests {
         let manual = desk.join("手动 renamed.lnk");
         let second = desk.join("Player.LNK");
         let unrelated = desk.join("other.lnk");
+        let start = root.path().join("Start Menu");
+        let programs = start.join("Programs");
+        let pinned = root.path().join("User Pinned");
+        let implicit = pinned.join("ImplicitAppShortcuts");
+        let menu = programs.join("Tools").join("Manual shortcut.lnk");
+        let taskbar = pinned.join("TaskBar").join("renamed.lnk");
+        let start_pin = pinned.join("StartMenu").join("Pinned.lnk");
+        let app_pin = implicit.join("123").join("Alias.lnk");
+        let private = desk.join("Notes").join("Keep.lnk");
+        for path in [&menu, &taskbar, &start_pin, &app_pin, &private] {
+            fs::create_dir_all(path.parent().unwrap())?;
+        }
+        let roots = vec![
+            (desk.clone(), false),
+            (start, true),
+            (pinned, true),
+            (programs, true),
+            (implicit, true),
+        ];
         let _apartment = init().expect("test COM");
         let params = wide(Path::new("--my-custom-arguments"));
         unsafe {
             for (path, target) in [
                 (&manual, &exe),
                 (&second, &exe),
+                (&menu, &exe),
+                (&taskbar, &exe),
+                (&start_pin, &exe),
+                (&app_pin, &exe),
+                (&private, &exe),
                 (&unrelated, &exe.with_file_name("other.exe")),
             ] {
                 let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
@@ -257,13 +300,18 @@ mod tests {
                     .Save(PCWSTR(wide(path).as_ptr()), true)?;
             }
         }
+        assert_eq!(locations::shortcuts(roots.clone()).len(), 7);
+        let untouched = fs::read(&private)?;
         let original = fs::read(&unrelated)?;
         let mut previous = vec![];
         for color in [0x634ede, 0xa23857] {
-            refresh(&desk, &exe, &cache, &tinted(color));
+            let variant = Variant::new(color);
+            let expected = ico(color);
+            update_links(roots.clone(), &exe, &cache, &variant);
             let state = fs::read(&manual)?;
             assert_ne!(state, previous);
-            for path in [&manual, &second] {
+            assert_eq!(fs::read(&private)?, untouched);
+            for path in [&manual, &second, &menu, &taskbar, &start_pin, &app_pin] {
                 let (link, _) = load(path)?;
                 let mut args = [0; 512];
                 let mut wd = [0; 1024];
@@ -280,9 +328,9 @@ mod tests {
                 let end = name.iter().position(|v| *v == 0).unwrap();
                 let file = PathBuf::from(String::from_utf16(&name[..end])?);
                 assert!(file.starts_with(&cache));
-                assert_eq!(fs::read(file)?, ico(&tinted(color)));
+                assert_eq!(fs::read(file)?, expected);
             }
-            refresh(&desk, &exe, &cache, &tinted(color));
+            update_links(roots.clone(), &exe, &cache, &variant);
             assert_eq!(fs::read(&manual)?, state);
             previous = state;
             assert_eq!(fs::read(&unrelated)?, original);

@@ -81,7 +81,14 @@ fn main() {
         return;
     }
     println!("cargo:rerun-if-changed=src/i18n/build.rs");
-    fs::write(out.join("badge.png"), render_icon(256, true)).unwrap();
+    // Avoid resizing images in the middle of a theme transition.
+    for size in [16, 24, 32, 48, 64, 128, 256] {
+        fs::write(
+            out.join(format!("badge-{size}.png")),
+            render_icon(size, true),
+        )
+        .unwrap();
+    }
     fs::write(out.join("tray.png"), icon(32)).unwrap();
     catalog::generate(&out);
     #[cfg(windows)]

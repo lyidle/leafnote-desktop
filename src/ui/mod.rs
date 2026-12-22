@@ -377,6 +377,8 @@ impl Room {
         w: &mut Window,
         cx: &mut Cx,
     ) -> Self {
+        #[cfg(windows)]
+        tray::badge::observe_pins(w, cx);
         let focus = cx.focus_handle();
         let session = book.read(cx);
         let width = session.config.sidebar_width;
