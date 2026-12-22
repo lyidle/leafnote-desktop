@@ -44,7 +44,7 @@ impl Choices {
                 path.is_dir()
                     && storage::normal_path(path)? == *path
                     && !spec.dir.starts_with(path)
-                    && !path.starts_with(&spec.dir)
+                    && (!path.starts_with(&spec.dir) || path.starts_with(data.join("Notes")))
                     && !data.starts_with(path)
                     && (!path.starts_with(&data) || path.starts_with(data.join("Notes"))),
                 "{}",

@@ -48,9 +48,7 @@ impl Draft {
                 if matches!(event, InputEvent::Change) {
                     s.checking = None;
                     s.error = None;
-                    if kind == Data {
-                        draft.follow_data(w, cx);
-                    }
+                    draft.follow(kind, w, cx);
                 } else if let Ok(path) = draft.target(kind, cx) {
                     draft.set(kind, &path, w, cx);
                 }
@@ -91,7 +89,28 @@ impl Draft {
         Ok(data)
     }
 
-    fn follow_data(&mut self, w: &mut Window, cx: &mut App) {
+    /// Derive the next default from the selected program, even while the
+    /// user is typing. Never replace an explicitly chosen notebook or profile.
+    fn follow(&mut self, kind: Location, w: &mut Window, cx: &mut App) {
+        if kind == Program {
+            let Ok(program) = self.target(Program, cx) else {
+                return;
+            };
+            let data = program.join("data");
+            if path_field::same(&self.data.default, &data) {
+                return;
+            }
+            let automatic = self
+                .target(Data, cx)
+                .is_ok_and(|v| path_field::same(&v, &self.data.default));
+            self.data.default = data;
+            if !automatic {
+                return;
+            }
+            path_field::set(&self.data.input, &self.data.default, w, cx);
+        } else if kind != Data {
+            return;
+        }
         let Ok(anchor) = self.anchor(cx) else { return };
         let next = anchor.join("Notes");
         if self.library.default != next {
@@ -107,9 +126,7 @@ impl Draft {
 
     fn set(&mut self, kind: Location, path: &Path, w: &mut Window, cx: &mut App) {
         path_field::set(&self.entry(kind).input, path, w, cx);
-        if kind == Data {
-            self.follow_data(w, cx);
-        }
+        self.follow(kind, w, cx);
     }
 
     fn candidate(&self, mut spec: Install, cx: &App) -> Result<(Install, Option<PathBuf>)> {
@@ -121,7 +138,7 @@ impl Draft {
             .existing
             .as_ref()
             .is_some_and(|p| p.locations.anchor == data && p.library.is_some());
-        spec.data = (data != self.data.default).then_some(data);
+        spec.data = (!path_field::same(&data, &spec.dir.join("data"))).then_some(data);
         let library = self.target(Library, cx)?;
         let library = if path_field::same(&library, &self.library.default) {
             reset.then(|| self.library.default.clone())
@@ -138,10 +155,7 @@ enum Checked {
 }
 
 fn inspect(spec: &Install, library: &mut Option<PathBuf>) -> Result<Profile> {
-    ensure!(
-        !files::directory(&spec.dir)?,
-        tr("目标已存在。为保护现有数据，请选择另一个父目录，或先卸载已安装的应用。")
-    );
+    cleanup::retained(spec)?;
     let locations = cleanup::locations(spec)?;
     files::directory(&locations.anchor.join("Notes"))?;
     if let Some(dir) = library {

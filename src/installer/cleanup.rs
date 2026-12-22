@@ -40,7 +40,10 @@ fn json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
 
 pub(super) fn locations(spec: &Install) -> Result<Locations> {
     let anchor = spec.data_anchor()?;
-    ensure!(separate(&anchor, &spec.dir), tr("请选择独立的数据目录"));
+    ensure!(
+        (spec.data.is_none() && anchor == spec.dir.join("data")) || separate(&anchor, &spec.dir),
+        tr("请选择独立的数据目录")
+    );
     files::directory(&anchor).context(tr("数据目录与文件同名"))?;
     let pointer = anchor.join(POINTER);
     let active = if files::regular(&pointer)?.is_some() {
@@ -122,6 +125,34 @@ pub(crate) fn copy_data_owner(source: &Path, target: &Path) -> Result<()> {
         return Ok(());
     };
     Owner::new(&spec, target)?.write()
+}
+
+/// Only a previous, verified local data directory may share the new
+/// installation root. Do not adopt a portable copy or arbitrary user files.
+pub(super) fn retained(spec: &Install) -> Result<bool> {
+    if !files::directory(&spec.dir)? {
+        return Ok(false);
+    }
+    let occupied = tr("目标已存在。为保护现有数据，请选择另一个父目录，或先卸载已安装的应用。");
+    let mut children = fs::read_dir(&spec.dir)?;
+    ensure!(
+        spec.data.is_none()
+            && children
+                .next()
+                .transpose()?
+                .is_some_and(|f| f.file_name() == "data")
+            && children.next().is_none(),
+        "{occupied}"
+    );
+    let dirs = locations(spec)?;
+    ensure!(
+        files::regular(&dirs.anchor.join("portable.flag"))?.is_none(),
+        "{occupied}"
+    );
+    for dir in dirs.roots() {
+        Owner::new(spec, dir)?.check().context(occupied)?;
+    }
+    Ok(true)
 }
 
 pub(super) struct Initialized {
@@ -371,6 +402,14 @@ impl Plan {
             }
             if self.selection.program {
                 Owner::new(spec, root)?.check()?;
+                #[cfg(windows)]
+                storage::desktop_icons::release(root);
+                // Keep the installation identity next to retained originals.
+                // A later install can then reclaim this exact data directory
+                // without moving, scanning, or deleting any user files.
+                if root == &spec.dir.join("data") && fs::read_dir(root)?.take(2).count() > 1 {
+                    continue;
+                }
                 fs::remove_file(root.join(OWNER))?;
                 let _ = fs::remove_dir(root);
             }

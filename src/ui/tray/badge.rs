@@ -117,10 +117,8 @@ pub(in crate::ui) fn sync(color: u32, cx: &mut App) {
                     return;
                 };
                 #[cfg(windows)]
-                if let Some(cache) =
-                    directories::ProjectDirs::from("dev", "", env!("CARGO_PKG_NAME"))
-                {
-                    windows::refresh(dir, &exe, cache.cache_dir(), &small);
+                if let Ok(root) = crate::storage::data_dir() {
+                    windows::refresh(dir, &exe, &root, &small);
                 }
                 #[cfg(target_os = "macos")]
                 macos::refresh(dir, &exe, &png(&small));

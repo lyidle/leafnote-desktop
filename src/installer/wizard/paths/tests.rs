@@ -37,7 +37,7 @@ fn keys(window: &mut VisualTestContext, sequence: &str) {
 
 fn fixture(cx: &mut TestAppContext, base: &Path) -> (Entity<Wizard>, VisualTestContext) {
     cx.update(gpui_kit::init);
-    let initial = base.join("system-profile");
+    let initial = base.join("Apps/LeafNote/data");
     let program = base.join("Apps").join("LeafNote");
     let spec = Install {
         dir: program.clone(),
@@ -314,7 +314,7 @@ fn paths_follow_only_the_default_notebook_and_finish_readonly(cx: &mut TestAppCo
         click(&mut window, "shortcut-true");
         assert_eq!(links(&mut window), (false, false));
     }
-    let initial = base.join("system-profile");
+    let initial = base.join("Apps/LeafNote/data");
     let program = base.join("Apps").join("LeafNote");
     let parent = base.join("文档 和 设置");
     let data = parent.join(storage::location::FOLDER);
@@ -344,12 +344,23 @@ fn paths_follow_only_the_default_notebook_and_finish_readonly(cx: &mut TestAppCo
     };
     assert_eq!(read(&mut window, Data), initial);
     assert_eq!(read(&mut window, Library), initial.join("Notes"));
+    let other = base.join("另一目录");
+    paste(&mut window, "path-program", &other);
+    assert_eq!(read(&mut window, Data), other.join("LeafNote/data"));
+    assert_eq!(
+        read(&mut window, Library),
+        other.join("LeafNote/data/Notes")
+    );
     paste(&mut window, "path-program", program.parent().unwrap());
     assert_eq!(read(&mut window, Program), program);
     paste(&mut window, "path-data", &parent);
     assert_eq!(read(&mut window, Data), data);
     assert_eq!(read(&mut window, Library), data.join("Notes"));
     paste(&mut window, "path-library", &library);
+    paste(&mut window, "path-program", &other);
+    assert_eq!(read(&mut window, Data), data);
+    assert_eq!(read(&mut window, Library), library);
+    click(&mut window, "reset-program");
     click(&mut window, "reset-data");
     assert_eq!(read(&mut window, Data), initial);
     assert_eq!(read(&mut window, Library), library);

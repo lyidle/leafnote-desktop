@@ -56,7 +56,7 @@
 | --- | --- |
 | ![在安装向导中分别选择程序、笔记库和设置位置](docs/setup-folders.png) | ![安装向导的启动方式与文件关联选项](docs/setup-startup.png) |
 
-选好程序和数据的**父文件夹**后，向导分别使用其中的 `LeafNote` 和 `LeafNote Data`。选已有笔记库时，直接选存放笔记的文件夹。沿用默认笔记库时，向导会把它放到数据目录下的 `Notes`。
+向导在所选父文件夹里创建 `LeafNote`。安装版和便携版都默认将设置、数据库、索引和日志放进程序目录的 `data/`，Mac 上与 `LeafNote.app` 并排。默认笔记库在 `data/Notes/`。若单独选择数据父文件夹，向导会用其中的 `LeafNote Data`，默认笔记库随之调整。已有笔记库可直接选择，原文件留在原处。
 
 ### 关闭窗口与卸载
 
@@ -192,8 +192,8 @@
 
 | 运行方式 | 默认数据位置 |
 | --- | --- |
-| Windows 安装版 | `%LOCALAPPDATA%\leafnote\LeafNote\data` |
-| macOS 安装版 | `~/Library/Application Support/dev.leafnote.LeafNote` |
+| Windows 安装版 | `%LOCALAPPDATA%\Programs\LeafNote\data` |
+| macOS 安装版 | `~/Applications/LeafNote/data` |
 | 自选数据父目录 | 该目录下的 `LeafNote Data` |
 | 便携版 | 程序或 `.app` 旁的 `data` |
 | 调试 | 仓库下的 `local/dev-data`，也可指定环境变量 `LEAFNOTE_DATA` 为独立绝对路径 |

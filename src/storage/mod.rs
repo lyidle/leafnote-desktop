@@ -1,4 +1,6 @@
 pub(crate) mod database;
+#[cfg(windows)]
+pub(crate) mod desktop_icons;
 pub mod dispatch;
 mod endings;
 pub mod file;
@@ -69,15 +71,16 @@ pub(crate) fn data_dir_for(exe: &Path) -> Result<PathBuf> {
             .join("local")
             .join("dev-data"));
     }
-    standard_data_dir()
-}
-pub fn standard_data_dir() -> Result<PathBuf> {
-    Ok(
-        directories::ProjectDirs::from("dev", "leafnote", "LeafNote")
-            .with_context(|| Message::new("无法定位应用数据目录"))?
-            .data_local_dir()
-            .to_owned(),
-    )
+    // An unpackaged release uses a sibling data directory just like the
+    // installed app. Never follow a redirected data directory.
+    let data = home.join("data");
+    if fs::symlink_metadata(&data).is_ok() {
+        ensure!(
+            data.is_dir() && !data.is_symlink() && normal_path(&data)? == data,
+            Message::new("数据目录无效")
+        );
+    }
+    Ok(data)
 }
 
 pub struct Store {

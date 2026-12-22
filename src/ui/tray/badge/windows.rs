@@ -17,7 +17,6 @@ use shell_api::{
 };
 use std::{
     fs,
-    io::Write,
     os::windows::{ffi::OsStrExt, fs::MetadataExt},
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -175,35 +174,6 @@ fn load(path: &Path) -> shell_api::core::Result<(IShellLinkW, IPersistFile)> {
     }
 }
 
-fn cache_path(cache: &Path, exe: &Path, bytes: &[u8]) -> Option<PathBuf> {
-    use std::hash::{DefaultHasher, Hash, Hasher};
-    let mut h = DefaultHasher::new();
-    exe.hash(&mut h);
-    let dir = cache
-        .join("desktop-icons")
-        .join(format!("{:016x}", h.finish()));
-    fs::create_dir_all(&dir).ok()?;
-    if dir.ancestors().any(|p| {
-        fs::symlink_metadata(p).map_or(true, |m| !m.is_dir() || m.file_attributes() & 0x400 != 0)
-    }) {
-        return None;
-    }
-    // Keep a stable path per palette, and only replace a file we own.
-    let mut key = DefaultHasher::new();
-    bytes.hash(&mut key);
-    let dest = dir.join(format!("{:016x}.ico", key.finish()));
-    if let Ok(meta) = fs::symlink_metadata(&dest) {
-        return (meta.is_file()
-            && meta.file_attributes() & 0x400 == 0
-            && meta.len() == bytes.len() as u64
-            && fs::read(&dest).ok()? == bytes)
-            .then_some(dest);
-    }
-    let mut f = tempfile::NamedTempFile::new_in(&dir).ok()?;
-    f.write_all(bytes).ok()?;
-    f.persist_noclobber(&dest).ok()?;
-    Some(dest)
-}
 pub(super) fn refresh(desktop: &Path, exe: &Path, cache: &Path, image: &RgbaImage) {
     let Some(_apartment) = init() else {
         return;
@@ -228,7 +198,7 @@ pub(super) fn refresh(desktop: &Path, exe: &Path, cache: &Path, image: &RgbaImag
                 continue;
             }
             if icon.is_none() {
-                icon = cache_path(cache, exe, &ico(image)).map(|p| wide(&p));
+                icon = crate::storage::desktop_icons::store(cache, &ico(image)).map(|p| wide(&p));
             }
             let Some(ico) = icon.as_ref() else {
                 return;

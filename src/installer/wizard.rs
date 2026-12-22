@@ -77,8 +77,6 @@ pub fn show(remove: bool) -> Result<()> {
         profile = Some(root);
         language.activate();
     }
-    let default_program = spec.dir.clone();
-    let default_data = spec.data_dir()?;
     let preview = cfg!(all(feature = "qa", debug_assertions))
         && env::args_os().any(|arg| arg == "--snap-setup");
     #[cfg(all(feature = "qa", debug_assertions))]
@@ -89,16 +87,14 @@ pub fn show(remove: bool) -> Result<()> {
             } else {
                 "/Users/demo/Applications/LeafNote"
             }),
-            data: Some(PathBuf::from(if cfg!(windows) {
-                r"D:\Documents\LeafNote Data"
-            } else {
-                "/Users/demo/Documents/LeafNote Data"
-            })),
+            data: None,
             ..spec
         }
     } else {
         spec
     };
+    let default_program = spec.dir.clone();
+    let default_data = spec.data_dir()?;
     let bytes = env::current_exe()?.metadata()?.len();
     #[cfg(all(feature = "qa", debug_assertions, windows))]
     let bytes = if preview && env::var_os("LEAFNOTE_QA_RELEASE_SIZE").is_some() {

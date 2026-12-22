@@ -120,8 +120,10 @@ fn write_receipt(tmp: &Path, receipt: &Receipt) -> Result<()> {
     Ok(())
 }
 
-/// A clean staging folder is published as one unit. No existing program
-/// directory is merged, moved, or removed. Notes are created on first use.
+mod publish;
+
+/// Publish an entire new program tree, or just the staged application
+/// entries beside an authenticated data directory left by removal.
 fn stage(mut spec: Install, source: &Path) -> Result<Receipt> {
     ensure!(
         spec.dir.is_absolute() && spec.dir.file_name().is_some_and(|f| f == "LeafNote"),
@@ -135,11 +137,7 @@ fn stage(mut spec: Install, source: &Path) -> Result<Receipt> {
     if !spec.dir.is_symlink() && spec.dir.is_dir() {
         layout(&spec.dir)?;
     }
-    ensure!(
-        !spec.dir.try_exists()? && !spec.dir.is_symlink(),
-        "{}",
-        tr("目标已存在。为保护现有数据，请选择另一个父目录，或先卸载已安装的应用。")
-    );
+    let retained = cleanup::retained(&spec)?;
     cleanup::locations(&spec)?;
     let scratch = tempfile::Builder::new()
         .prefix(".leafnote-setup-")
@@ -167,12 +165,10 @@ fn stage(mut spec: Install, source: &Path) -> Result<Receipt> {
     };
     write_receipt(tmp, &receipt)?;
     ensure!(
-        !receipt.spec.dir.try_exists()? && receipt.spec.dir.parent() == Some(&parent),
-        "{}",
+        receipt.spec.dir.parent() == Some(&parent) && cleanup::retained(&receipt.spec)? == retained,
         tr("安装路径已改变")
     );
-    fs::rename(tmp, &receipt.spec.dir).context(tr("无法写入程序目录"))?;
-    let _ = scratch.keep();
+    publish::install(scratch, &receipt.spec.dir, retained)?;
     #[cfg(target_os = "macos")]
     if let Some(link) = link {
         link.commit();
@@ -593,6 +589,64 @@ mod tests {
             fs::read_to_string(backup.join("data/我的笔记.md"))?,
             "portable"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn local_profile_reinstall_and_cleanup_keep_original_files() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let parent = storage::normal_path(temp.path())?;
+        let source = parent.join("setup.exe");
+        fs::write(&source, b"MZ test payload")?;
+        let spec = Install {
+            desktop: false,
+            menu: false,
+            dir: parent.join("LeafNote"),
+            data: None,
+        };
+        let root = spec.dir.join("data");
+        assert_eq!(spec.data_anchor()?, root);
+        let fail = |_: &Receipt| -> Result<()> { anyhow::bail!("registration failed") };
+        assert!(install_with(spec.clone(), &source, fail).is_err());
+        assert!(!spec.dir.exists());
+        install_with(spec.clone(), &source, |_| Ok(()))?;
+        assert_eq!(storage::data_dir_for(&executable(&spec.dir))?, root);
+        let (store, cfg) = storage::Store::open(root.clone())?;
+        store.save(&cfg)?;
+        let original = store.notes.join("日记.md");
+        fs::write(&original, b"personal")?;
+        drop(store);
+        let db = root.join(storage::database::NAME);
+        let before = fs::read(&db)?;
+        let remove = || -> Result<()> { remove_checked(&Receipt::read(&spec.dir)?) };
+        remove()?;
+        assert_eq!(fs::read(&db)?, before);
+        fs::write(spec.dir.join("unrelated"), b"keep")?;
+        assert!(stage(spec.clone(), &source).is_err());
+        fs::remove_file(spec.dir.join("unrelated"))?;
+        fs::write(spec.dir.join(storage::FLAG), b"1")?;
+        assert!(stage(spec.clone(), &source).is_err());
+        fs::remove_file(spec.dir.join(storage::FLAG))?;
+        assert!(install_with(spec.clone(), &source, fail).is_err());
+        assert_eq!(fs::read(&db)?, before);
+        assert!(!executable(&spec.dir).exists());
+        install_with(spec.clone(), &source, |_| Ok(()))?;
+        assert_eq!(fs::read(&db)?, before);
+        let plan = cleanup::Plan::prepare(
+            &spec,
+            Removal {
+                data: true,
+                ..Default::default()
+            },
+            &root,
+        )?;
+        plan.apply(&spec)?;
+        drop(plan);
+        remove()?;
+        assert!(!db.exists());
+        assert_eq!(fs::read(&original)?, b"personal");
+        install_with(spec, &source, |_| Ok(()))?;
+        assert_eq!(fs::read(&original)?, b"personal");
         Ok(())
     }
 
