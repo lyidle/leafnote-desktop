@@ -1,7 +1,7 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-默认增量编译当前源码并启动墨页。
+无参数时打开开发工具菜单。-Action dev 编译并启动开发版。
 .PARAMETER Build
 默认开启。-Build:$false 只启动 target/debug 下的已有开发版。
 .PARAMETER Sticky
@@ -12,8 +12,21 @@
 .\scripts\dev.ps1
 #>
 [CmdletBinding(SupportsShouldProcess)]
-param([switch]$Build = $true, [switch]$Sticky)
+param([Parameter(Position=0)][string]$Action, [switch]$List, [switch]$Plan, [switch]$Build = $true, [switch]$Sticky)
 $ErrorActionPreference = 'Stop'
+$direct = @('Build','Sticky') | Where-Object { $PSBoundParameters.ContainsKey($_) }
+if ($direct -and ($Action -or $List -or $Plan)) { throw '请使用命名命令或直接参数中的一种。' }
+if (!$direct) {
+    $entry = Join-Path $PSScriptRoot 'dev.mjs'
+    $cli = @()
+    if ($List) { $cli += '--list' }
+    if ($Action) { $cli += $Action }
+    if ($Plan -or $WhatIfPreference) { $cli += '--plan' }
+    if ($WhatIfPreference -and !$Action -and !$List) { $cli = @('dev', '--plan') }
+    & node $entry @cli
+    if ($LASTEXITCODE) { throw "开发命令失败 ($LASTEXITCODE)" }
+    return
+}
 $root = (Resolve-Path -LiteralPath "$PSScriptRoot/..").ProviderPath
 $windows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 $program = if ($windows) { 'leafnote.exe' } else { 'leafnote' }

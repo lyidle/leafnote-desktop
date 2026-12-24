@@ -147,12 +147,7 @@ impl Room {
     pub(super) fn sorting(&self, i: Ink, width: f32, raised: bool, cx: &Cx) -> Div {
         let current = self.book.read(cx).config.browser.view;
         let compact = !self.sticky && width < COMPACT_WIDTH;
-        let mut views = row()
-            .flex_shrink_0()
-            .p(px(2.))
-            .gap(px(1.))
-            .rounded(px(8.))
-            .bg(rgb(if self.sticky { i.bg } else { i.hover() }));
+        let mut views = segments("sidebar-layout", i).p(px(2.));
         for (mode, id, glyph, label) in [
             (LibraryView::Details, "show-details", "list", tr("详细列表")),
             (LibraryView::Tiles, "show-tiles", "layout-grid", tr("平铺")),
@@ -164,20 +159,15 @@ impl Room {
             } else {
                 tf("{0}   {1}", &[&label, &key])
             };
-            let mut item = hit(id, i)
-                .role(Role::RadioButton)
+            let item = hit(id, i)
                 .aria_label(label)
-                .aria_toggled(active.into())
                 .w(px(if compact { 24. } else { 28. }))
                 .h(px(24.))
                 .rounded(px(6.))
                 .menu_hint(move |w, cx| component::tooltip::Tooltip::new(hint.clone()).build(w, cx))
-                .child(icon(glyph, 16., if active { i.highlight() } else { i.sub }))
+                .child(icon(glyph, 16., if active { i.inverse() } else { i.text }))
                 .on_click(cx.listener(move |s, _, _, cx| s.set_library_view(mode, cx)));
-            if active {
-                item = item.bg(rgb(i.paper)).shadow_xs();
-            }
-            views = views.child(item);
+            views = views.item(active, item);
         }
         let mut tools = row()
             .h(px(if self.sticky { 36. } else { 44. }))

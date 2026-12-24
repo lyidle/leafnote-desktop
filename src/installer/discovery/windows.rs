@@ -74,7 +74,7 @@ pub(super) fn verify(dir: &Path, record: &Receipt) -> Option<()> {
         let size = files::regular(file).ok()??.len();
         if size > 128 * 1024 * 1024
             || (launcher && size > 1024 * 1024)
-            || crate::packed::pe::offset(&mut File::open(file).ok()?, None)? > size
+            || crate::packed::pe::offset(&mut File::open(file).ok()?)? > size
             || !identity(file, &record.version, launcher)?
         {
             return None;

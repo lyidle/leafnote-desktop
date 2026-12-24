@@ -1,5 +1,4 @@
 use super::*;
-use crate::ui::popup::MenuHint as _;
 
 fn field(
     id: impl Into<SharedString>,
@@ -44,9 +43,10 @@ fn field(
 impl Draft {
     pub(super) fn spectrum(&self, i: Ink, compact: bool, cx: &Cx) -> Div {
         let format = self.format();
-        let mut formats = row().flex_1().min_w_0().gap(px(4.));
+        let mut formats = segments("color-format", i).flex_1().min_w_0();
         for (n, value) in Format::ALL.into_iter().enumerate() {
-            formats = formats.child(
+            formats = formats.item(
+                format == value,
                 option(format!("fmt-{n}"), value.name(), "", i, format == value)
                     .h(px(32.))
                     .px(px(3.))
@@ -113,13 +113,15 @@ impl Draft {
             })
     }
 
-    pub(super) fn tuning(&self, target: usize, i: Ink, compact: bool, cx: &Cx) -> Div {
-        let mut tones = row().w_full().gap(px(if compact { 4. } else { 6. }));
+    pub(super) fn tuning(&self, p: &Preferences, i: Ink, compact: bool, cx: &Cx) -> Div {
+        let target = p.target;
+        let mut tones = segments("tone", i).w_full();
         for (n, title) in [tr("原色"), tr("柔和"), tr("鲜明"), tr("单色")]
             .into_iter()
             .enumerate()
         {
-            tones = tones.child(
+            tones = tones.item(
+                self.tune.tone as usize == n,
                 option(
                     format!("tone{n}"),
                     title,
@@ -165,6 +167,7 @@ impl Draft {
             row()
                 .gap(px(5.))
                 .child(label("*", 14., i.danger()))
+                .child(label(tr("名称"), 14., i.text))
                 .child(field(
                     "scheme-name",
                     tr("为配色命名"),
@@ -187,44 +190,32 @@ impl Draft {
                 tr("页面背景"),
                 tr("卡片背景"),
             ][n];
-            // The last sample is the card itself. A subtle keyline keeps
-            // matching colors visible without changing their actual fill.
-            let on = crate::domain::tones::on_color(c);
-            let faint = crate::domain::tones::contrast(c, i.paper) < 1.4;
-            let edge = crate::domain::color::blend(c, on, if faint { 18 } else { 4 });
-            let group = SharedString::from(format!("preview-swatch-{n}"));
-            let band = div()
-                .h_full()
-                .flex_1()
-                .bg(rgb(c))
-                .flex()
-                .items_center()
-                .justify_center()
-                .border_1()
-                .border_color(rgb(edge))
-                .rounded(px(6.));
+            let trigger = crate::ui::swatch::band(n, name, c, i.paper);
             bar = bar.child(
-                band.control_id(format!("preview-color-{n}"))
-                    .role(Role::Button)
-                    .aria_label(name)
-                    .cursor_pointer()
-                    .group(group.clone())
-                    .hover(move |s| s.border_color(rgb(on)))
-                    .child(
-                        svg()
-                            .path("icons/pencil.svg")
-                            .size(px(14.))
-                            .text_color(rgb(on))
-                            .invisible()
-                            .group_hover(group, |v| v.visible()),
-                    )
-                    .menu_hint(move |w, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(format!("{name}  #{c:06X}"))
-                            .build(w, cx)
-                    })
-                    .on_click(cx.listener(move |v, _, w, cx| v.refine_color(n, name, w, cx))),
+                p.color_popover(Slot::Appearance(n), c, trigger, i, cx)
+                    .trigger_style(StyleRefinement::default().flex_1().h_full()),
             );
         }
+        bar = bar.child(
+            tool(
+                "reset-mode-overrides",
+                "rotate-ccw",
+                tr("恢复当前模式的自动配色"),
+                i,
+            )
+            .size(px(30.))
+            .on_click(cx.listener(|v, _, w, cx| {
+                let dark = v.ink(w, cx).1;
+                if let Some(p) = &mut v.preferences {
+                    p.picker = None;
+                }
+                if let Some(d) = v.draft_mut() {
+                    d.tune.overrides[dark as usize] = [None; 6];
+                    cx.notify();
+                    v.dissolve(w, cx);
+                }
+            })),
+        );
         panel(i)
             .flex_1()
             .min_w_0()
@@ -246,11 +237,16 @@ impl Draft {
                                     i.highlight(),
                                 )
                                 .px_0()
-                                .on_click(
-                                    cx.listener(|v, _, w, cx| {
-                                        v.refine_color(1, tr("强调色"), w, cx)
-                                    }),
-                                ),
+                                .on_click(cx.listener(
+                                    |v, _, w, cx| {
+                                        v.open_color(
+                                            Slot::Appearance(1),
+                                            v.ink(w, cx).0.accent,
+                                            w,
+                                            cx,
+                                        )
+                                    },
+                                )),
                             )
                             .child(grow().child(name)),
                     )
@@ -288,39 +284,18 @@ impl Draft {
                 row()
                     .justify_between()
                     .child(strong(tr("对比度"), 14., i.text))
-                    .child(strong(format!("{}%", self.tune.contrast), 13., i.accent)),
+                    .child(div().w(px(54.)).child(number(
+                        "contrast-value",
+                        self.tune.contrast.into(),
+                        (-100, 100),
+                        cx.listener(|s, value: &i32, _, cx| {
+                            if let Some(d) = s.draft_mut() {
+                                d.set_contrast(*value as i16, cx);
+                            }
+                        }),
+                    )))
+                    .child(label("%", 13., i.sub)),
             )
             .child(contrast)
-    }
-}
-
-impl Room {
-    fn refine_color(&mut self, n: usize, title: &'static str, w: &mut Window, cx: &mut Cx) {
-        let (ink, dark) = self.ink(w, cx);
-        let Some(d) = self.draft_mut() else {
-            return;
-        };
-        let mut tune = d.tune;
-        tune.overrides[dark as usize][n] = None;
-        let natural = Ink::seed(d.seed.rgb(), tune, presets::original(&d.previous), dark);
-        let values = |i: Ink| [i.text, i.accent, i.sub, i.tint(), i.bg, i.paper];
-        let owner = cx.weak_entity();
-        crate::ui::swatch::open(
-            title,
-            values(ink)[n],
-            values(natural)[n],
-            w,
-            cx,
-            move |value, w, cx| {
-                let _ = owner.update(cx, |v, cx| {
-                    let Some(d) = v.draft_mut() else {
-                        return;
-                    };
-                    d.tune.overrides[dark as usize][n] = value;
-                    cx.notify();
-                    v.dissolve(w, cx);
-                });
-            },
-        );
     }
 }

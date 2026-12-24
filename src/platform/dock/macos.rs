@@ -61,7 +61,7 @@ fn work_area(window: *mut AnyObject) -> Option<Rect> {
     }
 }
 
-pub fn sample(w: &Window) -> Option<Sample> {
+pub fn sample(w: &Window, _: &gpui_kit::App) -> Option<Sample> {
     let (window, _) = native(w).ok()?;
     unsafe {
         let mini: Bool = msg_send![window, isMiniaturized];

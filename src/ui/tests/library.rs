@@ -3,6 +3,25 @@
 use super::*;
 use gpui_kit::MouseButton;
 mod dragging;
+impl Desk {
+    fn double_click(&mut self, id: &'static str) {
+        self.click(id);
+        let position = self.bounds(id).center();
+        self.window.simulate_event(gpui_kit::MouseDownEvent {
+            position,
+            button: MouseButton::Left,
+            click_count: 2,
+            ..Default::default()
+        });
+        self.window.simulate_event(gpui_kit::MouseUpEvent {
+            position,
+            button: MouseButton::Left,
+            click_count: 2,
+            ..Default::default()
+        });
+        self.draw();
+    }
+}
 use crate::storage::index::Sort;
 use std::path::{Path, PathBuf};
 
@@ -27,6 +46,41 @@ fn name(d: &mut Desk, new: &str) {
 fn row_action(d: &mut Desk, at: &'static str, action: &'static str) {
     d.hover(at);
     d.click(action);
+}
+
+#[gpui_kit::test]
+fn library_opens_with_double_click_or_enter_and_honours_the_single_click_setting(
+    cx: &mut TestAppContext,
+) {
+    let mut d = Desk::new(cx, false);
+    let library = root(&mut d);
+    let dir = library.join("收集");
+    let note = dir.join("笔记.md");
+    fs::create_dir(&dir).unwrap();
+    fs::write(&note, "打开方式").unwrap();
+    d.click("side-refresh");
+    d.click("file-0");
+    assert_eq!(folder(&mut d), library);
+    assert_eq!(
+        d.get(|s, _| s.sidebar.selected().cloned()),
+        Some(dir.clone())
+    );
+    d.key("enter");
+    assert_eq!(folder(&mut d), dir);
+    d.click("file-0");
+    assert_ne!(d.get(|s, _| s.current_path()), Some(note.clone()));
+    d.double_click("file-0");
+    assert_eq!(current(&mut d), note);
+    d.click("change-folder");
+    d.click("sidebar-settings");
+    d.click("open-single");
+    assert!(d.get(|s, cx| s.book.read(cx).config.single_click_open));
+    d.key("escape");
+    d.click("file-0");
+    assert_eq!(folder(&mut d), dir);
+    d.click("sidebar-settings");
+    d.click("open-double");
+    assert!(!d.get(|s, cx| s.book.read(cx).config.single_click_open));
 }
 
 #[gpui_kit::test]
@@ -70,18 +124,17 @@ fn sticky_picker_takes_whole_page_and_returns_to_same_editor(cx: &mut TestAppCon
         assert_eq!(sticky.text(), "今天的计划");
     }
     sticky.key("ctrl-o");
-    sticky.click("file-0");
+    sticky.double_click("file-0");
     assert_eq!(folder(&mut sticky), trip);
     sticky.key("escape");
     assert!(!sticky.get(|s, _| s.sidebar.open));
     sticky.key("ctrl-o");
-    sticky.click("file-0");
-    assert!(sticky.get(|s, _| matches!(s.dialog, Some(Dialog::Unsaved(_)))));
-    sticky.click("cancel");
+    sticky.double_click("file-0");
+    sticky.answer(cx, "escape");
     assert_eq!(sticky.text(), "今天的计划");
     sticky.key("ctrl-s");
     sticky.click("sticky-open");
-    sticky.click("file-0");
+    sticky.double_click("file-0");
     assert_eq!(current(&mut sticky), photo);
     assert_eq!(sticky.text(), "山里的风景");
     assert_eq!(fs::read_to_string(start).unwrap(), "今天的计划");
@@ -109,7 +162,7 @@ fn rename_folder_rebases_cold_hot_and_sticky_without_losing_dirty_text(cx: &mut 
     });
     let mut sticky = main.float_current(cx);
     sticky.click("sticky-open");
-    sticky.click("file-0");
+    sticky.double_click("file-0");
     assert_eq!(folder(&mut sticky), original);
     assert_eq!(folder(&mut main), library);
     main.write("明天的");
@@ -190,7 +243,7 @@ fn sidebar_navigation_keys_and_per_folder_manual_order(cx: &mut TestAppContext) 
     name(&mut d, "收集");
     let collect = library.join("收集");
     assert!(collect.is_dir());
-    d.click("file-0");
+    d.double_click("file-0");
     assert_eq!(folder(&mut d), collect);
     d.click("side-new");
     let first = current(&mut d);
@@ -349,7 +402,7 @@ fn full_search_finds_short_chinese_words_and_lands_in_a_saved_segment(cx: &mut T
     d.write("彩");
     d.key("ctrl-shift-f");
     search_notes(&mut d, "晴空");
-    d.click("result-0");
+    d.double_click("result-0");
     assert!(d.text().contains("彩空"));
     assert!(fs::read_to_string(&p).unwrap().contains("晴空"));
 }

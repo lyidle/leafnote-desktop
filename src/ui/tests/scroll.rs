@@ -103,6 +103,16 @@ fn sticky_grip_controls_are_live_bounded_and_resettable(cx: &mut TestAppContext)
     d.click("step-minus-length");
     d.click("step-plus-thickness");
     assert_eq!(size(&mut d), (67, 15));
+    d.click("step-value-length");
+    d.key("ctrl-a 1 6 2 enter");
+    assert_eq!(size(&mut d), (162, 15));
+    d.click("step-value-length");
+    d.key("ctrl-a 9 escape");
+    assert_eq!(size(&mut d), (162, 15));
+    d.click("step-value-thickness");
+    d.key("ctrl-a 9 9");
+    d.click("step-value-length");
+    assert_eq!(size(&mut d), (162, 24));
     d.act(|s, _, cx| {
         s.config(
             |c| {

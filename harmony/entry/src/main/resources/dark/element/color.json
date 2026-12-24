@@ -1,0 +1,40 @@
+{
+  "color": [
+    {
+      "name": "paper",
+      "value": "#141620"
+    },
+    {
+      "name": "surface",
+      "value": "#202333"
+    },
+    {
+      "name": "ink",
+      "value": "#F1F2FA"
+    },
+    {
+      "name": "sub",
+      "value": "#B5BACD"
+    },
+    {
+      "name": "primary",
+      "value": "#B6BFFF"
+    },
+    {
+      "name": "on_primary",
+      "value": "#202B77"
+    },
+    {
+      "name": "tint",
+      "value": "#303861"
+    },
+    {
+      "name": "line",
+      "value": "#383E51"
+    },
+    {
+      "name": "danger",
+      "value": "#FFABB5"
+    }
+  ]
+}

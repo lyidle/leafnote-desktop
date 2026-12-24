@@ -38,65 +38,26 @@ pub(super) fn color_button(
     main: bool,
     compact: bool,
 ) -> Stateful<Div> {
-    let fg = if main { i.inverse() } else { i.text };
-    let bg = if main { i.accent } else { i.paper };
-    let hover = if main {
-        crate::domain::color::blend(fg, bg, 10)
-    } else {
-        i.accent
-    };
-    action(
-        id,
-        name,
-        if compact && !name.is_empty() {
-            ""
-        } else {
-            glyph
-        },
-        fg,
-        hover,
-    )
-    .bg(rgb(bg))
-    .px(px(if compact { 8. } else { 13. }))
-    .text_size(px(13.))
-    .h(px(34.))
-    .gap(px(7.))
-    .font_weight(FontWeight::SEMIBOLD)
-    .when(!main, |s| s.border_1().border_color(rgb(i.border)))
-}
-
-pub(super) fn option(
-    id: impl Into<SharedString>,
-    name: &'static str,
-    glyph: &'static str,
-    i: Ink,
-    active: bool,
-) -> Stateful<Div> {
-    let (fg, hover, bg) = if active {
-        (i.highlight(), i.text, i.tint())
-    } else {
-        (i.text, i.highlight(), i.bg)
-    };
-    action(id, name, glyph, fg, hover)
-        .role(Role::RadioButton)
-        .aria_toggled(active.into())
-        .min_w_0()
-        .flex_1()
-        .h(px(36.))
-        .px(px(6.))
-        .bg(rgb(bg))
-        .text_size(px(13.))
-        .font_weight(FontWeight::SEMIBOLD)
+    if name.is_empty() {
+        return action(id, name, glyph, i.text, i.highlight())
+            .size(px(34.))
+            .px_0();
+    }
+    let glyph = if compact { "" } else { glyph };
+    button(id, name, glyph, i, main)
+        .aria_label(name)
+        .px(px(if compact { 8. } else { 13. }))
 }
 
 pub(super) fn modes(target: usize, current: Mode, i: Ink, compact: bool, cx: &Cx) -> Div {
-    let mut choices = row().w_full().gap(px(6.));
+    let mut choices = segments("color-mode", i).w_full();
     for (mode, name, glyph) in [
         (Mode::System, tr("跟随系统"), "monitor"),
         (Mode::Light, tr("浅色"), "sun"),
         (Mode::Dark, tr("暗色"), "moon"),
     ] {
-        choices = choices.child(
+        choices = choices.item(
+            current == mode,
             option(
                 format!("mode-{mode:?}"),
                 name,
@@ -107,5 +68,66 @@ pub(super) fn modes(target: usize, current: Mode, i: Ink, compact: bool, cx: &Cx
             .on_click(cx.listener(move |s, _, w, cx| s.select_color_mode(target, mode, w, cx))),
         );
     }
-    choices
+    row().w_full().child(choices)
+}
+
+impl Preferences {
+    // A palette draft owns its preview until Save. Other pages edit the
+    // selected window's appearance directly, including changes from its title bar.
+    pub(super) fn appearance(&self, config: &Settings) -> (Mode, bool) {
+        self.code_draft
+            .as_ref()
+            .map_or((config.profiles[self.target].mode, config.sync_mode), |d| {
+                (d.mode, d.sync_mode)
+            })
+    }
+}
+
+impl Room {
+    pub(in crate::ui::settings) fn mode_card(
+        &self,
+        p: &Preferences,
+        compact: bool,
+        i: Ink,
+        cx: &Cx,
+    ) -> Div {
+        let target = p.target;
+        let (mode, linked) = p.appearance(&self.book.read(cx).config);
+        let sync = hit("sync-mode", i)
+            .h(px(36.))
+            .flex_shrink_0()
+            .gap(px(7.))
+            .px(px(6.))
+            .role(Role::Switch)
+            .aria_label(tr("同步明暗"))
+            .aria_toggled(linked.into())
+            .child(label(tr("同步明暗"), 14., i.text))
+            .child(switch(linked, i))
+            .on_click(cx.listener(move |s, _, w, cx| {
+                if let Some(d) = s.preferences.as_mut().and_then(|p| p.code_draft.as_mut()) {
+                    d.sync_mode = !linked;
+                    cx.notify();
+                } else {
+                    let before = s.ink(w, cx).0;
+                    s.config(|cfg| cfg.set_sync_mode(target, !linked), cx);
+                    s.transition_from(before, w, cx);
+                }
+            }));
+        panel(i)
+            .flex_row()
+            .items_center()
+            .p_0()
+            .h(px(60.))
+            .flex_shrink_0()
+            .px(px(14.))
+            .gap(px(10.))
+            .child(strong(tr("外观模式"), 14., i.text).flex_shrink_0())
+            .child(grow())
+            .child(
+                div()
+                    .w(px(if compact { 268. } else { 352. }))
+                    .child(modes(target, mode, i, compact, cx)),
+            )
+            .child(sync)
+    }
 }

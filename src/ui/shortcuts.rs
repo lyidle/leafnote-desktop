@@ -7,6 +7,9 @@ use crate::i18n::tr;
 use component::input;
 
 pub(super) fn global(book: &Entity<Session>, cmd: Cmd, cx: &mut App) {
+    if decision::raise(cx) {
+        return;
+    }
     if let Some((weak, w)) = book.read(cx).main.clone()
         && cx.active_window() == Some(w)
         && weak
@@ -67,11 +70,22 @@ fn native(cmd: Cmd) -> Option<Box<dyn gpui_kit::Action>> {
 }
 impl Room {
     pub(super) fn key_event(&mut self, event: &KeystrokeEvent, w: &mut Window, cx: &mut Cx) {
+        if decision::inline(w, cx) {
+            return;
+        }
+        if decision::raise(cx) {
+            w.prevent_default();
+            cx.stop_propagation();
+            return;
+        }
         use gpui_kit::component::WindowExt;
         if w.has_active_dialog(cx) || popup::active(w, cx) {
             return;
         }
         self.dock_key(w, cx);
+        if w.context_stack().iter().any(|c| c.contains("NumberDraft")) {
+            return;
+        }
         let k = &event.keystroke;
         let consume = |w: &mut Window, cx: &mut Cx| {
             cx.stop_propagation();
@@ -87,6 +101,18 @@ impl Room {
             return;
         }
         if matches!(event.input_preference, InputPreference::CharacterInput) {
+            return;
+        }
+        if self.preferences.is_none()
+            && self.dialog.is_none()
+            && self.gallery.is_none()
+            && let Some(tab) = self.current()
+            && tab.editor.read(cx).choosing_language()
+            && tab
+                .editor
+                .update(cx, |editor, cx| editor.language_key(k, w, cx))
+        {
+            consume(w, cx);
             return;
         }
         if let Some(token) = &self.import_job {
@@ -146,6 +172,7 @@ impl Room {
                 .preferences
                 .as_mut()
                 .is_some_and(Preferences::dismiss_color)
+                || self.cancel_code(w, cx)
                 || self.cancel_scheme(w, cx)
             {
                 // Close only the innermost color surface.

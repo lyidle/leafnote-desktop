@@ -64,6 +64,9 @@ impl Editor {
         self.doc
             .update(cx, |s, _| s.composing = composing.then_some(id));
         self.edit(r, value, new_sel, !mark && !merge, w, cx);
+        if !mark && !value.contains('\n') {
+            self.suggest_language(w, cx);
+        }
         if merge {
             self.doc.update(cx, |s, cx| {
                 if let Some(b) = s.data.as_mut()
@@ -148,6 +151,7 @@ impl Editor {
                 if !target.is_empty() {
                     let c = Sel::point(target.start);
                     self.edit(target, "", c, false, w, cx);
+                    self.suggest_language(w, cx);
                 }
             }
             "left" | "right" => {
@@ -199,7 +203,7 @@ impl Editor {
                     && r.is_empty()
                     && self.view == View::Live
                     && edit
-                    && (matches!(row.kind, Kind::Code(_) | Kind::OpenFence | Kind::CloseFence))
+                    && row.code()
                     && b.outline.rows[index].kind == Kind::CloseFence
                 {
                     if let Some(after) = b.outline.rows.get(index + 1) {

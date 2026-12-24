@@ -5,6 +5,7 @@ mod edges;
 pub(crate) mod idle;
 mod scene;
 use super::*;
+#[cfg(not(target_os = "linux"))]
 pub(crate) use scene::tap;
 use settings::Page;
 use std::fs;
@@ -178,13 +179,23 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
             "storage-space",
             "associations",
             "library-settings",
+            "plugins",
             "about",
             "dark",
             "nested",
             "scrollbars",
+            "code-auto",
+            "code-languages",
+            "code-suggest",
+            "message-success",
+            "paste-ready",
+            "paste-html",
+            "inline-unsaved",
+            "undo-html",
         ]
     };
     cx.spawn_in(w, async move |this, cx| {
+        #[cfg(not(target_os = "linux"))]
         if !sticky {
             cx.update(|_, cx| super::tray::capture(dest(), cx))
                 .unwrap()
@@ -206,9 +217,19 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                 }
                 "color-picker" => {
                     w.draw(cx).clear(cx);
-                    tap_control("swatch-0", w, cx);
+                    tap_control("color-action-0-0", w, cx);
                 }
-                "color-formats" => tap_control("fmt-1", w, cx),
+                "color-formats" => {
+                    tap_control("preview-color-1", w, cx);
+                    w.draw(cx).clear(cx);
+                    w.render_to_image()
+                        .unwrap()
+                        .save(dest().join("theme-swatch.png"))
+                        .unwrap();
+                    tap_control("preview-color-1", w, cx);
+                    w.draw(cx).clear(cx);
+                    tap_control("fmt-1", w, cx);
+                }
                 "color-rgb" => tap_control("fmt-2", w, cx),
                 "color-dark" => tap_control("mode-Dark", w, cx),
                 "color-compact" => {
@@ -217,6 +238,7 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                     w.bounds_changed(cx);
                 }
                 "color-custom" => tap_control("new-color", w, cx),
+                "code-languages" => tap_control("language-2", w, cx),
 
                 "sorting" => scene::tap(w, cx, 59., 147.),
                 "sticky-sort" => scene::tap(w, cx, f32::from(w.viewport_size().width) - 155., 98.),
@@ -262,6 +284,16 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                     return;
                 }
             }
+            if name == "message-success" {
+                // The root measures and animates a toast after receiving it on
+                // a deferred frame. Hidden windows have no display callbacks.
+                for _ in 0..10 {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(45))
+                        .await;
+                    cx.update(|w, cx| w.draw(cx).clear(cx)).unwrap();
+                }
+            }
             if name == "welcome" {
                 cx.update(|w, cx| {
                     super::reveal::samples::rapid_switch(
@@ -305,6 +337,75 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                 this.update(cx, |s, cx| s.sort_by(sort.0, sort.1, cx))
                     .unwrap();
                 cx.update(|w, cx| w.draw(cx).clear(cx)).unwrap();
+            }
+            if name == "general" {
+                use crate::domain::settings::MotionMode;
+                for (id, mode) in [
+                    ("motion-off", MotionMode::Off),
+                    ("motion-system", MotionMode::System),
+                    ("motion-on", MotionMode::On),
+                ] {
+                    cx.update(|w, cx| {
+                        tap_control(id, w, cx);
+                        w.draw(cx).clear(cx);
+                        if mode != MotionMode::System {
+                            assert_eq!(cx.reduce_motion(), mode == MotionMode::Off);
+                        }
+                    })
+                    .unwrap();
+                    this.update(cx, |s, cx| {
+                        assert_eq!(s.book.read(cx).config.motion_mode, mode)
+                    })
+                    .unwrap();
+                }
+            }
+            if matches!(name, "code" | "keys" | "data" | "paths") {
+                cx.update(|w, cx| {
+                    size_hidden(w, size(px(800.), px(544.)));
+                    w.bounds_changed(cx);
+                    w.draw(cx).clear(cx);
+                    if name == "code" {
+                        tap_control("new-code", w, cx);
+                        w.draw(cx).clear(cx);
+                    }
+                    w.render_to_image()
+                        .unwrap()
+                        .save(dest().join(format!("{name}-compact.png")))
+                        .unwrap();
+                    if name == "code" {
+                        tap_control("mode-Dark", w, cx);
+                        w.draw(cx).clear(cx);
+                        w.render_to_image()
+                            .unwrap()
+                            .save(dest().join("code-dark.png"))
+                            .unwrap();
+                        tap_control("cancel-code", w, cx);
+                        w.draw(cx).clear(cx);
+                        tap_control("mode-Light", w, cx);
+                    }
+                    size_hidden(w, target);
+                    w.bounds_changed(cx);
+                    w.draw(cx).clear(cx);
+                    if name == "code" {
+                        tap_control("color-action-0-0", w, cx);
+                        w.draw(cx).clear(cx);
+                        w.render_to_image()
+                            .unwrap()
+                            .save(dest().join("code-editor.png"))
+                            .unwrap();
+                        tap_control("color-Keyword", w, cx);
+                        w.draw(cx).clear(cx);
+                        w.render_to_image()
+                            .unwrap()
+                            .save(dest().join("code-swatch.png"))
+                            .unwrap();
+                        tap_control("color-Keyword", w, cx);
+                        w.draw(cx).clear(cx);
+                        tap_control("cancel-code", w, cx);
+                        w.draw(cx).clear(cx);
+                    }
+                })
+                .unwrap();
             }
             let step = this.update_in(cx, move |s, w, cx| {
                 let frame = w.render_to_image().expect("render a window");
@@ -493,7 +594,96 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                         s.open(path, w, cx);
                     }
                     "scrollbars" => {
+                        let folder = s.book.read(cx).folder.clone();
+                        let path = folder.join("网页片段.md");
+                        fs::write(
+                            &path,
+                            concat!(
+                                "# 网页片段\n",
+                                "查看 `lang` 属性和标题文字。\n",
+                                "```\n",
+                                "<!DOCTYPE html>\n",
+                                "<html lang=\"zh-CN\">\n",
+                                "  <head>\n",
+                                "    <meta charset=\"UTF-8\">\n",
+                                "    <title>山间日记</title>\n",
+                                "  </head>\n",
+                                "  <body>\n",
+                                "    <h1>Hello!</h1>\n",
+                                "  </body>\n",
+                                "</html>\n",
+                                "```\n",
+                                "\n"
+                            ),
+                        )
+                        .unwrap();
+                        s.open(path, w, cx);
+                        s.command(Cmd::Live, w, cx);
+                    }
+                    "code-auto" => {
+                        let note = s.current().unwrap().doc.read(cx);
+                        assert!(!note.dirty);
+                        let b = note.data.as_ref().unwrap();
+                        assert_eq!(b.outline.language(0, &b.text), "html");
+                    }
+                    "code-languages" => {
+                        let tab = s.current().unwrap();
+                        let end = tab.doc.read(cx).data.as_ref().unwrap().text.len();
+                        tab.editor.update(cx, |e, cx| {
+                            assert!(e.choosing_language());
+                            e.focus.focus(w, cx);
+                            e.restore(crate::markdown::buffer::Sel::point(end), w, cx);
+                            e.insert("```", w, cx);
+                            e.replace_text_in_range(None, "h", w, cx);
+                        });
+                    }
+                    "code-suggest" => {
+                        let tab = s.current().unwrap();
+                        tab.editor.update(cx, |e, cx| {
+                            assert!(e.choosing_language());
+                            e.command(Cmd::Undo, w, cx);
+                            e.command(Cmd::Undo, w, cx);
+                        });
+                        s.command(Cmd::Save, w, cx);
                         edges::save(cx);
+                    }
+                    "message-success" => {
+                        use gpui_kit::component::WindowExt;
+                        assert_eq!(w.notifications(cx).len(), 1);
+                        w.clear_notifications(cx);
+                        let folder = s.book.read(cx).folder.clone();
+                        let path = folder.join("页面示例.md");
+                        fs::write(&path, "").unwrap();
+                        s.book.update(cx, |b, _| b.config.auto_save = [false; 2]);
+                        s.open(path, w, cx);
+                        s.command(Cmd::Live, w, cx);
+                    }
+                    "paste-ready" => {
+                        // Same text path as Ctrl+V, without using the desktop clipboard.
+                        let snippet = concat!(
+                            "<!DOCTYPE html>\r\n<html lang=\"zh-CN\">\r\n",
+                            "  <head>\r\n    <meta charset=\"UTF-8\">\r\n",
+                            "    <title>标题</title>\r\n  </head>\r\n",
+                            "  <body>\r\n    <h1>Hello</h1>\r\n  </body>\r\n</html>"
+                        );
+                        s.current()
+                            .unwrap()
+                            .editor
+                            .update(cx, |e, cx| e.paste_text(snippet, w, cx));
+                    }
+                    "paste-html" => {
+                        let note = s.current().unwrap().doc.read(cx);
+                        let data = note.data.as_ref().unwrap();
+                        assert!(note.dirty);
+                        assert_eq!(data.outline.language(0, &data.text), "html");
+                        s.close_tab(s.active.unwrap(), w, cx);
+                    }
+                    "inline-unsaved" => {
+                        assert_eq!(decision::current(cx), w.window_handle());
+                    }
+                    "undo-html" => {
+                        let note = s.current().unwrap().doc.read(cx);
+                        assert!(!note.dirty && note.data.as_ref().unwrap().text.is_empty());
                         s.command(Cmd::NewSticky, w, cx);
                     }
                     "sticky" => {
@@ -516,7 +706,17 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                         s.toggle_sidebar(w, cx);
                         s.command(Cmd::Theme, w, cx);
                     }
-                    "sticky-dark" => cx.quit(),
+                    "sticky-dark" => {
+                        // Request exit from the real tray handler with both workspaces hidden.
+                        let book = s.book.clone();
+                        book.update(cx, |b, _| b.config.auto_save = [false; 2]);
+                        s.current().unwrap().editor.update(cx, |e, cx| {
+                            e.insert(" *", w, cx);
+                        });
+                        cx.defer(move |cx| {
+                            lifecycle::tray_action(&book, lifecycle::Action::Exit, cx)
+                        });
+                    }
                     _ => {
                         if name == "color-custom" {
                             assert!(s.cancel_scheme(w, cx));
@@ -557,6 +757,7 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                             }
                             "storage-space" => Associations,
                             "associations" => Library,
+                            "library-settings" => Plugins,
                             _ => About,
                         };
                         p.invalidate();
@@ -569,6 +770,77 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
             });
             if step.is_err() {
                 break;
+            }
+            if name == "inline-unsaved" {
+                cx.update(|w, cx| {
+                    w.dispatch_event(
+                        PlatformInput::KeyDown(KeyDownEvent {
+                            keystroke: Keystroke::parse("escape").unwrap(),
+                            is_held: false,
+                            prefer_character_input: false,
+                        }),
+                        cx,
+                    );
+                })
+                .unwrap();
+                cx.background_executor()
+                    .timer(Duration::from_millis(80))
+                    .await;
+                this.update_in(cx, |s, w, cx| {
+                    assert!(!decision::raise(cx));
+                    s.current()
+                        .unwrap()
+                        .editor
+                        .update(cx, |e, cx| e.command(Cmd::Undo, w, cx));
+                })
+                .unwrap();
+            }
+            if name == "sticky-dark" {
+                let book = this.update(cx, |s, _| s.book.clone()).unwrap();
+                cx.background_executor()
+                    .timer(Duration::from_millis(350))
+                    .await;
+                let (prompt, main) = cx
+                    .update(|w, cx| {
+                        assert!(!tray::shown(w));
+                        (
+                            decision::current(cx),
+                            book.read(cx).main.as_ref().unwrap().1,
+                        )
+                    })
+                    .unwrap();
+                main.update(cx, |_, w, _| assert!(!tray::shown(w))).unwrap();
+                prompt
+                    .update(cx, |_, w, cx| {
+                        size_hidden(w, decision::preferred(cx));
+                        w.bounds_changed(cx);
+                        w.draw(cx).clear(cx);
+                        w.render_to_image()
+                            .unwrap()
+                            .save(dest().join("unsaved.png"))
+                            .unwrap();
+                        w.dispatch_event(
+                            PlatformInput::KeyDown(KeyDownEvent {
+                                keystroke: Keystroke::parse("escape").unwrap(),
+                                is_held: false,
+                                prefer_character_input: false,
+                            }),
+                            cx,
+                        );
+                    })
+                    .unwrap();
+                cx.background_executor()
+                    .timer(Duration::from_millis(130))
+                    .await;
+                main.update(cx, |_, w, _| assert!(!tray::shown(w))).unwrap();
+                this.update_in(cx, |s, w, cx| {
+                    assert!(!tray::shown(w));
+                    assert!(s.current().unwrap().doc.read(cx).dirty);
+                    assert_eq!(cx.windows().len(), 2);
+                    eprintln!("tray prompt cancelled, both windows still hidden, edits preserved");
+                    cx.quit();
+                })
+                .unwrap();
             }
         }
     })

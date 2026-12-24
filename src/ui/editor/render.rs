@@ -33,6 +33,17 @@ impl Editor {
             px(std::mem::take(&mut plan.insets[2]))
         };
         let height = self.pictures_height(embeds) + tail;
+        let language = if let Kind::OpenFence(id) = row_info.kind
+            && self.view != View::Edit
+            && !row_info.continuation
+        {
+            if caret.is_some() {
+                plan.insets[1] += 146.;
+            }
+            Some(self.language_header(index, id, &plan, w, cx))
+        } else {
+            None
+        };
         let el = layout::LineElement {
             task_enabled: plan.checkbox.is_some() && self.editable(cx) && doc.composing.is_none(),
             plan: Rc::new(plan),
@@ -50,6 +61,14 @@ impl Editor {
             hits: self.hits.clone(),
             marked: self.marked.clone(),
         };
+        if let Some(header) = language {
+            return col()
+                .relative()
+                .w_full()
+                .child(el)
+                .child(header)
+                .into_any_element();
+        }
         if embeds.is_empty() {
             return el.into_any_element();
         }
@@ -73,6 +92,11 @@ impl Editor {
 
 impl Render for Editor {
     fn render(&mut self, w: &mut Window, cx: &mut Cx) -> impl IntoElement {
+        if let Some(menu) = &mut self.language_menu
+            && !menu.frame(w, cx)
+        {
+            self.language_menu = None;
+        }
         self.follow_bar(w, cx);
         let book = self.session.read(cx);
         let profile = &book.config.profiles[self.sticky as usize];

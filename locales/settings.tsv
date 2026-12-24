@@ -21,7 +21,6 @@ zh-CN	en	ja
 复制到便签	Copy to sticky note	付箋にコピー
 复制到主窗口	Copy to main window	メインウィンドウにコピー
 联动样式	Link styles	スタイルを連動
-正在编辑	Editing	編集中
 浅色	Light	ライト
 暗色	Dark	ダーク
 返回笔记	Back to notes	ノートに戻る
@@ -47,8 +46,9 @@ zh-CN	en	ja
 字符串	String	文字列
 数字	Number	数値
 注释	Comment	コメント
-类型，如 TODO	Type, e.g. TODO	種類（TODO など）
-名称，如 待办	Name, e.g. To do	名前（やることなど）
+类型	Type	種類
+如 TODO	e.g. TODO	例：TODO
+如 待办	e.g. To do	例：やること
 自定义提示块	Custom callouts	カスタムコールアウト
 例如输入 > [!TIP] 今日提示，然后在下一行用 > 继续正文。	Type > [!TIP] Tip of the day, then start the next line with > to add the body text.	「> [!TIP] 今日のヒント」と入力し、次の行を > で始めて本文を続けます。
 新增类型	Add type	種類を追加
@@ -128,12 +128,10 @@ Catppuccin	Catppuccin	Catppuccin
 版本 {0}  ·  {1}  ·  Rust / GPUI Kit	Version {0}  ·  {1}  ·  Rust / GPUI Kit	バージョン {0}  ·  {1}  ·  Rust / GPUI Kit
 应用许可	App license	アプリのライセンス
 GNU GPL 第 3 版 · GPL-3.0-only	GNU GPL version 3 · GPL-3.0-only	GNU GPL バージョン 3 · GPL-3.0-only
-霞鹜文楷	LXGW WenKai	LXGW WenKai
-LXGW WenKai Regular 1.530  ·  SIL Open Font License 1.1	LXGW WenKai Regular 1.530  ·  SIL Open Font License 1.1	LXGW WenKai Regular 1.530  ·  SIL Open Font License 1.1
 收起许可	Hide license	ライセンスを閉じる
 查看许可	View license	ライセンスを表示
 完整许可与第三方声明	Licenses and third-party notices	ライセンスとサードパーティーの表記
-包含应用、字体、图标和依赖的许可文本。	Includes the licenses for the app, fonts, icons and dependencies.	アプリ、フォント、アイコン、依存ライブラリのライセンス全文を含みます。
+包含应用、图标和依赖的许可文本。	Includes the licenses for the app, icons and dependencies.	アプリ、アイコン、依存ライブラリのライセンス全文を含みます。
 导出全部	Export all	すべて書き出す
 已导出许可与声明	Licenses and notices exported	ライセンスと表記を書き出しました
 移除应用	Remove app	アプリを削除
@@ -143,3 +141,7 @@ LXGW WenKai Regular 1.530  ·  SIL Open Font License 1.1	LXGW WenKai Regular 1.5
 无法启动卸载向导 · {0}	Couldn’t start the uninstall wizard · {0}	アンインストールウィザードを起動できません · {0}
 {0}。将复制配色、文字间距、提示块和代码样式。{1}打开模式保持独立，笔记内容不变。	{0}. This copies the palette, typography, callouts and code styles. {1}Opening modes stay separate. Your notes are unchanged.	{0}。配色、文字と間隔、コールアウト、コードのスタイルをコピーします。{1}開くモードは個別のままで、ノートの内容は変わりません。
 外观设置	Appearance	外観
+恢复当前模式的自动配色	Restore automatic colors for this mode	現在のモードを自動配色に戻す
+Linux 按文件类型关联。取消时恢复先前的默认应用。	Linux groups files by MIME type. Clear a selection to restore its previous application.	Linux では MIME タイプ単位で関連付けます。解除すると以前のアプリに戻ります。
+文件关联已更新	File associations updated	ファイルの関連付けを更新しました
+支持提前启动的桌面会优先启动应用，其他桌面按常规方式启动。	Desktops that support early startup launch the app sooner. Other desktops start it normally.	早期起動に対応したデスクトップでは優先的に、それ以外では通常どおり起動します。

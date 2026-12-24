@@ -15,7 +15,7 @@ if(process.argv.includes('--print')){
   process.exit(0);
 }
 const deps=new Map();
-for(const platform of ['x86_64-pc-windows-msvc','i686-pc-windows-msvc','aarch64-pc-windows-msvc','aarch64-apple-darwin','x86_64-apple-darwin']){
+for(const platform of ['x86_64-pc-windows-msvc','i686-pc-windows-msvc','aarch64-pc-windows-msvc','aarch64-apple-darwin','x86_64-apple-darwin','x86_64-unknown-linux-gnu','aarch64-unknown-linux-gnu']){
   const metadata=JSON.parse(execFileSync('cargo',['metadata','--format-version','1','--locked','--offline','--filter-platform',platform],
     {cwd:root,windowsHide:true,maxBuffer:64*1024*1024,encoding:'utf8'}));
   const packages=new Map(metadata.packages.map(p=>[p.id,p]));
@@ -52,14 +52,17 @@ for(const [key,p] of [...deps].sort(([a],[b])=>a<b?-1:a>b?1:0)){
   const ids=[...new Set(files.map(store).filter(Boolean))];
   if(!ids.length){
     const fixture=name=>join(root,'assets/notices/'+name+'.txt');
-    if(p.name==='taffy')ids.push(store(fixture('taffy')));
+    if(p.name==='harfrust')ids.push(store(fixture('harfrust')));
+    else if(p.name==='taffy')ids.push(store(fixture('taffy')));
     else if(p.name==='alloc-stdlib')ids.push(store(fixture('rust-alloc')));
     else if(p.name.startsWith('rust-i18n-'))ids.push(store(fixture('rust-i18n')));
     else if(p.license.includes('Apache-2.0'))ids.push(store(fixture('Apache-2.0')));
     else if(p.license==='MIT'){
       // Some published crates declare MIT in Cargo metadata but do not
       // contain a copyright file. Preserve the published attribution.
-      const names=p.authors.map(a=>a.split('<')[0].trim()).join(', ');
+      const names=p.authors.map(a=>a.split('<')[0].trim()).filter(Boolean).join(', ')
+        || (p.repository==='https://github.com/madsmtm/objc2' ? 'objc2 contributors' : '');
+      assert(names, 'Missing MIT attribution for '+key);
       const body=readFileSync(fixture('rust-i18n'),'utf8').replace(/\r\n/g,'\n').trim();
       ids.push(put(['MIT License','Crate authors: '+names,p.repository,'',body.slice(body.indexOf('Permission is hereby granted'))].join('\n')));
     }
@@ -75,9 +78,8 @@ for(const [key,p] of [...deps].sort(([a],[b])=>a<b?-1:a>b?1:0)){
   if(!ids.length)missing.push(key+' · '+p.license);
   groups.push(key+'  ·  '+(p.license||'see included license')+'  ·  '+ids.map(n=>'['+n+']').join(' '));
 }
-const heading=['LeafNote · GPL-3.0-only  [1]','','第三方组件与许可','Rust / Windows x64, ARM64 & x86 + macOS arm64 & x86_64','根据锁定的正常依赖汇总，可能包含仅用于构建的宏或被链接器移除的模块。',''];
+const heading=['LeafNote · GPL-3.0-only  [1]','','第三方组件与许可','Rust / Windows x64, ARM64 & x86 + macOS arm64 & x86_64 + Linux arm64 & x86_64','根据锁定的正常依赖汇总，可能包含仅用于构建的宏或被链接器移除的模块。',''];
 const output=[...heading,...groups,'','Lucide Icons',readFileSync(join(root,'assets/LICENSE-LUCIDE'),'utf8').trim(),
-  '','LXGW WenKai Regular 1.530', readFileSync(join(root,'assets/OFL.txt'),'utf8').trim(),
   ...[...texts].flatMap(([txt,n])=>['','['+n+']',txt]),''].join('\n').replace(/\r\n/g,'\n');
 assert(!/[A-Za-z]:[\\/]Users[\\/]|registry[\\/]src[\\/]index\.crates/.test(output));
 console.log('components',groups.length,'license texts',texts.size,'bytes',Buffer.byteLength(output),'no root license file',missing.length);
@@ -85,7 +87,7 @@ if(missing.length)console.log(missing.join('\n'));
 if(process.argv.includes('--check')){
   assert.equal(missing.length,0,'Review the missing license files before distribution');
   assert.equal(brotliDecompressSync(readFileSync(artifact)).toString('utf8'),output,'Regenerate the notices for the locked dependencies');
-  console.log('Verified project GPLv3, font, icons and dependency notices');
+  console.log('Verified project GPLv3, icons and dependency notices');
 }else if(!process.argv.includes('--list')){
   assert.equal(missing.length,0,'Review the missing license files before distribution');
   const compressed=brotliCompressSync(output,{params:{[constants.BROTLI_PARAM_QUALITY]:11}});

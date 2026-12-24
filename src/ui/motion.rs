@@ -1,5 +1,74 @@
+use crate::domain::settings::MotionMode;
 use gpui_kit::{App, Window};
 use std::time::Instant;
+
+impl gpui_kit::Global for MotionMode {}
+
+impl MotionMode {
+    fn reduced(self, system: impl FnOnce() -> bool) -> bool {
+        match self {
+            Self::System => system(),
+            Self::On => false,
+            Self::Off => true,
+        }
+    }
+
+    pub(crate) fn apply(self, cx: &mut App) {
+        cx.set_global(self);
+        cx.set_reduce_motion(self.reduced(system_reduced));
+    }
+}
+
+// Refresh on activation (including a return from System Settings) and when a
+// tray flyout opens while the main window is hidden. No per-frame polling.
+pub(super) fn sync_system(cx: &mut App) {
+    if cx.try_global::<MotionMode>() == Some(&MotionMode::System) {
+        cx.set_reduce_motion(system_reduced());
+    }
+}
+
+#[cfg(windows)]
+fn system_reduced() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
+    };
+    let mut enabled = 0i32;
+    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one Win32 BOOL synchronously.
+    let ok = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            std::ptr::addr_of_mut!(enabled).cast(),
+            0,
+        )
+    };
+    ok != 0 && enabled == 0
+}
+
+#[cfg(target_os = "macos")]
+fn system_reduced() -> bool {
+    use objc2::{class, msg_send, runtime::AnyObject};
+    // SAFETY: GPUI calls on the main thread. NSWorkspace owns its singleton.
+    unsafe {
+        let workspace: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
+        msg_send![workspace, accessibilityDisplayShouldReduceMotion]
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn system_reduced() -> bool {
+    false
+}
+
+#[test]
+fn only_follow_system_reads_the_platform_setting() {
+    assert_eq!(MotionMode::default(), MotionMode::On);
+    assert!(!MotionMode::On.reduced(|| panic!("unexpected system read")));
+    assert!(MotionMode::Off.reduced(|| panic!("unexpected system read")));
+    for reduced in [false, true] {
+        assert_eq!(MotionMode::System.reduced(|| reduced), reduced);
+    }
+}
 
 /// Interruptions resume at the current interpolated value, including when
 /// the direction changes twice between two renders.

@@ -1,8 +1,16 @@
 zh-CN	en	ja
+请先完成当前操作，再退出墨页。	Finish the current action before quitting Leafnote.	現在の操作を完了してから墨頁を終了してください。
 跟随系统	System	システム
 高优先级	High priority	高優先度
 常规	Normal	通常
 关闭	Off	オフ
+打开方式	Open items	開き方
+开启	On	オン
+界面动效	Interface animations	画面のアニメーション
+切换菜单、侧栏和主题时显示过渡动画。	Show transitions for menus, the sidebar and themes.	メニュー、サイドバー、テーマの切り替えにアニメーションを使います。
+单击	Single-click	シングルクリック
+双击	Double-click	ダブルクリック
+在笔记库和搜索结果中打开文件或文件夹。	Open files and folders in the library and search results.	ノート一覧や検索結果のファイルとフォルダーを開きます。
 高优先级使用当前用户的登录任务，启动两秒后恢复普通优先级。	High priority uses a logon task for this user. Normal priority resumes after two seconds.	高優先度ではログオンタスクを使い、起動の 2 秒後に通常の優先度に戻ります。
 高优先级使用当前用户的交互式 LaunchAgent，下次登录生效。	High priority uses a per-user interactive LaunchAgent at next login.	高優先度では次のログインからユーザー専用の対話型 LaunchAgent を使います。
 编辑	Edit	編集
@@ -23,9 +31,6 @@ zh-CN	en	ja
 莫奈·干草堆	Monet · Haystacks	モネ・積みわら
 莫奈·鲁昂大教堂	Monet · Rouen Cathedral	モネ・ルーアン大聖堂
 莫奈·议会大厦·雾	Monet · Parliament in Fog	モネ・霧の中の国会議事堂
-找不到程序内的字体资源	The bundled font could not be located.	内蔵フォントが見つかりません。
-缺少内置字体资源	The bundled font is missing.	内蔵フォントがありません。
-内置字体长度错误	Unexpected size for the bundled font.	内蔵フォントのサイズが正しくありません。
 无法接收其他进程的打开请求	Unable to receive open requests from other processes.	別のプロセスからファイルを開く要求を受信できません。
 请先完成当前操作，再打开文件	Finish the current action before opening another file.	現在の操作を完了してからファイルを開いてください。
 墨页便签	LeafNote sticky note	リーフノートの付箋

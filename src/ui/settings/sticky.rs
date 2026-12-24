@@ -8,6 +8,13 @@ pub(super) fn edge_panel(cfg: &Settings, i: Ink, w: &Window, cx: &Cx) -> Div {
             tr("拖到左侧、右侧或顶部，移开指针后收起。边条沿用便签底色，悬停即可展开。"),
             i,
         )
+        .children(cfg.auto_hide.then(|| {
+            tool("grip-default", "rotate-ccw", tr("恢复默认尺寸"), i).on_click(cx.listener(
+                |s, _, _, cx| {
+                    s.config(|c| c.grip = GripSize::default(), cx);
+                },
+            ))
+        }))
         .child(
             hit("auto-hide", i)
                 .child(switch(cfg.auto_hide, i))
@@ -62,7 +69,8 @@ pub(super) fn edge_panel(cfg: &Settings, i: Ink, w: &Window, cx: &Cx) -> Div {
     let dark = sticky.mode.dark(system_dark(w));
     let colors = sticky.colors.ink(dark);
     let preview = col()
-        .flex_1()
+        .w_full()
+        .flex_shrink_0()
         .min_w_0()
         .items_center()
         .h(px(34.))
@@ -75,18 +83,5 @@ pub(super) fn edge_panel(cfg: &Settings, i: Ink, w: &Window, cx: &Cx) -> Div {
             size(px(length as f32), px(thickness as f32)),
             px(thickness as f32 * 0.5),
         ));
-    card.child(
-        row().gap(px(14.)).child(preview).child(
-            action(
-                "grip-default",
-                tr("恢复默认尺寸"),
-                "rotate-ccw",
-                i.text,
-                i.highlight(),
-            )
-            .on_click(cx.listener(|s, _, _, cx| {
-                s.config(|c| c.grip = GripSize::default(), cx);
-            })),
-        ),
-    )
+    card.child(preview)
 }

@@ -28,6 +28,7 @@ pub struct Plan {
     pub ink: Ink,
     pub fg: u32,
     pub code: Code,
+    pub monospace: bool,
     pub inline_colors: Paint,
     pub block_bg: Option<u32>,
     pub(super) bands: Vec<Band>,
@@ -70,7 +71,7 @@ impl Plan {
             caret.is_some_and(|i| r.range.contains(&i) || r.range.end == i) && view == View::Live;
         let i = theme.ink;
         let t = &theme.profile.typography;
-        let syntax = &theme.profile.syntax[theme.dark as usize];
+        let syntax = &theme.profile.code.styles()[theme.dark as usize];
         let base = t.size as f32;
         let margin = inset(
             t,
@@ -91,6 +92,10 @@ impl Plan {
             ink: i,
             fg: i.text,
             code: syntax.code(i),
+            monospace: matches!(
+                r.kind,
+                Kind::Code(_) | Kind::OpenFence(_) | Kind::CloseFence
+            ),
             inline_colors: syntax.inline(i),
             block_bg: None,
             bands: Vec::new(),
@@ -116,10 +121,14 @@ impl Plan {
             if let Kind::Code(language) = &r.kind {
                 p.block_bg = Some(p.code.area.bg);
                 p.fg = p.code.area.fg;
-                parts.extend(inline::highlight(s, r.range.clone(), language));
+                parts.extend(inline::highlight(
+                    s,
+                    r.range.clone(),
+                    buffer.outline.language(*language, s),
+                ));
             } else if matches!(
                 r.kind,
-                Kind::OpenFence | Kind::CloseFence | Kind::Rule | Kind::Separator
+                Kind::OpenFence(_) | Kind::CloseFence | Kind::Rule | Kind::Separator
             ) {
                 parts.push(Piece::literal(s, r.range.clone(), Token::Marker));
             } else {
@@ -212,10 +221,14 @@ impl Plan {
                     p.insets[0] = 0.;
                     p.block_top = 0.;
                 }
-                parts.extend(inline::highlight(s, r.range.clone(), language));
+                parts.extend(inline::highlight(
+                    s,
+                    r.range.clone(),
+                    buffer.outline.language(*language, s),
+                ));
                 return p;
             }
-            Kind::OpenFence | Kind::CloseFence => {
+            Kind::OpenFence(_) | Kind::CloseFence => {
                 p.block_bg = Some(p.code.area.bg);
                 p.fg = p.code.comment;
                 p.insets[3] += 14.;
@@ -224,18 +237,12 @@ impl Plan {
                     p.insets[0] = 0.;
                     p.block_top = 0.;
                 }
+                if matches!(r.kind, Kind::OpenFence(_)) && !r.continuation {
+                    p.row_height = p.row_height.max(30.);
+                }
                 if active {
                     parts.push(Piece::literal(s, r.range.clone(), Token::Marker));
-                } else if matches!(r.kind, Kind::OpenFence) {
-                    let name = raw.trim_start().trim_start_matches(['`', '~']).trim();
-                    if !name.is_empty() {
-                        p.size = base.min(14.);
-                        p.row_height = 23.;
-                        parts.push(Piece::label(name, r.range.clone(), Token::Comment));
-                    } else {
-                        p.row_height = 10.;
-                    }
-                } else {
+                } else if matches!(r.kind, Kind::CloseFence) || r.continuation {
                     p.insets[0] = 0.;
                     p.row_height = 10.;
                 }
@@ -412,8 +419,10 @@ mod tests {
             fg: 0xddddff,
             bg: 0x182537,
         };
-        profile.syntax[1].inline = Some(custom);
-        profile.syntax[1].code = Some(Code::preset(2, true));
+        let mut theme = profile.code.active();
+        theme.styles[1].inline = Some(custom);
+        theme.styles[1].code = Some(Code::preset(2, true));
+        profile.code.save(Code::STYLES[0], theme).unwrap();
         for dark in [false, true] {
             let ink = profile.colors.ink(dark);
             let theme = Theme {

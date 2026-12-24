@@ -107,6 +107,7 @@ pub(super) fn inspect(path: &Path) -> Result<Option<(fs::Metadata, FileId)>> {
     Ok(Some((meta, id)))
 }
 
+#[cfg(not(target_os = "linux"))]
 pub(super) fn create_directory(path: &Path) -> Result<()> {
     if !directory(path)? {
         fs::create_dir_all(path)?;

@@ -36,7 +36,7 @@ if ($CheckInstaller) {
         $sample = Join-Path $run "$test-Setup.exe"
         Copy-Item -LiteralPath $source -Destination $sample
         if ((Get-FileHash -LiteralPath $sample).Hash -ne $hash) { throw 'Invalid test copy' }
-        # Only change the final bytes of the bundled font, outside the PE.
+        # Only change the final bytes of the compressed application, outside the PE.
         if ($test -ne 'intact') {
             $stream = [IO.File]::Open($sample,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite)
             try {

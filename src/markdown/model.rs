@@ -2,7 +2,7 @@
 //! the viewport are parsed for emphasis, links and code tokens and then shaped.
 use super::quotes::{self, Layers};
 use crate::storage::file::{Start, update_fence};
-use std::{ops::Range, sync::Arc};
+use std::{ops::Range, sync::OnceLock};
 
 const MAX_RUN_BYTES: usize = 1536;
 
@@ -15,8 +15,8 @@ pub enum Kind {
     Task(bool),
     Rule,
     Callout,
-    Code(Arc<str>),
-    OpenFence,
+    Code(usize),
+    OpenFence(usize),
     CloseFence,
     Table { columns: usize, header: bool },
     Separator,
@@ -79,8 +79,37 @@ impl Row {
     pub fn code(&self) -> bool {
         matches!(
             self.kind,
-            Kind::OpenFence | Kind::CloseFence | Kind::Code(_)
+            Kind::OpenFence(_) | Kind::CloseFence | Kind::Code(_)
         )
+    }
+    /// Only the first info word is a language. Keep indentation, marker
+    /// length, whitespace and all trailing attributes verbatim.
+    pub fn language_key(&self, src: &str) -> Option<Range<usize>> {
+        if self.continuation || !matches!(self.kind, Kind::OpenFence(_)) {
+            return None;
+        }
+        let line = self.raw(src);
+        let marker = line.trim_start().chars().next()?;
+        let tail = line.trim_start().trim_start_matches(marker).trim_start();
+        let word = tail.split_whitespace().next().unwrap_or("");
+        let start = self.range.end - tail.len();
+        Some(start..start + word.len())
+    }
+}
+
+#[derive(Debug)]
+struct Block {
+    first: usize,
+    explicit: String,
+    guess: OnceLock<&'static str>,
+}
+impl Block {
+    fn new(first: usize, language: &str) -> Self {
+        Self {
+            first,
+            explicit: super::language::canonical(language).to_owned(),
+            guess: OnceLock::new(),
+        }
     }
 }
 
@@ -88,6 +117,7 @@ impl Row {
 pub struct Outline {
     pub rows: Vec<Row>,
     pub count: usize,
+    blocks: Vec<Block>,
 }
 
 fn list_offset(s: &str) -> Option<usize> {
@@ -163,7 +193,10 @@ impl Outline {
         let mut rows = Vec::<Row>::new();
         let mut start = 0;
         let mut fence = seed.and_then(|s| s.fence.clone());
-        let mut language: Arc<str> = fence.as_ref().map_or("", |f| f.language.as_str()).into();
+        let mut blocks = Vec::new();
+        if let Some(f) = &fence {
+            blocks.push(Block::new(0, &f.language));
+        }
         let carry = seed.and_then(|s| s.quotes.as_ref());
         let mut quote: Option<Layers> = carry.map(|c| c.layers.clone());
         let mut table = None;
@@ -185,11 +218,12 @@ impl Outline {
                 if fence.is_none() {
                     Kind::CloseFence
                 } else {
-                    Kind::Code(language.clone())
+                    Kind::Code(blocks.len() - 1)
                 }
             } else if let Some(f) = &fence {
-                language = Arc::from(f.language.as_str());
-                Kind::OpenFence
+                let id = blocks.len();
+                blocks.push(Block::new(rows.len() + 1, &f.language));
+                Kind::OpenFence(id)
             } else if trim.starts_with('>') {
                 let (at, kind, changed) =
                     quotes::scan(line, Some(rows.len()), quote.as_deref().unwrap_or_default());
@@ -256,7 +290,31 @@ impl Outline {
             start += line.len() + 1;
         }
         let count = src.chars().filter(|c| !c.is_whitespace()).count();
-        Self { rows, count }
+        Self {
+            rows,
+            count,
+            blocks,
+        }
+    }
+
+    /// Resolve a visible block once. A page may start inside a fence.
+    /// Never scan more than the first 64 runs or 4 KiB of this block.
+    pub fn language(&self, id: usize, src: &str) -> &str {
+        let block = &self.blocks[id];
+        if !block.explicit.is_empty() {
+            return &block.explicit;
+        }
+        block.guess.get_or_init(|| {
+            let mut body = self.rows[block.first..]
+                .iter()
+                .skip_while(|r| matches!(r.kind, Kind::OpenFence(i) if i == id))
+                .take(64)
+                .take_while(|r| r.kind == Kind::Code(id));
+            let Some(first) = body.next() else { return "" };
+            let start = first.range.start;
+            let end = body.last().unwrap_or(first).range.end.min(start + 4096);
+            super::language::detect(&src[start..src.floor_char_boundary(end)])
+        })
     }
     /// Most typing, including IME replacement, leaves block structure intact.
     /// Update just the changed row and byte offsets. Ambiguous boundaries go
@@ -323,6 +381,9 @@ impl Outline {
         };
         if !change_allowed {
             return false;
+        }
+        if let Kind::Code(id) = row.kind {
+            self.blocks[id].guess.take();
         }
         let count = |s: &str| s.chars().filter(|c| !c.is_whitespace()).count();
         self.count = self.count - count(&source[range.clone()]) + count(value);
@@ -394,7 +455,8 @@ mod tests {
         assert!(r[3].layers().is_empty());
         assert_eq!(r[4].kind, Kind::Task(true));
         assert_eq!(r[5].kind, Kind::List);
-        assert_eq!(r[7].kind, Kind::Code("rs".into()));
+        assert_eq!(r[7].kind, Kind::Code(0));
+        assert_eq!(outline.language(0, body), "rust");
         assert_eq!(
             r[9].kind,
             Kind::Table {

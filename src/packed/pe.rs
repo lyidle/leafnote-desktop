@@ -1,9 +1,8 @@
-//! Read the PE32 or PE32+ section table. With an RVA, return the matching file
-//! offset. Without one, return the first byte outside the mapped sections.
+//! Return the first byte outside mapped PE32 or PE32+ sections.
 //! This stays valid if a signature is subsequently appended to the file.
 use std::{fs::File, io::Read};
 
-pub(crate) fn offset(file: &mut File, mapped: Option<(usize, usize)>) -> Option<u64> {
+pub(crate) fn offset(file: &mut File) -> Option<u64> {
     let mut header = [0u8; 4096];
     file.read_exact(&mut header).ok()?;
     if &header[..2] != b"MZ" {
@@ -25,13 +24,7 @@ pub(crate) fn offset(file: &mut File, mapped: Option<(usize, usize)>) -> Option<
         let section = first + i * 40;
         let raw_size = u32_at(section + 16)?;
         let raw_start = u32_at(section + 20)? as u64;
-        if let Some((rva, bytes)) = mapped
-            && let Some(delta) = rva.checked_sub(u32_at(section + 12)?)
-            && delta.checked_add(bytes)? <= raw_size
-        {
-            return Some(raw_start + delta as u64);
-        }
         end = end.max(raw_start + raw_size as u64);
     }
-    (mapped.is_none() && end > 0).then_some(end)
+    (end > 0).then_some(end)
 }

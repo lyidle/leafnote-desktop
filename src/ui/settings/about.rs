@@ -11,22 +11,12 @@ impl Room {
             ),
             i,
         )));
-        for (app, title, description) in [
-            (true, tr("应用许可"), tr("GNU GPL 第 3 版 · GPL-3.0-only")),
-            (
-                false,
-                tr("霞鹜文楷"),
-                tr("LXGW WenKai Regular 1.530  ·  SIL Open Font License 1.1"),
-            ),
-        ] {
-            let open = p
-                .license
-                .as_ref()
-                .is_some_and(|(project, _)| *project == app);
+        {
+            let open = p.license.is_some();
             page = page.child(rule(i)).child(
-                line(title, description, i).child(
+                line(tr("应用许可"), tr("GNU GPL 第 3 版 · GPL-3.0-only"), i).child(
                     button(
-                        if app { "project-license" } else { "license" },
+                        "project-license",
                         if open {
                             tr("收起许可")
                         } else {
@@ -40,22 +30,18 @@ impl Room {
                         if let Some(p) = &mut s.preferences {
                             p.license = if open {
                                 None
-                            } else if app {
+                            } else {
                                 match platform::notices::project() {
-                                    Ok(text) => Some((true, text.into())),
+                                    Ok(text) => Some(text.into()),
                                     Err(e) => return s.failure(crate::i18n::user_error(&e), cx),
                                 }
-                            } else {
-                                Some((false, font::LICENSE.into()))
                             };
                             cx.notify();
                         }
                     })),
                 ),
             );
-            if let Some((kind, text)) = &p.license
-                && *kind == app
-            {
+            if let Some(text) = &p.license {
                 page = page.child(
                     label(text.clone(), 14., i.sub)
                         .line_height(px(22.))
@@ -68,7 +54,7 @@ impl Room {
         page = page.child(rule(i)).child(
             line(
                 tr("完整许可与第三方声明"),
-                tr("包含应用、字体、图标和依赖的许可文本。"),
+                tr("包含应用、图标和依赖的许可文本。"),
                 i,
             )
             .child(

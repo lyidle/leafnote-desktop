@@ -13,6 +13,7 @@ pub(super) mod badge;
 mod flyout;
 #[cfg(all(feature = "qa", debug_assertions))]
 pub(in crate::ui) use flyout::capture;
+pub(in crate::ui) use flyout::prompt_display;
 
 struct Tray {
     icon: TrayIcon,

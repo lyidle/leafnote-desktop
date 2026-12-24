@@ -3,6 +3,7 @@ use crate::domain::settings::IndexMode;
 use crate::ui::capacity::capacity;
 use crate::ui::popup::MenuHint as _;
 use anyhow::Context as _;
+use gpui_kit::base::A11yDisabledExt;
 use path_field::Location;
 use storage::maintenance;
 
@@ -210,6 +211,7 @@ impl Room {
                 "change-prefs",
                 session.store.root.clone(),
             ),
+            #[cfg(not(target_os = "linux"))]
             Location::Program => unreachable!(),
         };
         // A successful change (including one made in another window) refreshes
@@ -226,23 +228,26 @@ impl Room {
             .err();
         let title = kind.title();
         let mut heading = row()
-            .h(px(30.))
-            .gap(px(6.))
-            .child(label("*", 15., i.danger()))
+            .h(px(32.))
+            .gap(px(8.))
+            .child(icon(
+                if kind == Location::Library {
+                    "book-open"
+                } else {
+                    "hard-drive"
+                },
+                17.,
+                i.highlight(),
+            ))
             .child(strong(title, 16., i.text))
+            .child(label("*", 15., i.danger()))
             .child(grow());
         if dirty {
             let path = current.clone();
             let reset = field.clone();
             heading = heading.child(
                 path_field::keyboard(
-                    action(
-                        format!("reset-{id}"),
-                        tr("撤销"),
-                        "rotate-ccw",
-                        i.sub,
-                        i.highlight(),
-                    ),
+                    tool(format!("reset-{id}"), "rotate-ccw", tr("撤销"), i).size(px(32.)),
                     i,
                 )
                 .on_click(cx.listener(move |_, _, w, cx| {
@@ -270,7 +275,7 @@ impl Room {
             }),
         );
         let enabled = dirty && problem.is_none();
-        let mut apply = button(format!("apply-{id}"), tr("应用"), "check", i, enabled);
+        let mut apply = button(format!("apply-{id}"), tr("应用"), "check", i, enabled).h(px(35.));
         if enabled {
             let field = field.clone();
             apply = path_field::keyboard(apply, i).on_click(cx.listener(move |s, _, w, cx| {
@@ -283,7 +288,7 @@ impl Room {
         }
         let edit = row()
             .w_full()
-            .gap(px(8.))
+            .gap(px(9.))
             .child(path_field::input(
                 input_id,
                 field,
@@ -293,9 +298,10 @@ impl Room {
                 cx,
             ))
             .child(choose)
-            .child(apply);
+            .child(apply.a11y_disabled(!enabled));
         col()
-            .gap(px(4.))
+            .gap(px(10.))
+            .flex_shrink_0()
             .child(heading)
             .child(edit)
             .when_some(problem, |v, e| {
@@ -313,19 +319,16 @@ impl Room {
             "logs" => Some(true),
             _ => None,
         };
-        let path_action = |kind: &str, name, glyph, hint: &'static str| {
+        let path_action = |kind: &str, glyph, hint: &'static str| {
             let description = format!("{hint} · {}", path.display());
-            let control = action(format!("{kind}-{id}"), name, glyph, i.text, i.highlight())
-                .aria_label(description.clone())
-                .menu_hint(move |w, cx| {
-                    component::tooltip::Tooltip::new(description.clone()).build(w, cx)
-                });
+            let control = tool(format!("{kind}-{id}"), glyph, description, i).size(px(32.));
             path_field::keyboard(control, i)
         };
         row()
-            .gap(px(4.))
+            .gap(px(8.))
+            .flex_shrink_0()
             .child(
-                path_action("copy", tr("复制"), "copy", tr("复制路径")).on_click(cx.listener(
+                path_action("copy", "copy", tr("复制路径")).on_click(cx.listener(
                     move |s, _, _, cx| {
                         cx.write_to_clipboard(ClipboardItem::new_string(
                             copy.display().to_string(),
@@ -335,16 +338,16 @@ impl Room {
                 )),
             )
             .child(
-                path_action("open", tr("打开"), "folder-open", tr("打开文件夹")).on_click(
-                    cx.listener(move |s, _, _, cx| {
+                path_action("open", "folder-open", tr("打开文件夹")).on_click(cx.listener(
+                    move |s, _, _, cx| {
                         let result = match managed {
                             Some(log) => maintenance::directory(&s.book.read(cx).store.root, log)
                                 .and_then(|dir| platform::reveal(&dir, true)),
                             None => platform::reveal(&path, true),
                         };
                         s.result(result, "", cx);
-                    }),
-                ),
+                    },
+                )),
             )
     }
     pub(super) fn stage_locations(
@@ -380,39 +383,67 @@ impl Room {
         }
         if p.storage_tab == 1 {
             let mut folders = panel(i)
+                .p(px(18.))
+                .gap(px(12.))
                 .child(
                     row()
                         .child(strong(tr("文件位置"), 18., i.text))
                         .child(grow())
                         .child(self.transfer_actions(Part::Locations, 0, i, cx)),
                 )
+                .child(rule(i))
                 .child(self.location_setting(p, Location::Library, i, w, cx))
+                .child(rule(i))
                 .child(self.location_setting(p, Location::Data, i, w, cx));
             let session = self.book.read(cx);
-            for (id, name, path) in [
+            let folder = |id: &str, glyph: &str, name, path: PathBuf| {
+                let value = path.display().to_string();
+                row()
+                    .gap(px(8.))
+                    .min_h(px(48.))
+                    .w_full()
+                    .flex_shrink_0()
+                    .child(icon(glyph, 17., i.highlight()))
+                    .child(
+                        col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(4.))
+                            .child(strong(name, 14., i.text))
+                            .child(
+                                label(value.clone(), 13., i.sub)
+                                    .truncate()
+                                    .id(format!("path-{id}"))
+                                    .menu_hint(move |w, cx| {
+                                        component::tooltip::Tooltip::new(value.clone()).build(w, cx)
+                                    }),
+                            ),
+                    )
+                    .child(self.path_actions(id, path, i, cx))
+            };
+            for (id, glyph, name, path) in [
                 (
                     "cache",
+                    "database",
                     tr("缓存位置"),
                     maintenance::cache(&session.store.root),
                 ),
                 (
                     "logs",
+                    "file-clock",
                     tr("运行日志位置"),
                     maintenance::logs(&session.store.root),
                 ),
             ] {
-                folders = folders.child(
-                    line(name, path.display().to_string(), i)
-                        .child(self.path_actions(id, path, i, cx)),
-                );
+                folders = folders.child(rule(i)).child(folder(id, glyph, name, path));
             }
             if session.store.notes != session.folder {
-                let notes = &session.store.notes;
-                folders =
-                    folders.child(
-                        line(tr("默认笔记"), notes.display().to_string(), i)
-                            .child(self.path_actions("notes", notes.clone(), i, cx)),
-                    );
+                folders = folders.child(rule(i)).child(folder(
+                    "notes",
+                    "folder",
+                    tr("默认笔记"),
+                    session.store.notes.clone(),
+                ));
             }
             return col().gap(px(16.)).child(folders).child(label(
                 tr("手动迁移前，请先保存笔记并退出所有窗口。外部笔记库需要单独复制。"),
@@ -458,20 +489,23 @@ impl Room {
                 s.book.update(cx, |b, cx| b.rebuild(true, cx));
             }));
         }
-        let mut choices = row().gap(px(5.));
+        let mut choices = segments("index-mode", i);
         for (id, name, option) in [
             ("index-off", tr("关闭"), IndexMode::Off),
             ("index-demand", tr("按需"), IndexMode::Demand),
             ("index-auto", tr("自动"), IndexMode::Auto),
         ] {
-            choices = choices.child(choice(id, name, i, mode == option).on_click(cx.listener(
-                move |s, _, _, cx| {
-                    s.book.update(cx, |b, cx| {
-                        b.update_config(|cfg| cfg.index_mode = option, cx);
-                        b.apply_index_mode(cx);
-                    });
-                },
-            )));
+            choices = choices.item(
+                mode == option,
+                segment_label(id, name, i, mode == option).on_click(cx.listener(
+                    move |s, _, _, cx| {
+                        s.book.update(cx, |b, cx| {
+                            b.update_config(|cfg| cfg.index_mode = option, cx);
+                            b.apply_index_mode(cx);
+                        });
+                    },
+                )),
+            );
         }
         let mut body = panel(i)
             .child(

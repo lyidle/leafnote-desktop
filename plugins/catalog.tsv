@@ -1,0 +1,4 @@
+id	version	author	name	description	kind	content
+leafnote.daily	1	墨页	每日计划	自动填入日期，记录今天的重点、待办和回顾。	template	# {{date}} · 每日计划\n\n## 今天最重要的事\n\n- [ ] \n\n## 待办\n\n- [ ] \n- [ ] \n\n## 今日回顾\n\n
+leafnote.meeting	1	墨页	会议纪要	带开始时间、讨论要点和跟进事项的会议模板。	template	# 会议纪要\n\n{{date}} {{time}}\n\n**参会人**　\n\n## 要点\n\n- \n\n## 结论\n\n- \n\n## 下一步\n\n- [ ] \n
+leafnote.reading	1	墨页	读书摘记	保留来源、摘录、感想和想继续查证的问题。	template	# 读书摘记\n\n来源　\n\n> \n\n## 我的想法\n\n\n## 延伸阅读\n\n- [ ] \n

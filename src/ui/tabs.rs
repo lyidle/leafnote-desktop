@@ -57,6 +57,15 @@ impl Room {
         self.active.map_or(View::Live, |k| self.tabs[k].mode)
     }
     pub(super) fn create(&mut self, where_: Option<PathBuf>, w: &mut Window, cx: &mut Cx) {
+        self.create_with_text(where_, "", w, cx);
+    }
+    pub(super) fn create_with_text(
+        &mut self,
+        where_: Option<PathBuf>,
+        initial: &str,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
         let folder = where_.unwrap_or_else(|| {
             if self.sidebar.open {
                 self.sidebar_folder(cx)
@@ -70,7 +79,7 @@ impl Room {
             self.msg(tr("文件夹已更改，请刷新后重试"), cx);
             return;
         }
-        match storage::new_note(&folder, self.sticky) {
+        match storage::create_note(&folder, self.sticky, initial) {
             Ok(path) => {
                 self.book.update(cx, |s, cx| s.refresh_entry(&path, cx));
                 self.browse(path, w, cx);
@@ -307,9 +316,14 @@ impl Room {
         }
     }
     pub(super) fn close_window(&mut self, w: &mut Window, cx: &mut Cx) {
-        self.unfold(w, cx);
         if self.activity.is_some() {
             self.msg(tr("正在处理文件，请稍后再关闭"), cx);
+            return;
+        }
+        if !self.sticky {
+            let book = self.book.clone();
+            let window = w.window_handle();
+            cx.defer(move |cx| lifecycle::exit::request(book, Some(window), cx));
             return;
         }
         self.request_close(Closing::Window, w, cx);
@@ -328,7 +342,7 @@ impl Room {
             cx,
         );
     }
-    fn need_save(&self, closing: &Closing, cx: &App) -> Vec<Entity<Note>> {
+    pub(super) fn need_save(&self, closing: &Closing, cx: &App) -> Vec<Entity<Note>> {
         self.tabs
             .iter()
             .enumerate()
@@ -345,18 +359,33 @@ impl Room {
         let unsaved = self.need_save(&closing, cx);
         if unsaved.is_empty() {
             self.closed(closing, w, cx);
-        } else if unsaved.iter().any(|n| {
-            let note = n.read(cx);
-            note.error.is_some() || !note.can_auto_save(cx)
-        }) {
-            self.dialog = Some(Dialog::Unsaved(closing));
+        } else if unsaved
+            .iter()
+            .any(|n| lifecycle::exit::manual(n.read(cx), cx))
+        {
+            let owner = cx.weak_entity();
+            let window = w.window_handle();
             self.focus.focus(w, cx);
-            cx.notify();
+            lifecycle::exit::ask_notes(Some(window), unsaved, cx, move |answer, notes, cx| {
+                let _ = window.update(cx, |_, w, cx| {
+                    let _ = owner.update(cx, |s, cx| {
+                        if s.need_save(&closing, cx) != notes || s.dialog.is_some() {
+                            s.focus_document(w, cx);
+                            return;
+                        }
+                        match answer {
+                            decision::Answer::Cancel => s.dismiss(w, cx),
+                            decision::Answer::Alternative => s.closed(closing, w, cx),
+                            decision::Answer::Accept => s.save_and_close(closing, w, cx),
+                        }
+                    });
+                });
+            });
         } else {
             self.save_and_close(closing, w, cx);
         }
     }
-    pub(super) fn save_and_close(&mut self, closing: Closing, w: &mut Window, cx: &mut Cx) {
+    fn save_and_close(&mut self, closing: Closing, w: &mut Window, cx: &mut Cx) {
         let unsaved = self.need_save(&closing, cx);
         if unsaved.iter().any(|n| n.read(cx).composing.is_some()) {
             self.msg(tr("请先结束输入法组字"), cx);
@@ -393,7 +422,6 @@ impl Room {
                     s.leave_sidebar(id, cx);
                     if !self.sticky {
                         s.main = None;
-                        cx.emit(lifecycle::CloseSticky);
                         cx.notify();
                     }
                 });

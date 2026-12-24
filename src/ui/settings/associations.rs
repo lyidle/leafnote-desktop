@@ -209,7 +209,9 @@ impl Room {
     }
 
     pub(super) fn file_links(&self, state: &FileLinks, i: Ink, cx: &Cx) -> Div {
-        let note = if cfg!(windows) {
+        let note = if cfg!(target_os = "linux") {
+            tr("Linux 按文件类型关联。取消时恢复先前的默认应用。")
+        } else if cfg!(windows) {
             tr("勾选要用墨页打开的格式，保存后自动检测。仍需确认时会打开 Windows 默认应用设置。")
         } else {
             tr("同一行的后缀共享文稿类型。保存时按 macOS 提示确认，取消勾选时选择其他应用。")

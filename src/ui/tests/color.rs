@@ -25,15 +25,17 @@ fn syntax(cx: &mut TestAppContext) -> Desk {
     d.click("settings");
     d.click("prefs-Code");
     d.click("sync");
-    d.click("edit-dark-false");
-    scroll_end(&mut d);
+    d.click("mode-Light");
+    d.click("color-action-0-0");
     d
 }
 
 fn keyword(d: &mut Desk) -> u32 {
     d.get(|s, cx| {
         let p = &s.book.read(cx).config.profiles[0];
-        p.syntax[0].code(p.colors.ink(false)).keyword
+        s.preferences.as_ref().unwrap().code_preview()[0]
+            .code(p.colors.ink(false))
+            .keyword
     })
 }
 
@@ -88,10 +90,8 @@ fn picker_tracks_the_pointer_outside_and_escape_only_closes_the_panel(cx: &mut T
     assert!(d.position("color-plane").is_none());
     d.bounds("leave-settings");
     let updated = d.get(|s, cx| s.book.read(cx).config.profiles.clone());
-    assert_eq!(previous[1], updated[1]);
-    assert_eq!(previous[0].syntax[1], updated[0].syntax[1]);
-    reveal_row(&mut d, "code-0");
-    d.click("code-0");
+    assert_eq!(previous, updated);
+    d.click("reset-code-theme");
     assert_eq!(keyword(&mut d), previous[0].colors.ink(false).code.keyword);
 }
 
@@ -139,8 +139,10 @@ fn picker_keeps_code_inline_callouts_and_window_targets_separate(cx: &mut TestAp
     d.click("settings");
     d.click("prefs-Code");
     d.click("sync");
+    d.click("sync-mode");
     d.click("target-1");
-    d.click("edit-dark-true");
+    d.click("color-action-0-0");
+    d.click("mode-Dark");
     let before = d.get(|s, cx| s.book.read(cx).config.profiles.clone());
     reveal_row(&mut d, "color-Keyword");
     d.click("color-Keyword");
@@ -149,6 +151,9 @@ fn picker_keeps_code_inline_callouts_and_window_targets_separate(cx: &mut TestAp
     reveal_row(&mut d, "color-InlineBg");
     d.click("color-InlineBg");
     replace(&mut d, "color-value-0", "#112233");
+    d.key("escape");
+    assert_eq!(profiles(&mut d), before);
+    d.click("save-code");
     d.click("prefs-Callouts");
     assert!(d.position("color-plane").is_none());
     reveal_row(&mut d, "color-Callout(0, true)");
@@ -157,14 +162,18 @@ fn picker_keeps_code_inline_callouts_and_window_targets_separate(cx: &mut TestAp
     d.click("prefs-Theme");
     let after = d.get(|s, cx| s.book.read(cx).config.profiles.clone());
     let mut expected = before;
+    expected[1].mode = Mode::Dark;
     let ink = expected[1].colors.ink(true);
-    let syntax = &mut expected[1].syntax[1];
+    let mut palette = expected[1].code.active();
+    let name = palette.name.clone();
+    let syntax = &mut palette.styles[1];
     let mut code = syntax.code(ink);
     code.keyword = 0x012345;
     syntax.code = Some(code);
     let mut inline = syntax.inline(ink);
     inline.bg = 0x112233;
     syntax.inline = Some(inline);
+    expected[1].code.save(&name, palette).unwrap();
     expected[1].callouts[0].colors[1].bg = 0x556677;
     assert_eq!(after, expected);
 }
@@ -235,9 +244,9 @@ fn seed_draft_previews_only_here_and_cancel_never_persists(cx: &mut TestAppConte
     d.click("mode-Light");
     let stored = profiles(&mut d);
     let saved = visible(&mut d);
-    d.click("swatch-0");
+    d.click("color-action-0-0");
     assert!(d.position("scheme-name").is_none());
-    d.click("color-hue");
+    d.click("theme-hue");
     d.click("tone2");
     d.click("reverse-hue");
     d.click("contrast1");
@@ -255,9 +264,9 @@ fn seed_draft_previews_only_here_and_cancel_never_persists(cx: &mut TestAppConte
     assert_eq!(visible(&mut d), saved);
     d.click("new-color");
     d.click("mode-Dark");
-    d.click("color-plane");
+    d.click("theme-plane");
     d.key("escape");
-    assert!(d.position("color-plane").is_none());
+    assert!(d.position("theme-plane").is_none());
     d.bounds("swatch-0");
     assert_eq!(visible(&mut d), saved);
     d.click("new-color");
@@ -279,7 +288,7 @@ fn linked_colors_can_use_different_modes_after_editing_a_sticky(cx: &mut TestApp
     d.click("confirm");
     d.click("new-color");
     d.click("mode-Dark");
-    d.click("color-hue");
+    d.click("theme-hue");
     let preview = visible(&mut d);
     d.click("save-look");
     let [main, sticky] = profiles(&mut d);
@@ -307,6 +316,8 @@ fn presets_filter_select_edit_and_restore_both_modes(cx: &mut TestAppContext) {
     }
     assert!(d.position("color-action-2-2").is_none());
     d.click("swatch-2");
+    assert!(d.position("save-look").is_none());
+    d.click("color-action-2-0");
     replace(&mut d, "scheme-value-0", "093A42");
     d.click("mode-Dark");
     d.click("tone1");
@@ -330,7 +341,7 @@ fn presets_filter_select_edit_and_restore_both_modes(cx: &mut TestAppContext) {
     assert_eq!(visible(&mut d).0, Ink::from(PRESETS[2], false));
     d.click("cancel-look");
     assert_eq!(visible(&mut d).0, selected.ink(false));
-    d.click("swatch-2");
+    d.click("color-action-2-0");
     d.click("reset-look");
     d.click("save-look");
     assert_eq!(profiles(&mut d)[0].colors.active(), PRESETS[2].scheme());
@@ -352,7 +363,7 @@ fn custom_palette_edit_rename_remove_and_reopen(cx: &mut TestAppContext) {
     let settings = d.get(|s, cx| s.book.read(cx).store.root.join("leafnote.db"));
     let disk: Settings = crate::storage::profile::load(&settings).unwrap().unwrap();
     assert_eq!(disk.profiles, saved);
-    d.click("swatch-17");
+    d.click("color-action-17-0");
     replace(&mut d, "scheme-name", "默认");
     d.click("save-look");
     assert_eq!(profiles(&mut d), saved);
@@ -429,10 +440,10 @@ fn compact_draft_handles_drag_release_and_extreme_contrast(cx: &mut TestAppConte
         "reset-look",
         "cancel-look",
         "save-look",
-        "color-plane",
+        "theme-plane",
         "mode-Dark",
         "tone3",
-        "color-contrast",
+        "theme-contrast",
         "preview-color-4",
         "scheme-value-0",
     ] {
@@ -442,7 +453,7 @@ fn compact_draft_handles_drag_release_and_extreme_contrast(cx: &mut TestAppConte
             "{control}: {rect:?}"
         );
     }
-    let hue = d.bounds("color-hue");
+    let hue = d.bounds("theme-hue");
     d.window
         .simulate_mouse_down(hue.center(), MouseButton::Left, Default::default());
     d.window.simulate_mouse_up(
@@ -451,7 +462,7 @@ fn compact_draft_handles_drag_release_and_extreme_contrast(cx: &mut TestAppConte
         Default::default(),
     );
     d.draw();
-    let plane = d.bounds("color-plane");
+    let plane = d.bounds("theme-plane");
     d.window
         .simulate_mouse_down(plane.center(), MouseButton::Left, Default::default());
     d.window.simulate_mouse_up(
@@ -461,7 +472,7 @@ fn compact_draft_handles_drag_release_and_extreme_contrast(cx: &mut TestAppConte
     );
     d.draw();
     scroll_end(&mut d);
-    let slider = d.bounds("color-contrast");
+    let slider = d.bounds("theme-contrast");
     assert!(slider.bottom() <= px(544.));
     d.window
         .simulate_mouse_down(slider.center(), MouseButton::Left, Default::default());
@@ -512,6 +523,121 @@ fn multiple_imports_commit_atomically_and_do_not_switch_the_active_scheme(cx: &m
 }
 
 #[gpui_kit::test]
+fn code_palettes_apply_both_modes_and_save_without_overwriting_presets(cx: &mut TestAppContext) {
+    use crate::domain::appearance::Syntax;
+    use crate::domain::settings::transfer::{Part, Payload};
+    let mut d = Desk::sized(cx, false, 1050., 850.);
+    d.click("settings");
+    d.click("prefs-Code");
+    d.click("sync");
+    d.click("sync-mode");
+    d.click("mode-Light");
+    let sticky = profiles(&mut d)[1].clone();
+    d.click("group-1");
+    for k in [1, 2, 3] {
+        d.click(["swatch-0", "swatch-1", "swatch-2", "swatch-3"][k]);
+        let styles = profiles(&mut d)[0].code.active().styles;
+        assert_eq!(styles, Syntax::preset(k));
+        assert_ne!(styles[0], styles[1]);
+    }
+    let original = profiles(&mut d);
+    d.click("new-code");
+    d.key("a b c");
+    d.click("color-Keyword");
+    replace(&mut d, "color-value-0", "#3159AB");
+    d.key("escape");
+    d.click("mode-Dark");
+    d.click("color-InlineBg");
+    replace(&mut d, "color-value-0", "#213045");
+    d.key("escape");
+    let saved = d.get(|s, _| s.preferences.as_ref().unwrap().code_preview().clone());
+    assert_eq!(saved[0].code.unwrap().keyword, 0x3159ab);
+    assert_eq!(saved[1].inline.unwrap().bg, 0x213045);
+    assert_eq!(profiles(&mut d), original);
+    d.click("save-code");
+    d.bounds("swatch-4");
+    d.bounds("color-action-4-1");
+    d.bounds("color-action-4-2");
+    assert!(d.position("swatch-0").is_none());
+    let profile = profiles(&mut d)[0].clone();
+    assert_eq!(profile.code.active().name, "abc");
+    assert_eq!(profile.code.active().styles, saved);
+    assert_eq!(profile.code.items()[3].styles, Syntax::preset(3));
+    d.click("new-code");
+    d.bounds("code-name");
+    d.key("a b c");
+    d.key("enter");
+    d.bounds("code-name-error");
+    d.key("d");
+    assert!(d.position("code-name-error").is_none());
+    d.click("cancel-code");
+    d.click("group-0");
+    d.click("swatch-0");
+    assert_eq!(profiles(&mut d)[0].code.active().styles, Syntax::preset(0));
+    d.click("swatch-4");
+    assert_eq!(profiles(&mut d)[0].code.active().styles, saved);
+    d.click("swatch-4");
+    assert!(d.position("save-code").is_none());
+    d.click("color-action-4-0");
+    d.click("reset-code");
+    assert_eq!(
+        d.get(|s, _| s.preferences.as_ref().unwrap().code_preview()[1].code),
+        None
+    );
+    d.key("escape");
+    assert_eq!(profiles(&mut d)[0].code.active().styles, saved);
+    assert_eq!(profiles(&mut d)[1], sticky);
+    d.act(|s, _, cx| s.book.update(cx, |b, cx| b.persist(cx)));
+    let settings = d.get(|s, cx| s.book.read(cx).store.root.join("leafnote.db"));
+    let disk: Settings = crate::storage::profile::load(&settings).unwrap().unwrap();
+    let theme = disk.profiles[0].code.active();
+    assert_eq!(theme.name, "abc");
+    assert_eq!(theme.styles, saved);
+    let file = d._tmp.path().join("palette.json");
+    Payload::CodeTheme(theme.clone()).write(&file).unwrap();
+    assert!(
+        matches!(Payload::read(&file, Part::Code).unwrap(), Payload::CodeTheme(t) if t == theme)
+    );
+}
+
+#[gpui_kit::test]
+fn editing_a_code_preset_syncs_only_after_save_and_can_restore_both_modes(cx: &mut TestAppContext) {
+    let mut d = Desk::sized(cx, false, 1050., 850.);
+    d.click("settings");
+    d.click("prefs-Code");
+    d.click("mode-Light");
+    let initial = profiles(&mut d);
+    let original = initial[0].code.items()[1].clone();
+    d.click("color-action-1-0");
+    assert!(d.position("code-name").is_none());
+    d.click("color-Keyword");
+    replace(&mut d, "color-value-0", "#204C88");
+    d.key("escape");
+    d.click("mode-Dark");
+    d.click("reset-inline");
+    assert_eq!(profiles(&mut d), initial);
+    d.click("save-code");
+    for p in profiles(&mut d) {
+        let current = p.code.active();
+        assert_eq!(current.name, original.name);
+        assert_eq!(current.styles[0].code.unwrap().keyword, 0x204c88);
+        assert!(current.styles[1].inline.is_none());
+    }
+    d.click("color-action-1-0");
+    d.click("reset-code-theme");
+    assert_eq!(
+        d.get(|s, _| s.preferences.as_ref().unwrap().code_preview().clone()),
+        original.styles
+    );
+    assert_ne!(profiles(&mut d)[0].code.active(), original);
+    d.click("save-code");
+    for p in profiles(&mut d) {
+        assert_eq!(p.code.active(), original);
+        assert_eq!(p.code.items(), initial[0].code.items());
+    }
+}
+
+#[gpui_kit::test]
 fn required_style_fields_report_errors_below_inputs(cx: &mut TestAppContext) {
     let mut d = Desk::sized(cx, false, 1050., 850.);
     d.click("settings");
@@ -523,7 +649,104 @@ fn required_style_fields_report_errors_below_inputs(cx: &mut TestAppContext) {
     assert!(d.position("callout-key-error").is_none());
     d.bounds("callout-name-error");
     d.click("prefs-Code");
-    reveal_row(&mut d, "save-code");
+    d.click("new-code");
     d.click("save-code");
     d.bounds("code-name-error");
+}
+
+#[gpui_kit::test]
+fn mode_cards_share_the_profile_but_code_edits_are_staged(cx: &mut TestAppContext) {
+    let mut d = Desk::new(cx, false);
+    d.click("settings");
+    d.click("prefs-Callouts");
+    d.click("mode-Dark");
+    assert!(profiles(&mut d).iter().all(|p| p.mode == Mode::Dark));
+    d.click("sync-mode");
+    d.click("mode-System");
+    let before = profiles(&mut d);
+    assert_eq!(before[0].mode, Mode::System);
+    assert_eq!(before[1].mode, Mode::Dark);
+    d.click("prefs-Code");
+    d.click("new-code");
+    d.click("mode-Light");
+    d.click("sync-mode");
+    assert_eq!(profiles(&mut d), before);
+    d.click("cancel-code");
+    assert_eq!(profiles(&mut d), before);
+    assert!(!d.get(|s, cx| s.book.read(cx).config.sync_mode));
+    d.click("color-action-0-0");
+    d.click("mode-Light");
+    d.click("sync-mode");
+    d.click("save-code");
+    assert!(d.get(|s, cx| s.book.read(cx).config.sync_mode));
+    assert!(profiles(&mut d).iter().all(|p| p.mode == Mode::Light));
+}
+
+#[gpui_kit::test]
+fn dragging_a_swatch_over_the_theme_plane_changes_only_that_swatch(cx: &mut TestAppContext) {
+    let mut d = Desk::sized(cx, false, 964., 645.);
+    d.click("settings");
+    d.click("prefs-Theme");
+    d.click("mode-Light");
+    let before = profiles(&mut d)[0].colors.active();
+    d.click("color-action-0-0");
+    let theme = d.bounds("theme-plane");
+    assert!(d.position("color-plane").is_none());
+    d.click("preview-color-5");
+    let plane = d.bounds("color-plane");
+    assert_ne!(theme, plane);
+    assert!(d.position("reset-swatch").is_none());
+    d.window
+        .simulate_mouse_down(plane.center(), MouseButton::Left, Default::default());
+    let at = point(theme.center().x, plane.bottom() + px(20.));
+    d.window
+        .simulate_mouse_move(at, MouseButton::Left, Default::default());
+    d.draw();
+    d.window
+        .simulate_mouse_up(at, MouseButton::Left, Default::default());
+    d.draw();
+    d.key("escape");
+    assert!(d.position("color-plane").is_none());
+    d.click("save-look");
+    let mut expected = before;
+    expected.tune.overrides[0][5] = Some(0);
+    assert_eq!(profiles(&mut d)[0].colors.active(), expected);
+}
+
+#[gpui_kit::test]
+fn theme_swatch_uses_the_popover_and_resets_only_the_visible_mode(cx: &mut TestAppContext) {
+    let mut d = Desk::sized(cx, false, 964., 645.);
+    d.click("settings");
+    d.click("prefs-Theme");
+    d.click("mode-Light");
+    let before = profiles(&mut d)[0].colors.active();
+    d.click("color-action-0-0");
+    d.click("preview-color-5");
+    d.bounds("color-format");
+    replace(&mut d, "color-value-0", "#FFF0ED");
+    d.key("escape");
+    assert!(d.position("color-format").is_none());
+    d.click("mode-Dark");
+    d.click("preview-color-1");
+    replace(&mut d, "color-value-0", "#DEAB80");
+    d.key("escape");
+    d.click("preview-color-5");
+    replace(&mut d, "color-value-0", "#254367");
+    d.key("escape");
+    d.click("reset-mode-overrides");
+    assert_eq!(profiles(&mut d)[0].colors.active(), before);
+    d.click("save-look");
+    let after = profiles(&mut d)[0].colors.active();
+    assert_eq!(after.color, before.color);
+    assert_eq!(after.tune.overrides[0][5], Some(0xfff0ed));
+    assert_eq!(after.tune.overrides[1], [None; 6]);
+    d.click("color-action-0-0");
+    d.click("mode-Light");
+    d.click("preview-color-5");
+    assert!(d.position("reset-swatch").is_none());
+    d.key("escape");
+    assert!(d.position("color-format").is_none());
+    d.click("reset-mode-overrides");
+    d.click("save-look");
+    assert_eq!(profiles(&mut d)[0].colors.active(), before);
 }

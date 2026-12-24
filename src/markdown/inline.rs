@@ -236,31 +236,64 @@ mod marks;
 /// A small allocation-bounded lexer for common fenced languages, with no
 /// language server, grammar binary or worker process.
 pub fn highlight(src: &str, range: Range<usize>, language: &str) -> Vec<Piece> {
-    if language.is_empty() || matches!(language, "text" | "txt" | "plain" | "plaintext") {
+    if language.is_empty() || language == "text" {
         return vec![Piece::literal(src, range, Token::Plain)];
     }
+    let markup = matches!(language, "html" | "xml" | "vue" | "handlebars");
+    let mut tag = false;
+    let hash = matches!(
+        language,
+        "python"
+            | "yaml"
+            | "bash"
+            | "toml"
+            | "ruby"
+            | "powershell"
+            | "r"
+            | "perl"
+            | "dockerfile"
+            | "graphql"
+            | "nginx"
+            | "htaccess"
+            | "ini"
+    );
+    let sql = matches!(language, "sql" | "hive");
+    let css = matches!(language, "css" | "scss" | "less");
     let mut out: Vec<Piece> = vec![];
     let mut pos = range.start;
     while pos < range.end {
         let tail = &src[pos..range.end];
         let c = tail.chars().next().unwrap();
         let mut n = c.len_utf8();
-        let token = if tail.starts_with("//")
-            || tail.starts_with("-- ")
-            || (c == '#'
-                && matches!(
-                    language,
-                    "py" | "python"
-                        | "yaml"
-                        | "yml"
-                        | "sh"
-                        | "bash"
-                        | "toml"
-                        | "rb"
-                        | "shell"
-                        | "powershell"
-                )) {
+        let token = if markup && tail.starts_with("<!--") {
+            n = tail.find("-->").map_or(tail.len(), |end| end + 3);
+            Token::Comment
+        } else if markup && c == '<' {
+            tag = true;
+            n += tail[1..]
+                .bytes()
+                .take_while(|b| {
+                    b.is_ascii_alphanumeric() || matches!(b, b'/' | b'!' | b'?' | b'-' | b':')
+                })
+                .count();
+            Token::Keyword
+        } else if markup && tag && (c == '>' || tail.starts_with("/>")) {
+            tag = false;
+            n = if c == '>' { 1 } else { 2 };
+            Token::Keyword
+        } else if markup && !tag {
+            n = tail.find('<').unwrap_or(tail.len());
+            Token::Plain
+        } else if !markup
+            && (c == '#' && hash
+                || tail.starts_with("//") && !hash && !sql && language != "css"
+                || tail.starts_with("--") && (sql || matches!(language, "lua" | "haskell"))
+                || language == "ini" && c == ';')
+        {
             n = tail.len();
+            Token::Comment
+        } else if !markup && !hash && tail.starts_with("/*") {
+            n = tail[2..].find("*/").map_or(tail.len(), |end| end + 4);
             Token::Comment
         } else if matches!(c, '"' | '\'' | '`') {
             let mut escape = false;
@@ -271,7 +304,11 @@ pub fn highlight(src: &str, range: Range<usize>, language: &str) -> Vec<Piece> {
                 }
                 escape = !escape && ch == '\\';
             }
-            Token::String
+            if language == "json" && tail[n..].trim_start().starts_with(':') {
+                Token::Keyword
+            } else {
+                Token::String
+            }
         } else if c.is_ascii_digit() {
             n = tail
                 .bytes()
@@ -281,9 +318,40 @@ pub fn highlight(src: &str, range: Range<usize>, language: &str) -> Vec<Piece> {
         } else if c.is_ascii_alphabetic() || c == '_' {
             n = tail
                 .bytes()
-                .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_')
+                .take_while(|b| {
+                    b.is_ascii_alphanumeric()
+                        || *b == b'_'
+                        || ((tag || css || language == "yaml") && *b == b'-')
+                })
                 .count();
             match tail[..n].to_ascii_lowercase().as_str() {
+                _ if tag => Token::Number,
+                _ if (css || language == "yaml") && tail[n..].trim_start().starts_with(':') => {
+                    Token::Keyword
+                }
+                _ if language == "ini" && tail[n..].trim_start().starts_with('=') => Token::Keyword,
+                "left" | "right" | "outer" | "inner" | "on" | "group" | "having" | "limit"
+                | "distinct" | "asc" | "desc" | "table" | "create" | "drop" | "delete" | "set"
+                | "values" | "union" | "like" | "is" | "between" | "with"
+                    if sql =>
+                {
+                    Token::Keyword
+                }
+                "elif" | "except" | "raise" | "pass" | "lambda" | "yield" | "with" | "is"
+                | "not"
+                    if language == "python" =>
+                {
+                    Token::Keyword
+                }
+                "func" | "package" | "chan" | "defer" | "range" | "go" if language == "go" => {
+                    Token::Keyword
+                }
+                "then" | "esac" | "done" | "do" | "fi" | "echo" | "local" if language == "bash" => {
+                    Token::Keyword
+                }
+                "extends" | "implements" | "interface" | "finally" | "default" | "protected"
+                | "package" | "final" | "this" | "super" | "namespace" | "using" | "val"
+                | "fun" | "undefined" | "require" => Token::Keyword,
                 "fn" | "let" | "mut" | "for" | "while" | "loop" | "match" | "as" | "use"
                 | "pub" | "mod" | "impl" | "return" | "struct" | "const" | "trait" | "enum"
                 | "type" | "async" | "await" | "var" | "function" | "def" | "class" | "new"

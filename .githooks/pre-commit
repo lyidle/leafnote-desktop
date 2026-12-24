@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// Run against the index so a forced add cannot bypass the local signing exclusions.
+const { execFileSync } = require('node:child_process')
+const forbidden = path =>
+    /^(local|\.gnupg|signing\.local)\//i.test(path) ||
+    /\.(p12|pfx|key|jks|keystore|dpapi|gpg|pgp|secring|kdbx|rev)$/i.test(path) ||
+    /(^|\/)(private\.asc|password\.txt|recovery\.txt|adbkey(\.pub)?)$/i.test(path)
+
+if (process.argv[2] === '--self-test') {
+    const assert = require('node:assert/strict')
+    for (const file of ['local/signing/backup/code', 'LOCAL/dev.json', 'extra/key.p12',
+        'test/private.asc', 'data.pfx', 'release.dpapi', 'recovery.zip.gpg', 'backup/adbkey'])
+        assert(forbidden(file), file)
+    for (const file of ['scripts/signing/linux.asc', 'scripts/signing/android.sha256',
+        'src/local/fs.rs', 'docs/build.md', '.githooks/pre-commit']) assert(!forbidden(file), file)
+} else {
+    const paths = execFileSync('git', ['diff', '--cached', '--name-only', '--no-renames',
+        '--diff-filter=ACMT', '-z'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })
+    if (paths.split('\0').some(forbidden)) {
+        console.error('Local data or signing files staged. Unstage them before committing.')
+        process.exitCode = 1
+    }
+}

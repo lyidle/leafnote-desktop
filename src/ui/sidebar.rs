@@ -108,7 +108,10 @@ impl Sidebar {
         let progress = (t.elapsed().as_secs_f32() / 0.20).min(1.);
         from + (end - from) * (1. - (1. - progress).powi(3))
     }
-    pub fn visible(&mut self, w: &mut Window) -> f32 {
+    pub fn visible(&mut self, w: &mut Window, cx: &App) -> f32 {
+        if cx.reduce_motion() {
+            self.motion = None;
+        }
         let f = self.fraction();
         if let Some((start, _)) = self.motion {
             if start.elapsed().as_millis() < 200 {

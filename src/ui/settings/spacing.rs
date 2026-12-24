@@ -99,7 +99,12 @@ pub(super) fn stepper(
         .border_color(rgb(i.border))
         .p(px(2.))
         .child(button(-1))
-        .child(label(v.to_string(), 15., i.text).w(px(30.)).text_center())
+        .child(div().w(px(37.)).child(number(
+            format!("step-value-{id}"),
+            v,
+            (lo, hi),
+            cx.listener(move |s, next: &i32, _, cx| change(s, *next, cx)),
+        )))
         .child(button(1))
 }
 impl Room {
@@ -113,15 +118,8 @@ impl Room {
                         .child(strong(tr("正文"), 18., i.text))
                         .child(grow())
                         .child(
-                            action(
-                                "reset-metrics",
-                                tr("重置排版"),
-                                "rotate-ccw",
-                                i.text,
-                                i.highlight(),
-                            )
-                            .on_click(cx.listener(
-                                move |s, _, _, cx| {
+                            tool("reset-metrics", "rotate-ccw", tr("重置排版"), i).on_click(
+                                cx.listener(move |s, _, _, cx| {
                                     s.profile(
                                         n,
                                         |p| {
@@ -132,8 +130,8 @@ impl Room {
                                         },
                                         cx,
                                     );
-                                },
-                            )),
+                                }),
+                            ),
                         ),
                 )
                 .child(
@@ -226,15 +224,8 @@ impl Room {
                                     })),
                             )
                             .child(
-                                action(
-                                    format!("reset-{area:?}"),
-                                    tr("重置"),
-                                    "rotate-ccw",
-                                    i.text,
-                                    i.highlight(),
-                                )
-                                .on_click(cx.listener(
-                                    move |s, _, _, cx| {
+                                tool(format!("reset-{area:?}"), "rotate-ccw", tr("重置"), i)
+                                    .on_click(cx.listener(move |s, _, _, cx| {
                                         s.profile(
                                             n,
                                             |p| {
@@ -243,8 +234,7 @@ impl Room {
                                             },
                                             cx,
                                         )
-                                    },
-                                )),
+                                    })),
                             ),
                     )
                     .child(fields),

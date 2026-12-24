@@ -4,13 +4,14 @@ use crate::domain::settings::LibraryView;
 impl Room {
     pub(super) fn library_settings(&self, i: Ink, cx: &Cx) -> Div {
         let browser = self.book.read(cx).config.browser;
-        let mut views = row().gap(px(3.));
+        let mut views = segments("library-layout", i);
         for (view, name) in [
             (LibraryView::Details, tr("详细列表")),
             (LibraryView::Tiles, tr("平铺")),
         ] {
-            views = views.child(
-                choice(
+            views = views.item(
+                browser.view == view,
+                segment_label(
                     format!("library-view-{view:?}"),
                     name,
                     i,
@@ -46,13 +47,14 @@ impl Room {
                 ),
             );
 
-        let mut actions = row().gap(px(3.));
+        let mut actions = segments("drag-action", i);
         for (copy, id, name) in [
             (false, "drag-move", tr("移动")),
             (true, "drag-copy", tr("复制")),
         ] {
-            actions = actions.child(
-                choice(id, name, i, browser.copy_by_default == copy).on_click(cx.listener(
+            actions = actions.item(
+                browser.copy_by_default == copy,
+                segment_label(id, name, i, browser.copy_by_default == copy).on_click(cx.listener(
                     move |s, _, _, cx| s.config(|c| c.browser.copy_by_default = copy, cx),
                 )),
             );

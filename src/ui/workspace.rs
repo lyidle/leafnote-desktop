@@ -259,7 +259,7 @@ impl Room {
             // mounted in the tab so a return preserves position and history.
             return layout.child(self.sidebar_view(width, i, w, cx));
         }
-        let side = self.sidebar.visible(w);
+        let side = self.sidebar.visible(w, cx);
         if !self.sticky && side > 0. {
             layout = layout.child(self.sidebar_view(side, i, w, cx));
             width -= side;
@@ -404,6 +404,9 @@ impl Render for Room {
         if let Some(overlay) = self.dock_transition(i, w, cx) {
             layout = layout.child(overlay);
         }
-        layout.child(popup::layer(w, cx))
+        layout
+            .child(popup::layer(w, cx))
+            .children(crate::ui::style::resize::grips(w))
+            .children(decision::shield(w, cx))
     }
 }

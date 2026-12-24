@@ -200,7 +200,8 @@ pub(crate) fn title_bar(
         return bar
             .child(caption.flex_shrink_0())
             .child(left.flex_1().min_w_0())
-            .child(actions);
+            .child(actions)
+            .caption_buttons(i.text);
     }
     let right = if mac {
         mac_side
@@ -230,6 +231,7 @@ pub(crate) fn title_bar(
             .child(caption.max_w(available)),
     )
     .child(actions)
+    .caption_buttons(i.text)
 }
 
 /// Fixed hit targets keep the three choices stable across translations and
@@ -240,12 +242,7 @@ pub(crate) fn startup_choices(
     i: Ink,
     choose: impl Fn(Startup, &mut Window, &mut App) + Clone + 'static,
 ) -> Div {
-    let mut choices = row()
-        .control_id("startup-choices")
-        .gap(px(2.))
-        .flex_shrink_0()
-        .role(Role::RadioGroup)
-        .aria_label(tr("登录时启动"));
+    let mut choices = segments("startup-options", i).aria_label(tr("登录时启动"));
     for (mode, title) in Startup::CHOICES {
         let width = match mode {
             Startup::Off => 50.,
@@ -254,17 +251,14 @@ pub(crate) fn startup_choices(
         };
         let choose = choose.clone();
         let name = tr(title);
-        choices = choices.child(
-            pill(format!("{prefix}-{mode:?}"), name, i, mode == selected)
-                .role(Role::RadioButton)
-                .aria_label(name)
-                .aria_toggled((mode == selected).into())
+        choices = choices.item(
+            mode == selected,
+            segment_label(format!("{prefix}-{mode:?}"), name, i, mode == selected)
                 .w(px(width))
                 .px(px(1.))
                 .text_size(px(13.))
-                .rounded_full()
                 .on_click(move |_, w, cx| choose(mode, w, cx)),
         );
     }
-    row().child(choices)
+    row().child(row().control_id("startup-choices").child(choices))
 }

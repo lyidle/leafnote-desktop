@@ -1,14 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="376" height="28" viewBox="0 0 376 28" role="img" aria-label="Windows, macOS, Rust and GPUI, GPLv3">
+<svg xmlns="http://www.w3.org/2000/svg" width="450" height="28" viewBox="0 0 450 28" role="img" aria-label="Windows, macOS, Linux, Rust and GPUI, GPLv3">
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
     <rect x="0" width="99" height="28" rx="7" fill="#e9edff"/>
     <rect x="107" width="80" height="28" rx="7" fill="#e9edff"/>
-    <rect x="195" width="102" height="28" rx="7" fill="#4657c8"/>
-    <rect x="305" width="71" height="28" rx="7" fill="#d8f3e9"/>
+    <rect x="195" width="66" height="28" rx="7" fill="#e9edff"/>
+    <rect x="269" width="102" height="28" rx="7" fill="#4657c8"/>
+    <rect x="379" width="71" height="28" rx="7" fill="#d8f3e9"/>
     <g fill="#344395">
       <text x="49.5" y="18.5">Windows</text>
       <text x="147" y="18.5">macOS</text>
+      <text x="228" y="18.5">Linux</text>
     </g>
-    <text x="246" y="18.5" fill="#fff">Rust · GPUI</text>
-    <text x="340.5" y="18.5" fill="#17604e">GPLv3</text>
+    <text x="320" y="18.5" fill="#fff">Rust · GPUI</text>
+    <text x="414.5" y="18.5" fill="#17604e">GPLv3</text>
   </g>
 </svg>

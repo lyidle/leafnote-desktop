@@ -3,6 +3,13 @@
 mod exchange;
 
 use super::*;
+use crate::domain::appearance::{Code, CodeTheme};
+const CODE_GROUPS: [&str; 2] = ["预设配色", "自定义配色"];
+
+enum Palette {
+    Window(Scheme),
+    Code(CodeTheme),
+}
 use crate::ui::popup::MenuHint as _;
 use gpui_kit::component::{
     Sizable,
@@ -11,14 +18,32 @@ use gpui_kit::component::{
 
 enum Entry {
     Heading(&'static str, usize),
-    Scheme(usize, Scheme, bool),
+    Scheme(usize, Palette, bool),
     Empty,
 }
 
 impl Preferences {
-    fn filter_colors(&mut self, group: Option<usize>, row: usize) {
-        self.color_group = group;
-        self.color_scroll
+    fn color_groups(
+        &self,
+    ) -> (
+        &'static [&'static str],
+        Option<usize>,
+        &OnceCell<UniformListScrollHandle>,
+    ) {
+        if self.page == Page::Code {
+            (&CODE_GROUPS, self.code_group, &self.code_scroll)
+        } else {
+            (&GROUPS, self.color_group, &self.color_scroll)
+        }
+    }
+    pub(super) fn filter_colors(&mut self, group: Option<usize>, row: usize) {
+        if self.page == Page::Code {
+            self.code_group = group;
+        } else {
+            self.color_group = group;
+        }
+        self.color_groups()
+            .2
             .get_or_init(UniformListScrollHandle::new)
             .scroll_to_item(
                 row,
@@ -34,9 +59,10 @@ impl Preferences {
         self.filter_colors(Some(3), count);
     }
 
-    fn color_tabs(&self, name: &str, compact: bool, i: Ink, cx: &Cx) -> TabBar {
+    pub(super) fn color_tabs(&self, name: &str, compact: bool, i: Ink, cx: &Cx) -> TabBar {
+        let (groups, group, _) = self.color_groups();
         let tabs = std::iter::once("全部")
-            .chain(GROUPS)
+            .chain(groups.iter().copied())
             .enumerate()
             .map(|(k, title)| {
                 Tab::new()
@@ -52,14 +78,14 @@ impl Preferences {
             .min_w_0()
             .flex_shrink_0()
             .children(tabs)
-            .selected_index(self.color_group.map_or(0, |g| g + 1))
+            .selected_index(group.map_or(0, |g| g + 1))
             .on_click(cx.listener(|s, n: &usize, _, cx| {
                 if let Some(p) = &mut s.preferences {
                     p.filter_colors(n.checked_sub(1), 0);
                     cx.notify();
                 }
             }));
-        let current = tf("当前 · {0}", &[&scheme_label(name)]);
+        let current = tf("当前 · {0}", &[&name]);
         tabs.suffix(
             label(current, 12., i.sub)
                 .max_w(px(if compact { 118. } else { 220. }))
@@ -80,24 +106,60 @@ impl Room {
     fn scheme_row(
         &self,
         target: usize,
-        scheme: &Scheme,
+        palette: &Palette,
         k: usize,
         i: Ink,
-        compact: bool,
+        w: &Window,
         cx: &Cx,
     ) -> Stateful<Div> {
-        let colors = &self.book.read(cx).config.profiles[target].colors;
-        let selected = colors.active_name() == scheme.name;
-        let preset = presets::original(&scheme.name);
-        let [base, primary, other] = scheme.sample();
+        let compact = w.viewport_size().width < px(960.);
+        let profile = &self.book.read(cx).config.profiles[target];
+        let (name, display, selected, preset, changed, [base, primary, other]) = match palette {
+            Palette::Window(scheme) => {
+                let preset = presets::original(&scheme.name);
+                (
+                    scheme.name.clone(),
+                    scheme_label(&scheme.name),
+                    profile.colors.active_name() == scheme.name,
+                    preset.is_some(),
+                    preset.is_some_and(|p| p.scheme() != *scheme),
+                    scheme.sample(),
+                )
+            }
+            Palette::Code(theme) => {
+                let preset = CodeTheme::original(&theme.name);
+                let dark = profile.mode.dark(system_dark(w));
+                let style = &theme.styles[dark as usize];
+                let ink = profile.colors.ink(dark);
+                let code = style.code(ink);
+                (
+                    theme.name.clone(),
+                    theme.caption().to_owned(),
+                    profile.code.active().name == theme.name,
+                    preset.is_some(),
+                    preset.is_some_and(|p| p != *theme),
+                    [code.area.fg, code.keyword, code.string],
+                )
+            }
+        };
+        let code = matches!(palette, Palette::Code(_));
         let swatch = row()
+            .relative()
             .w(px(62.))
             .h(px(29.))
             .flex_shrink_0()
             .child(div().w(px(18.)).h_full().rounded_l(px(8.)).bg(rgb(base)))
             .child(div().w(px(25.)).h_full().bg(rgb(primary)))
-            .child(div().flex_1().h_full().rounded_r(px(8.)).bg(rgb(other)));
-        let display = scheme_label(&scheme.name);
+            .child(div().flex_1().h_full().rounded_r(px(8.)).bg(rgb(other)))
+            // Keep the full silhouette when a segment matches the selected row.
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(rgba((i.text << 8) | 0x20)),
+            );
         let mut pick = row()
             .control_id(format!("swatch-{k}"))
             .role(Role::RadioButton)
@@ -120,16 +182,19 @@ impl Room {
                 .truncate(),
             )
             .menu_hint(move |w, cx| component::tooltip::Tooltip::new(display.clone()).build(w, cx));
-        if preset.is_some_and(|p| p.scheme() != *scheme) {
+        if changed {
             pick = pick.child(label(tr("已调整"), 12., i.sub).flex_shrink_0());
         }
         if selected {
-            pick = pick
-                .child(grow())
-                .child(icon("check", 16., i.highlight()))
-                .child(strong(tr("使用中"), 12., i.highlight()).flex_shrink_0());
+            pick = pick.child(grow()).child(
+                row()
+                    .gap(px(8.))
+                    .flex_shrink_0()
+                    .child(icon("check", 16., i.highlight()))
+                    .child(strong(tr("使用中"), 12., i.highlight()).flex_shrink_0()),
+            );
         }
-        let name = scheme.name.clone();
+        let select_name = name.clone();
         let mut line = row()
             .id(("scheme-row", k))
             .hover_listener_mode(HoverListenerMode::InputModalityIndependent)
@@ -149,11 +214,15 @@ impl Room {
                 }))
             })
             .child(pick.on_click(cx.listener(move |s, _, w, cx| {
+                let name = &select_name;
                 if selected {
-                    s.begin_scheme(Some(&name), false, w, cx);
+                    return;
+                }
+                if code {
+                    s.pick_code(target, name, cx);
                 } else {
                     let mut next = s.book.read(cx).config.profiles[target].colors.clone();
-                    match next.select(&name) {
+                    match next.select(name) {
                         Ok(()) => {
                             s.profile(target, |p| p.colors = next, cx);
                             s.dissolve(w, cx);
@@ -168,24 +237,14 @@ impl Room {
             (1, tr("导出"), "download"),
             (2, tr("删除"), "trash"),
         ] {
-            if id == 2 && preset.is_some() {
+            if id == 2 && preset {
                 continue;
             }
-            let name = scheme.name.clone();
+            let name = name.clone();
             let hover = if id == 2 { i.danger() } else { i.highlight() };
-            let mut control = action(
-                format!("color-action-{k}-{id}"),
-                if compact { "" } else { text },
-                glyph,
-                i.sub,
-                hover,
-            )
-            .aria_label(text);
-            if compact {
-                control = control
-                    .menu_hint(move |w, cx| component::tooltip::Tooltip::new(text).build(w, cx));
-            }
+            let control = tool_with_hover(format!("color-action-{k}-{id}"), glyph, text, i, hover);
             line = line.child(control.on_click(cx.listener(move |s, _, w, cx| match id {
+                _ if code => s.code_action(target, &name, id, w, cx),
                 0 => s.begin_scheme(Some(&name), false, w, cx),
                 1 => s.export_colors(target, Some(name.clone()), w, cx),
                 _ => {
@@ -198,12 +257,22 @@ impl Room {
         line
     }
 
-    fn color_list(&self, prefs: &Preferences, colors: &Library, i: Ink, cx: &Cx) -> Div {
-        let scroll = prefs.color_scroll.get_or_init(UniformListScrollHandle::new);
-        let mut groups: [Vec<_>; 4] = Default::default();
-        for (index, scheme) in colors.items().into_iter().enumerate() {
-            let group = presets::original(&scheme.name).map_or(3, |p| p.group);
-            groups[group].push((index, scheme));
+    pub(super) fn color_list(&self, prefs: &Preferences, i: Ink, cx: &Cx) -> Div {
+        let (titles, filter, handle) = prefs.color_groups();
+        let scroll = handle.get_or_init(UniformListScrollHandle::new);
+        let mut groups: Vec<Vec<_>> = (0..titles.len()).map(|_| Vec::new()).collect();
+        let profile = &self.book.read(cx).config.profiles[prefs.target];
+        let code = prefs.page == Page::Code;
+        if code {
+            for (index, theme) in profile.code.items().into_iter().enumerate() {
+                groups[usize::from(index >= Code::STYLES.len())]
+                    .push((index, Palette::Code(theme)));
+            }
+        } else {
+            for (index, scheme) in profile.colors.items().into_iter().enumerate() {
+                let group = presets::original(&scheme.name).map_or(3, |p| p.group);
+                groups[group].push((index, Palette::Window(scheme)));
+            }
         }
         let mut entries = Vec::new();
         let state = scroll.0.borrow();
@@ -212,11 +281,11 @@ impl Room {
         drop(state);
         let mut sticky: Option<Div> = None;
         for (group, rows) in groups.into_iter().enumerate() {
-            if prefs.color_group.is_some_and(|g| g != group) {
+            if filter.is_some_and(|g| g != group) {
                 continue;
             }
             let count = rows.len();
-            let name = tr(GROUPS[group]);
+            let name = tr(titles[group]);
             sticky = sticky.or_else(|| pinned_heading(offset, step, entries.len(), count, name, i));
             entries.push(Entry::Heading(name, count));
             if count == 0 {
@@ -229,7 +298,6 @@ impl Room {
         let target = prefs.target;
         let view = cx.entity();
         let list = uniform_list("scheme-list", entries.len(), move |range, w, cx| {
-            let compact = w.viewport_size().width < px(960.);
             view.update(cx, |s, cx| {
                 range
                     .filter_map(|index| {
@@ -249,7 +317,7 @@ impl Room {
                                 .child(group_heading(name, *count, i)),
                             Entry::Scheme(k, scheme, last) => card
                                 .when(*last, |c| c.rounded_b(px(13.)).border_b_1())
-                                .child(s.scheme_row(target, scheme, *k, i, compact, cx)),
+                                .child(s.scheme_row(target, scheme, *k, i, w, cx)),
                             Entry::Empty => card.rounded_b(px(13.)).border_b_1().child(
                                 action(
                                     "custom-empty",
@@ -262,9 +330,15 @@ impl Room {
                                 .h(px(40.))
                                 .text_size(px(13.))
                                 .bg(rgb(i.bg))
-                                .on_click(
-                                    cx.listener(|s, _, w, cx| s.begin_scheme(None, false, w, cx)),
-                                ),
+                                .on_click(cx.listener(
+                                    move |s, _, w, cx| {
+                                        if code {
+                                            s.begin_code(None, false, w, cx)
+                                        } else {
+                                            s.begin_scheme(None, false, w, cx)
+                                        }
+                                    },
+                                )),
                             ),
                         })
                     })
@@ -295,76 +369,39 @@ impl Room {
     ) -> Div {
         let target = p.target;
         if let Some(d) = p.draft.as_ref() {
-            return self.edit_scheme(d, target, i, w, cx);
+            return self.edit_scheme(d, p, i, w, cx);
         }
         let config = &self.book.read(cx).config;
         let profile = &config.profiles[target];
-        let linked = config.sync_mode;
         let compact = w.viewport_size().width < px(1000.);
         let head = section_head(
             tr("外观设置"),
-            tr("点击切换配色，再次点击已选配色进行微调。"),
+            tr("点击配色即可应用，点击右侧铅笔编辑。"),
             i,
             compact,
         )
         .child(
-            color_button("import-color", tr("导入配色"), "upload", i, false, compact)
+            tool("import-color", "upload", tr("导入配色"), i)
+                .size(px(34.))
                 .on_click(cx.listener(move |s, _, w, cx| s.import_colors(target, w, cx))),
         )
         .child(
-            color_button(
-                "export-colors",
-                tr("导出全部"),
-                "download",
-                i,
-                false,
-                compact,
-            )
-            .on_click(cx.listener(move |s, _, w, cx| s.export_colors(target, None, w, cx))),
+            tool("export-colors", "download", tr("导出全部"), i)
+                .size(px(34.))
+                .on_click(cx.listener(move |s, _, w, cx| s.export_colors(target, None, w, cx))),
         )
         .child(
             color_button("new-color", tr("新增配色"), "plus", i, true, compact)
                 .on_click(cx.listener(|s, _, w, cx| s.begin_scheme(None, false, w, cx))),
         );
-        let sync = hit("sync-mode", i)
-            .h(px(36.))
-            .gap(px(7.))
-            .px(px(6.))
-            .aria_label(tr("同步明暗"))
-            .aria_toggled(linked.into())
-            .child(label(tr("同步明暗"), 14., i.text))
-            .child(switch(linked, i))
-            .on_click(cx.listener(move |s, _, w, cx| {
-                let before = s.ink(w, cx).0;
-                s.config(|cfg| cfg.set_sync_mode(target, !linked), cx);
-                s.transition_from(before, w, cx);
-            }));
-        let mode = panel(i)
-            .flex_row()
-            .items_center()
-            .p_0()
-            .h(px(60.))
-            .px(px(14.))
-            .gap(px(10.))
-            .child(strong(tr("外观模式"), 14., i.text).flex_shrink_0())
-            .child(grow())
-            .child(div().w(px(if compact { 268. } else { 352. })).child(modes(
-                target,
-                profile.mode,
-                i,
-                compact,
-                cx,
-            )))
-            .child(sync);
         col()
             .size_full()
             .min_w_0()
             .min_h_0()
             .gap(px(if compact { 9. } else { 13. }))
             .child(head)
-            .child(self.target_header(p, i, cx))
-            .child(mode)
-            .child(p.color_tabs(profile.colors.active_name(), compact, i, cx))
-            .child(self.color_list(p, &profile.colors, i, cx))
+            .child(self.target_header(p, compact, i, cx))
+            .child(p.color_tabs(&scheme_label(profile.colors.active_name()), compact, i, cx))
+            .child(self.color_list(p, i, cx))
     }
 }

@@ -1,6 +1,13 @@
 use super::font;
 use crate::domain::appearance::{Ink, blend};
+mod number;
+pub(crate) use number::number;
+mod segments;
+pub(crate) use segments::segments;
+mod caption;
+pub(crate) mod resize;
 use crate::ui::popup::MenuHint as _;
+pub(crate) use caption::DesktopTitleBar;
 use gpui_kit::{
     component::{Theme, ThemeMode, tooltip::Tooltip},
     *,
@@ -48,6 +55,8 @@ gpui_kit::assets::icon_assets!(
         FolderPlus,
         GripVertical,
         HardDrive,
+        Layers,
+        Database,
         Image,
         ImagePlus,
         Images,
@@ -73,7 +82,7 @@ gpui_kit::assets::icon_assets!(
         Plus,
         Power,
         Quote,
-        RefreshCw,
+        Puzzle, RefreshCw,
         Replace,
         RotateCcw,
         RotateCw,
@@ -151,7 +160,7 @@ pub fn apply(i: Ink, dark: bool, cx: &mut App) {
     cx.set_global(i.menu());
     Theme::update(cx, |theme| {
         theme.font_family = font::FAMILY.into();
-        theme.mono_font_family = font::FAMILY.into();
+        theme.mono_font_family = font::MONO.into();
         let (paper, bg, fg, sub, border, accent, tint, on) = (
             i.paper,
             i.bg,
@@ -315,20 +324,26 @@ pub fn tool(
     hint: impl Into<SharedString>,
     i: Ink,
 ) -> Stateful<Div> {
+    tool_with_hover(id, glyph, hint, i, i.highlight())
+}
+
+pub fn tool_with_hover(
+    id: impl Into<SharedString>,
+    glyph: &str,
+    hint: impl Into<SharedString>,
+    i: Ink,
+    hover: u32,
+) -> Stateful<Div> {
     let hint = hint.into();
     let id = id.into();
     hit(id.clone(), i)
         .group(id.clone())
         .size(px(30.))
-        .border_1()
-        .border_color(rgb(i.border))
-        .hover(move |s| {
-            s.bg(rgb(blend(i.paper, i.highlight(), 6)))
-                .border_color(rgb(i.highlight()))
-        })
+        .hover(move |s| s.bg(rgba((hover << 8) | 0x1a)))
+        .active(move |s| s.bg(rgba((hover << 8) | 0x2b)))
         .aria_label(hint.clone())
         .menu_hint(move |w, cx| Tooltip::new(hint.clone()).build(w, cx))
-        .child(icon(glyph, 16., i.sub).group_hover(id, move |s| s.text_color(rgb(i.highlight()))))
+        .child(icon(glyph, 16., i.sub).group_hover(id, move |s| s.text_color(rgb(hover))))
 }
 pub fn button(
     id: impl Into<SharedString>,
@@ -380,35 +395,52 @@ pub fn danger_button(
         false,
     )
 }
+pub fn segment_label(
+    id: impl Into<SharedString>,
+    name: &'static str,
+    i: Ink,
+    active: bool,
+) -> Stateful<Div> {
+    let fg = if active { i.inverse() } else { i.text };
+    hit(id, i)
+        .h(px(30.))
+        .px(px(11.))
+        .aria_label(name)
+        .text_color(rgb(fg))
+        .text_size(px(14.))
+        .hover(move |s| s.text_color(rgb(if active { fg } else { i.highlight() })))
+        .child(name)
+}
 pub fn pill(
     id: impl Into<SharedString>,
     text: impl Into<SharedString>,
     i: Ink,
     on: bool,
 ) -> Stateful<Div> {
-    let fg = if on { i.highlight() } else { i.sub };
-    let mut d = hit(id, i)
+    let fg = if on { i.inverse() } else { i.text };
+    let bg = if on { i.accent } else { i.paper };
+    hit(id, i)
         .border_1()
         .border_color(rgb(if on {
-            blend(i.paper, i.highlight(), 56)
+            i.accent
         } else {
-            i.border
+            blend(i.paper, i.sub, 36)
         }))
         .hover(move |s| {
-            s.border_color(rgb(i.highlight())).text_color(rgb(if on {
-                i.text
-            } else {
-                i.highlight()
-            }))
+            s.border_color(rgb(i.accent))
+                .bg(rgb(blend(bg, if on { fg } else { i.accent }, 9)))
         })
         .h(px(30.))
         .px(px(11.))
         .text_size(px(14.))
-        .text_color(rgb(fg));
-    if on {
-        d = d.bg(rgb(i.tint())).font_weight(FontWeight::SEMIBOLD);
-    }
-    d.child(text.into())
+        .text_color(rgb(fg))
+        .bg(rgb(bg))
+        .font_weight(if on {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::NORMAL
+        })
+        .child(text.into())
 }
 pub fn switch(on: bool, i: Ink) -> Div {
     let mut d = row()

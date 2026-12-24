@@ -2,7 +2,8 @@
 //! Imported OS integrations are proposals, not permission to change defaults.
 use super::*;
 use crate::{
-    domain::appearance::{Callout, CodeTheme, Paint, Syntax, Typography, View},
+    domain::appearance::{Callout, CodeTheme, Paint, Typography, View},
+    domain::code_colors::CodeLibrary,
     i18n::{Language, tr},
     storage::{file, index::EXTENSIONS},
 };
@@ -87,6 +88,8 @@ pub enum Payload {
         auto_hide: bool,
         grip: GripSize,
         minimize_to_tray: Option<bool>,
+        single_click_open: bool,
+        motion_mode: MotionMode,
         smart_pairs: bool,
         allow_remote: bool,
         index_mode: super::IndexMode,
@@ -95,10 +98,7 @@ pub enum Payload {
     Space(Typography),
     Callouts(Vec<Callout>),
     Callout(Callout),
-    Code {
-        syntax: [Syntax; 2],
-        themes: Vec<CodeTheme>,
-    },
+    Code(CodeLibrary),
     CodeTheme(CodeTheme),
     Keys {
         bindings: Bindings,
@@ -145,6 +145,8 @@ impl Payload {
                 auto_hide: c.auto_hide,
                 grip: c.grip,
                 minimize_to_tray: c.minimize_to_tray,
+                single_click_open: c.single_click_open,
+                motion_mode: c.motion_mode,
                 smart_pairs: c.smart_pairs,
                 allow_remote: c.allow_remote,
                 index_mode: c.index_mode,
@@ -152,10 +154,7 @@ impl Payload {
             },
             Part::Space => Self::Space(p.typography.clone()),
             Part::Callouts => Self::Callouts(p.callouts.clone()),
-            Part::Code => Self::Code {
-                syntax: p.syntax.clone(),
-                themes: p.code_themes.clone(),
-            },
+            Part::Code => Self::Code(p.code.clone()),
             Part::Keys => Self::Keys {
                 bindings: c.keys.clone(),
                 modifier: c.browser.modifier,
@@ -180,7 +179,7 @@ impl Payload {
             Self::General { .. } => Part::General,
             Self::Space(_) => Part::Space,
             Self::Callouts(_) | Self::Callout(_) => Part::Callouts,
-            Self::Code { .. } | Self::CodeTheme(_) => Part::Code,
+            Self::Code(_) | Self::CodeTheme(_) => Part::Code,
             Self::Keys { .. } => Part::Keys,
             Self::Links(_) => Part::Links,
             Self::Files { .. } => Part::Files,
@@ -269,6 +268,8 @@ impl Payload {
                 auto_hide,
                 grip,
                 minimize_to_tray,
+                single_click_open,
+                motion_mode,
                 smart_pairs,
                 allow_remote,
                 index_mode,
@@ -283,6 +284,8 @@ impl Payload {
                 next.auto_hide = auto_hide;
                 next.grip = grip;
                 next.minimize_to_tray = minimize_to_tray;
+                next.single_click_open = single_click_open;
+                next.motion_mode = motion_mode;
                 next.smart_pairs = smart_pairs;
                 next.allow_remote = allow_remote;
                 next.index_mode = index_mode;
@@ -324,21 +327,12 @@ impl Payload {
                     p.callouts.push(item.clone());
                 }
             }),
-            Self::Code { syntax, themes } => next.change_profile(target, |p| {
-                p.syntax = syntax.clone();
-                p.code_themes = themes.clone();
-            }),
-            Self::CodeTheme(theme) => next.change_profile(target, |p| {
-                if let Some(existing) = p
-                    .code_themes
-                    .iter_mut()
-                    .find(|t| t.name.eq_ignore_ascii_case(&theme.name))
-                {
-                    *existing = theme.clone();
-                } else {
-                    p.code_themes.push(theme.clone());
-                }
-            }),
+            Self::Code(library) => next.change_profile(target, |p| p.code = library.clone()),
+            Self::CodeTheme(theme) => {
+                let mut library = next.profiles[target].code.clone();
+                library.import(theme.clone())?;
+                next.change_profile(target, |p| p.code = library);
+            }
             Self::Links(_) | Self::Locations(_) => {}
         }
         validate(&next)?;
@@ -356,15 +350,6 @@ fn valid_path(path: &Path) -> bool {
 }
 fn valid_paint(p: Paint) -> bool {
     p.bg <= 0xffffff && p.fg <= 0xffffff
-}
-fn valid_syntax(s: &Syntax) -> bool {
-    s.inline.is_none_or(valid_paint)
-        && s.code.is_none_or(|c| {
-            valid_paint(c.area)
-                && [c.keyword, c.comment, c.number, c.string]
-                    .iter()
-                    .all(|&v| v <= 0xffffff)
-        })
 }
 fn validate(next: &Settings) -> Result<()> {
     next.keys.validate_all()?;
@@ -384,11 +369,7 @@ fn validate(next: &Settings) -> Result<()> {
                 .all(|c| (1..=24).contains(&c.label.chars().count())
                     && c.label.trim() == c.label
                     && !c.label.chars().any(char::is_control)
-                    && c.colors.iter().copied().all(valid_paint))
-                && p.syntax.iter().all(valid_syntax)
-                && p.code_themes
-                    .iter()
-                    .all(|t| t.styles.iter().all(valid_syntax)),
+                    && c.colors.iter().copied().all(valid_paint)),
             err
         );
     }
@@ -423,12 +404,20 @@ mod tests {
         let mut prefs = Settings {
             sync: false,
             allow_remote: true,
+            single_click_open: true,
+            motion_mode: MotionMode::Off,
             startup_owner: Some("local owner".into()),
             index_mode: super::super::IndexMode::Off,
             ..Settings::default()
         };
         prefs.recent.push(temp.path().join("private-note.md"));
-        prefs.profiles[1].save_code_theme("Graphite")?;
+        prefs.profiles[1].code.save(
+            "",
+            CodeTheme {
+                name: "Graphite".into(),
+                styles: Default::default(),
+            },
+        )?;
         prefs.profiles[1].typography.size = 32;
         for part in [
             Part::All,
@@ -469,9 +458,21 @@ mod tests {
                 assert_eq!(next.profiles[0].typography.size, 32);
             }
             if part == Part::Code {
-                assert_eq!(next.profiles[0].code_themes[0].name, "Graphite");
+                assert_eq!(next.profiles[0].code.active().name, "Graphite");
             }
             assert_eq!(next.allow_remote, matches!(part, Part::All | Part::General));
+            assert_eq!(
+                next.single_click_open,
+                matches!(part, Part::All | Part::General)
+            );
+            assert_eq!(
+                next.motion_mode,
+                if matches!(part, Part::All | Part::General) {
+                    MotionMode::Off
+                } else {
+                    MotionMode::On
+                }
+            );
             assert_eq!(
                 next.index_mode == super::super::IndexMode::Off,
                 next.allow_remote

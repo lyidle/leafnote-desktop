@@ -11,4 +11,7 @@ zh-CN	en	ja
 打开墨页	Open LeafNote	リーフノートを開く
 退出墨页	Quit LeafNote	リーフノートを終了
 隐藏后保留打开的笔记和便签	Keep notes and sticky notes open in the background	ノートと付箋を開いたままにします
-选择会自动保存，可在通用设置中更改此选项。	Your choice is saved automatically. Change it in General.	この選択は自動保存され、一般設定で変更できます。
+选择会自动保存，可在常规设置中更改此选项。	Your choice is saved automatically. Change it in General.	この選択は自動保存され、一般設定で変更できます。
+最小化	Minimize	最小化
+最大化	Maximize	最大化
+还原	Restore	元に戻す

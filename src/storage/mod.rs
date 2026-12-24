@@ -50,6 +50,7 @@ pub(crate) fn data_dir_for(exe: &Path) -> Result<PathBuf> {
     let home = program_dir(exe)?;
     use crate::installer::Layout;
     match crate::installer::layout(&home)? {
+        #[cfg(not(target_os = "linux"))]
         Layout::Installed => return crate::installer::installed_data(&home),
         Layout::Portable => {
             let marker = home.join(FLAG);
@@ -73,7 +74,14 @@ pub(crate) fn data_dir_for(exe: &Path) -> Result<PathBuf> {
     }
     // An unpackaged release uses a sibling data directory just like the
     // installed app. Never follow a redirected data directory.
-    let data = home.join("data");
+    let data = if cfg!(target_os = "linux") {
+        directories::BaseDirs::new()
+            .context("XDG_DATA_HOME")?
+            .data_local_dir()
+            .join("leafnote")
+    } else {
+        home.join("data")
+    };
     if fs::symlink_metadata(&data).is_ok() {
         ensure!(
             data.is_dir() && !data.is_symlink() && normal_path(&data)? == data,
@@ -208,7 +216,12 @@ fn expand_paths(settings: &mut Settings, notes: &Path) -> Result<()> {
     );
     Ok(())
 }
+#[cfg(test)]
 pub fn new_note(folder: &Path, sticky: bool) -> Result<PathBuf> {
+    create_note(folder, sticky, "")
+}
+
+pub fn create_note(folder: &Path, sticky: bool, initial: &str) -> Result<PathBuf> {
     let name = if sticky {
         tr("新建便签")
     } else {
@@ -226,7 +239,11 @@ pub fn new_note(folder: &Path, sticky: bool) -> Result<PathBuf> {
             .create_new(true)
             .open(&path)
         {
-            Ok(_) => return Ok(path),
+            Ok(mut file) => {
+                use std::io::Write;
+                file.write_all(initial.as_bytes())?;
+                return Ok(path);
+            }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => {
                 return Err(e).with_context(|| Message::new("无法新建笔记，请检查文件夹权限"));

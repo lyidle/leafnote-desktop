@@ -6,6 +6,7 @@ pub mod startup;
 use anyhow::Context as _;
 use anyhow::Result;
 use gpui_kit::Window;
+#[cfg(not(target_os = "linux"))]
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::{path::Path, process::Command};
 
@@ -17,12 +18,27 @@ pub fn build_target() -> &'static str {
         ("windows", "aarch64") => "Windows ARM64",
         ("macos", "aarch64") => crate::i18n::tr("macOS · Apple 芯片"),
         ("macos", "x86_64") => "macOS · Intel",
+        ("linux", "x86_64") => "Linux x64",
+        ("linux", "aarch64") => "Linux ARM64",
         (_, arch) => arch,
     }
 }
 
 pub fn reveal(path: &Path, inside: bool) -> Result<()> {
     anyhow::ensure!(path.try_exists()?, crate::i18n::tr("文件或目录不存在"));
+    #[cfg(target_os = "linux")]
+    {
+        let folder = if inside {
+            path
+        } else {
+            path.parent().unwrap_or(path)
+        };
+        anyhow::ensure!(
+            folder.is_absolute() && folder.is_dir(),
+            crate::i18n::tr("文件或目录不存在")
+        );
+        Command::new("xdg-open").arg(folder).spawn()?;
+    }
     #[cfg(windows)]
     {
         let mut cmd = Command::new(
@@ -68,6 +84,12 @@ pub(crate) fn background_window(w: &Window) {
     }
 }
 
+#[cfg(target_os = "linux")]
+pub fn pin(w: &mut Window, top: bool) -> Result<()> {
+    crate::linux::above(w, top)
+}
+
+#[cfg(not(target_os = "linux"))]
 pub fn pin(w: &mut Window, top: bool) -> Result<()> {
     let handle = HasWindowHandle::window_handle(w)
         .map_err(|_| anyhow::anyhow!(crate::i18n::tr("窗口句柄不可用")))?

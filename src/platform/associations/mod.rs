@@ -5,6 +5,8 @@ use anyhow::{Result, ensure};
 use gpui_kit::BackgroundExecutor;
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
@@ -75,6 +77,10 @@ pub async fn inspect(pool: &BackgroundExecutor) -> Result<Vec<Status>> {
 
 pub async fn inspect_for(exe: PathBuf, pool: &BackgroundExecutor) -> Result<Vec<Status>> {
     let exe = crate::storage::normal_path(&exe)?;
+    #[cfg(target_os = "linux")]
+    {
+        pool.spawn(async move { linux::inspect(&exe) }).await
+    }
     #[cfg(windows)]
     {
         pool.spawn(async move { windows::inspect(&exe) }).await
@@ -89,6 +95,11 @@ pub async fn inspect_for(exe: PathBuf, pool: &BackgroundExecutor) -> Result<Vec<
 pub async fn request(exe: PathBuf, changes: Changes, pool: &BackgroundExecutor) -> Result<String> {
     changes.validate()?;
     let exe = crate::storage::normal_path(&exe)?;
+    #[cfg(target_os = "linux")]
+    {
+        pool.spawn(async move { linux::request(&exe, &changes) })
+            .await
+    }
     #[cfg(windows)]
     {
         pool.spawn(async move { windows::request(&exe, &changes) })

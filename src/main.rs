@@ -2,7 +2,10 @@
 mod domain;
 mod i18n;
 mod incident;
+#[cfg_attr(target_os = "linux", path = "installer/linux.rs")]
 mod installer;
+#[cfg(target_os = "linux")]
+mod linux;
 mod markdown;
 #[cfg(test)]
 mod metrics;
@@ -50,12 +53,15 @@ fn start() -> Result<()> {
         return ui::qa::screens();
     }
     #[cfg(all(feature = "qa", debug_assertions))]
+    #[cfg(not(target_os = "linux"))]
     if has("--snap-setup") {
         return installer::show(false);
     }
+    #[cfg(not(target_os = "linux"))]
     if has("--uninstall") {
         return installer::show(true);
     }
+    #[cfg(not(target_os = "linux"))]
     if has("--install") {
         return installer::show(false);
     }

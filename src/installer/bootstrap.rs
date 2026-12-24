@@ -17,26 +17,23 @@ use std::{
     process::Command,
 };
 
-// The executable stores the compressed program followed by the unmodified
-// compressed font. Both streams are bounded and covered by the same digest.
+// A single bounded Brotli payload follows the launcher PE sections.
 #[path = "../packed/pe.rs"]
 mod pe;
 
 fn unpack() -> Result<()> {
     let mut packed = fs::File::open(std::env::current_exe()?)?;
-    let at = pe::offset(&mut packed, None).context(tr("无法定位安装资源"))?;
+    let at = pe::offset(&mut packed).context(tr("无法定位安装资源"))?;
     packed.seek(io::SeekFrom::Start(at))?;
-    let mut header = [0u8; 56];
+    let mut header = [0u8; 52];
     packed.read_exact(&mut header)?;
     let compressed = u32::from_le_bytes(header[12..16].try_into()?) as u64;
     let size = u32::from_le_bytes(header[16..20].try_into()?) as u64;
-    let font = u32::from_le_bytes(header[20..24].try_into()?) as u64;
     ensure!(
-        &header[..12] == b"LeafNoteBr02"
+        &header[..12] == b"LeafNoteBr03"
             && (1..=128 * 1024 * 1024).contains(&size)
-            && (13..size).contains(&font)
             && (1..=size).contains(&compressed)
-            && at + header.len() as u64 + compressed + font <= packed.metadata()?.len(),
+            && at + header.len() as u64 + compressed <= packed.metadata()?.len(),
         "{}",
         tr("安装包不完整")
     );
@@ -47,17 +44,10 @@ fn unpack() -> Result<()> {
     {
         let mut exe = fs::File::create_new(&path)?;
         let decoder = brotli_decompressor::Decompressor::new((&mut packed).take(compressed), 65536);
-        let code_size = size - font;
         ensure!(
-            io::copy(&mut decoder.take(code_size + 1), &mut exe)? == code_size,
+            io::copy(&mut decoder.take(size + 1), &mut exe)? == size,
             "{}",
             tr("解压长度不符")
-        );
-        packed.seek(io::SeekFrom::Start(at + header.len() as u64 + compressed))?;
-        ensure!(
-            io::copy(&mut packed.take(font), &mut exe)? == font,
-            "{}",
-            tr("字体资源不完整")
         );
     }
     let mut options = fs::OpenOptions::new();
@@ -71,7 +61,7 @@ fn unpack() -> Result<()> {
     let mut check = Sha256::new();
     io::copy(&mut file, &mut check)?;
     ensure!(
-        check.finalize().as_slice() == &header[24..],
+        check.finalize().as_slice() == &header[20..],
         "{}",
         tr("程序校验失败，请重新获取安装包")
     );

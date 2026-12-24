@@ -7,6 +7,7 @@ use std::path::Component;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Location {
+    #[cfg(not(target_os = "linux"))]
     Program,
     Library,
     Data,
@@ -15,6 +16,7 @@ pub enum Location {
 impl Location {
     pub fn title(self) -> &'static str {
         match self {
+            #[cfg(not(target_os = "linux"))]
             Self::Program => tr("程序位置"),
             Self::Library => tr("当前笔记库"),
             Self::Data => tr("应用数据与设置"),
@@ -44,6 +46,7 @@ impl Location {
             Self::Library => return Ok(path),
             Self::Data if same(&path, data_root) => return Ok(data_root.to_owned()),
             Self::Data => storage::location::FOLDER,
+            #[cfg(not(target_os = "linux"))]
             Self::Program => "LeafNote",
         };
         if path
@@ -59,6 +62,7 @@ impl Location {
 
     pub fn picker(self, current: &Path) -> super::picker::Picker {
         let title = match self {
+            #[cfg(not(target_os = "linux"))]
             Self::Program => tr("选择父文件夹，将创建 LeafNote"),
             Self::Library => tr("选择笔记文件夹"),
             Self::Data => tr("选择父文件夹，将创建 LeafNote Data"),

@@ -20,7 +20,8 @@ impl Editor {
         }
         Some(item.layout.hit(pt - item.bounds.origin))
     }
-    pub(super) fn scroll_edge(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Cx) {
+    pub(super) fn scroll_edge(&mut self, event: &ScrollEvent, w: &mut Window, cx: &mut Cx) {
+        self.close_languages(true, w, cx);
         let delta = event.delta.pixel_delta(px(20.)).y;
         if delta.abs() < px(1.) || self.dragging || self.list.is_scrollbar_dragging() {
             return;

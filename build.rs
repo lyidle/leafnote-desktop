@@ -90,6 +90,9 @@ fn main() {
         .unwrap();
     }
     fs::write(out.join("tray.png"), icon(32)).unwrap();
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        fs::write(out.join("app-linux.png"), icon(256)).unwrap();
+    }
     catalog::generate(&out);
     #[cfg(windows)]
     if env::var("CARGO_CFG_TARGET_OS").unwrap() == "windows" {

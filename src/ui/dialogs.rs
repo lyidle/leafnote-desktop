@@ -1,12 +1,10 @@
 use super::*;
 use crate::i18n::{tf, tr};
 use storage::manage::{Deletion, Rename};
-use tabs::Closing;
 pub(super) enum Dialog {
     Import(Box<import::Review>),
     Rename(Rename, Entity<InputState>),
     Folder(PathBuf, Entity<InputState>),
-    Unsaved(Closing),
     Reload(Entity<Note>),
     Delete(Deletion),
     CopyProfile(usize, bool),
@@ -108,10 +106,6 @@ impl Room {
                         .update(cx, |_, cx| cx.emit(session::Listing::Reload));
                 }
             }
-            Dialog::Unsaved(closing) => {
-                self.save_and_close(closing, w, cx);
-                return;
-            }
             Dialog::Reload(doc) => doc.update(cx, |n, cx| n.load(Direction::Reload, cx)),
             Dialog::Delete(plan) => self.remove_files(plan, w, cx),
             Dialog::DeleteScheme(target, name) => self.delete_scheme(target, &name, cx),
@@ -191,12 +185,6 @@ impl Room {
                 false,
             ),
             Dialog::Folder(..) => (tr("新建文件夹"), "".into(), tr("创建"), false),
-            Dialog::Unsaved(_) => (
-                tr("保存更改？"),
-                tr("有笔记尚未保存。放弃更改会丢失未写入磁盘的内容。").into(),
-                tr("保存后关闭"),
-                false,
-            ),
             Dialog::Reload(_) => (
                 tr("重新载入？"),
                 tr("从磁盘读取最新版本，会放弃此页尚未保存的更改。").into(),
@@ -299,6 +287,7 @@ impl Room {
         };
         let mut body = panel(i)
             .w(px(if self.sticky { 372. } else { 440. }))
+            .max_w(relative(0.92))
             .max_h(relative(0.92))
             .p(px(if self.sticky { 16. } else { 22. }))
             .shadow_lg()
@@ -359,18 +348,7 @@ impl Room {
         if let Dialog::Rename(_, field) | Dialog::Folder(_, field) = d {
             body = body.child(validated_field(field, self.field_error.as_deref(), i));
         }
-        let mut footer = row().flex_shrink_0().gap(px(8.));
-        if let Dialog::Unsaved(closing) = d {
-            let what = closing.clone();
-            footer = footer.child(
-                danger_button("discard", tr("放弃"), "eraser", i)
-                    .text_color(rgb(i.danger()))
-                    .on_click(cx.listener(move |s, _, w, cx| {
-                        s.dialog = None;
-                        s.closed(what.clone(), w, cx);
-                    })),
-            );
-        }
+        let footer = row().justify_end().flex_wrap().flex_shrink_0().gap(px(10.));
         let confirm = if danger {
             Ink {
                 accent: i.danger(),
@@ -393,7 +371,6 @@ impl Room {
         };
         body = body.child(
             footer
-                .child(grow())
                 .child(
                     action(button("cancel", tr("取消"), "x", i, false))
                         .on_click(cx.listener(|s, _, w, cx| s.dismiss(w, cx))),

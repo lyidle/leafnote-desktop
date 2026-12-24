@@ -48,7 +48,7 @@ fn files_travel_between_folder_and_header_in_every_sort_and_layout(cx: &mut Test
             drag(&mut d, "file-1", to, alternate(), Modifiers::default());
             assert!(moved.is_file() && !file.exists(), "{sort:?}/{view}");
             assert_eq!(d.get(|s, _| s.tabs.len()), 0);
-            d.click("file-0");
+            d.double_click("file-0");
             let back = d.bounds("change-folder").center();
             drag(
                 &mut d,
@@ -252,8 +252,7 @@ fn about_licenses_can_be_opened_and_collapsed_offline(cx: &mut TestAppContext) {
     d.click("project-license");
     d.draw();
     d.click("project-license");
-    d.click("license");
-    d.click("license");
+    d.bounds("export-notices");
     d.click("leave-settings");
     d.bounds("show-tiles");
 }
@@ -341,7 +340,7 @@ fn directory_drag_copies_subtree_and_moves_loaded_note_as_a_unit(cx: &mut TestAp
         Default::default(),
     );
     assert!(pictures.join("B/A/湖.md").is_file() && !archive.exists());
-    d.click("file-0");
+    d.double_click("file-0");
     let parent = d.bounds("change-folder").center();
     drag(
         &mut d,

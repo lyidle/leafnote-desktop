@@ -2,6 +2,7 @@ mod callouts;
 pub(super) mod caret;
 mod embeds;
 mod input;
+mod languages;
 mod layout;
 mod plan;
 mod pointer;
@@ -50,6 +51,7 @@ pub struct Editor {
     hits: Rc<[Range<usize>]>,
     markers: Rc<[f32]>,
     marked: Option<Range<usize>>,
+    language_menu: Option<languages::Menu>,
     list: scroll::DocumentList,
     map: layout::Map,
     picture_heights: std::collections::BTreeMap<u64, Pixels>,
@@ -96,6 +98,11 @@ impl Editor {
             .find(|p| p.path == doc.read(cx).path && doc.read(cx).slice.is_none())
             .cloned();
         cx.subscribe_in(&doc, w, move |s, doc, event: &Change, w, cx| {
+            if matches!(event, Change::Loaded)
+                || matches!(event, Change::Edited(id, ..) if *id != cx.entity_id())
+            {
+                s.close_languages(false, w, cx);
+            }
             if matches!(event, Change::Edited(..))
                 || (matches!(event, Change::Loaded) && s.pending_selection.is_none())
             {
@@ -165,6 +172,7 @@ impl Editor {
         cx.on_focus(&focus, w, |_, _, cx| cx.notify()).detach();
         cx.on_blur(&focus, w, |s, w, cx| {
             s.dragging = false;
+            s.dismiss_suggestions();
             s.finish_ime(w, cx);
             cx.notify();
         })
@@ -181,6 +189,7 @@ impl Editor {
             hits: Default::default(),
             markers: Default::default(),
             marked: None,
+            language_menu: None,
             list: scroll::DocumentList::new(n),
             map: Default::default(),
             picture_heights: Default::default(),
@@ -249,6 +258,7 @@ impl Editor {
         }
     }
     pub fn set_view(&mut self, view: View, w: &mut Window, cx: &mut Cx) {
+        self.close_languages(false, w, cx);
         self.finish_ime(w, cx);
         self.view = view;
         self.focus.focus(w, cx);
@@ -319,6 +329,7 @@ impl Editor {
         }
     }
     fn select(&mut self, mut sel: Sel, reveal: bool, w: &mut Window, cx: &mut Cx) {
+        self.close_languages(false, w, cx);
         let Some(data) = self.doc.read(cx).data.as_ref() else {
             return;
         };
@@ -525,7 +536,20 @@ impl Editor {
             }
         }
         if let Some(s) = item.text() {
-            self.insert(&s.replace("\r\n", "\n").replace('\r', "\n"), w, cx);
+            self.paste_text(&s, w, cx);
+        }
+    }
+
+    pub(in crate::ui) fn paste_text(&mut self, s: &str, w: &mut Window, cx: &mut Cx) {
+        let text = s.replace("\r\n", "\n").replace('\r', "\n");
+        if self.view == View::Live
+            && self.marked.is_none()
+            && let Some(b) = &self.doc.read(cx).data
+            && let Some((block, cursor)) = b.code_paste(self.sel, &text)
+        {
+            self.edit(self.sel.range(), &block, cursor, false, w, cx);
+        } else {
+            self.insert(&text, w, cx);
         }
     }
     pub(super) fn clear_matches(&mut self, cx: &mut Cx) {

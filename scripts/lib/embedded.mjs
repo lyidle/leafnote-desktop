@@ -4,16 +4,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
-import { createHash } from 'node:crypto';
 
 import { catalog } from './catalog.mjs';
-import { unpackFont } from './font-pack.mjs';
-
-export function verifyFont(bytes) {
-    assert.equal(createHash('sha256').update(bytes).digest('hex'),
-        '2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b');
-}
-
 const targets = {
     'windows-x64': 'Windows x64',
     'windows-x86': 'Windows x86 · 32 位',
@@ -38,13 +30,10 @@ export function checkEmbeddedAssets(program, { target, metalSource = false }) {
         assert.equal(binary.indexOf(data, at + 1), -1, 'Duplicate resource ' + path);
         return binary.subarray(at, at + data.length);
     };
-    const font = unpackFont(check('assets/LXGWWenKai-Regular.packed.br'));
-    verifyFont(font);
-    check('assets/OFL.txt');
     const notices = brotliDecompressSync(check('assets/THIRD-PARTY.txt.br')).toString('utf8');
     const project = readFileSync(new URL('../../LICENSE', import.meta.url), 'utf8').replace(/\r\n/g,'\n').trim();
     assert(notices.includes('\n[1]\n' + project + '\n'), 'Missing LeafNote license');
-    for (const label of ['LeafNote · GPL-3.0-only', 'Lucide Icons', 'gpui-kit 1.0.0', 'LXGW WenKai Regular 1.530', 'SIL OPEN FONT LICENSE']) {
+    for (const label of ['LeafNote · GPL-3.0-only', 'Lucide Icons', 'gpui-kit 1.0.0']) {
         assert(notices.includes(label), 'Missing notice ' + label);
     }
     if (metalSource) {

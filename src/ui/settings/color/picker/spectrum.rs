@@ -59,13 +59,17 @@ impl Track {
         }
     }
 
-    fn interactive(self, track: Div, pointer: &Pointer, cx: &Cx) -> Stateful<Div> {
+    fn interactive(self, track: Div, pointer: &Pointer, theme: bool, cx: &Cx) -> Stateful<Div> {
         let pointer = pointer.0.clone();
         let drag = pointer.clone();
+        // The theme editor stays mounted behind a swatch popover.
         let (id, name) = match self {
-            Self::Plane => ("color-plane", tr("饱和度与亮度")),
-            Self::Hue => ("color-hue", tr("色相")),
-            Self::Contrast => ("color-contrast", tr("对比度")),
+            Self::Plane => (
+                if theme { "theme-plane" } else { "color-plane" },
+                tr("饱和度与亮度"),
+            ),
+            Self::Hue => (if theme { "theme-hue" } else { "color-hue" }, tr("色相")),
+            Self::Contrast => ("theme-contrast", tr("对比度")),
         };
         track
             .control_id(id)
@@ -85,13 +89,21 @@ impl Track {
 }
 
 impl Gesture {
-    fn move_thumb(&self, room: &mut Room, position: Point<Pixels>, w: &mut Window, cx: &mut Cx) {
+    fn move_thumb(
+        self: &Rc<Self>,
+        room: &mut Room,
+        position: Point<Pixels>,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
         let Some(track) = self.drag.get() else { return };
         let area = self.bounds[track as usize].get();
         if area.size.width <= px(0.) || area.size.height <= px(0.) {
             return;
         }
-        if let Some(d) = room.preferences.as_mut().and_then(|p| p.draft.as_mut()) {
+        if let Some(d) = room.preferences.as_mut().and_then(|p| p.draft.as_mut())
+            && Rc::ptr_eq(self, &d.pointer.0)
+        {
             match track {
                 Track::Contrast => {
                     let x = ((position.x - area.left()) / area.size.width).clamp(0., 1.);
@@ -101,6 +113,9 @@ impl Gesture {
             }
         } else {
             room.edit_picker(cx, |p, cx| {
+                if !Rc::ptr_eq(self, &p.pointer.0) {
+                    return;
+                }
                 let next = track.at(p.color, area, position);
                 if next != p.color || p.invalid.is_some() {
                     p.color = next;
@@ -136,7 +151,7 @@ impl Pointer {
                     ),
             )
             .child(thumb(i.accent).left(relative(pos)).top(relative(0.5)));
-        Track::Contrast.interactive(bar, self, cx)
+        Track::Contrast.interactive(bar, self, true, cx)
     }
 
     pub(in crate::ui::settings::color) fn spectrum(
@@ -190,7 +205,7 @@ impl Pointer {
         let mut strip = row()
             .w_full()
             .gap(px(13.))
-            .child(Track::Hue.interactive(band, self, cx));
+            .child(Track::Hue.interactive(band, self, large, cx));
         if !large {
             let hex = format!("#{:06X}", color.rgb());
             let copy = hit("color-copy", i)
@@ -210,7 +225,7 @@ impl Pointer {
             } else {
                 10.
             }))
-            .child(Track::Plane.interactive(plane, self, cx))
+            .child(Track::Plane.interactive(plane, self, large, cx))
             .child(strip)
             .child(self.capture(cx))
     }

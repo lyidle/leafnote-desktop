@@ -2,6 +2,45 @@
 
 从仓库根目录运行命令。运行墨页只需对应平台的程序。构建辅助文件位于 `target/`，成品位于 `dist/`。
 
+## 开发菜单与隔离验收
+
+在仓库根目录执行 `.\scripts\dev.ps1` 或 `node scripts/dev.mjs`。菜单使用 Node.js 20 及以上，Windows 交互启动和打包建议使用 PowerShell 7.4 及以上。用 ↑ ↓ 或行首快捷键定位，按 Enter 执行，P 预览，Q 或 Esc 退出。没有交互终端时只列命令。
+
+```powershell
+.\scripts\dev.ps1 -List
+.\scripts\dev.ps1 -Action dev
+.\scripts\dev.ps1 windows-qa -Plan
+node scripts/dev.mjs linux-qa --plan
+node scripts/dev/test.mjs
+```
+
+| 命令 | 数据与行为 |
+| --- | --- |
+| `dev` | 增量编译，使用 `LEAFNOTE_DATA` 或 `local/dev-data/`。 |
+| `sandbox` | 单独启动，固定使用 `local/sandbox/`，保留复现现场。 |
+| `sticky` | 使用开发目录打开便签，等同于直接参数 `-Sticky`。 |
+| `check` | 检查资源和地图，运行格式检查、工作区测试与 Clippy。 |
+| `windows-qa` | 每轮新建 `target/qa/check-…/`。使用 qa 功能编译，检查安装向导和主界面，保留 PNG 截图。 |
+| `linux-build` | 在 Linux 上用本机架构生成 DEB 和便携包。 |
+| `linux-qa` | 在 Linux 上比较两个包的可执行文件，再启动独立的 X11 会话，检查菜单文件、窗口操作，保存截图和进程采样。 |
+| `linux-verify` / `linux-sign` | 用公开指纹校验发布文件，或用发布者的本地私钥签名并复验。 |
+| `source` / `verify` | 单独归档到 `target/source/`，或检查 `dist/` 中完整的 Windows 和 macOS 包。 |
+| `harmony` | 使用鸿蒙电脑工具链构建未签名 HAP。 |
+
+命令行直接执行 `node scripts/dev.mjs <命令>`，追加 `--plan` 只显示执行步骤。终端交互、任务定义和平台验收分别维护在 [scripts/dev/](../scripts/dev/)。仅本机使用的配置写在忽略的 `local/dev.json`，同名设置优先于环境变量。可选项为 `APP_SIGNING_HOME`、`LINUX_ARCH`、`LINUX_DIST`。签名目录使用绝对路径。本机配置不写密码。
+
+Linux 界面检查另需 Xvfb、xauth、Openbox、dbus-run-session、xdotool、xprop、ImageMagick、Vulkan 驱动与中文字体。用 `linux-build` 生成的包可直接验收，也可将 `LINUX_DIST` 指到本次的包目录。窗口测试在虚拟显示器内发送输入。WSLg、托盘和系统媒体会话需要单独验证。
+
+## Linux 签名与校验
+
+校验入口使用仓库中的[发布公钥](../scripts/signing/linux.asc)和[固定指纹](../scripts/signing/linux.fingerprint)。保留文件名、相对路径、同名 `.asc` 签名及产品的 `SHA256SUMS.txt` 清单。 发布指纹为 `E15B 1CFE 5B1D 15F9 8772 8D66 6F1F F164 8B69 6B36`。
+
+```sh
+node scripts/package/sign-linux.mjs verify amd64 dist
+```
+
+需要 Node.js、GnuPG 和 gpgv。架构参数选择 `amd64` 或 `arm64`，最后一个参数可以指向单独的 Linux 交付目录。验证时依次检查文件、清单和签名。只校验无需私钥。发布者将 `verify` 换成 `sign`，在受信任环境读取本机密钥环。发布密钥默认位于本项目的 `local/signing/linux/`。CI 可用 `APP_SIGNING_HOME` 指定包含 `linux/` 的签名根目录。
+
 ## 本地启动
 
 只看界面时，解压 `dist/` 里对应架构的便携包，双击其中的应用。保留旁边的 `data/` 目录。
@@ -9,9 +48,9 @@
 在 Windows PowerShell 5.1 或 PowerShell 7 里，从项目根目录任选一条命令。如果已在 `scripts` 目录，把 `.\scripts\dev.ps1` 简写为 `.\dev.ps1`。
 
 ```powershell
-.\scripts\dev.ps1                # 编译最新源码并打开主窗口
+.\scripts\dev.ps1 -Action dev    # 编译最新源码并打开主窗口
 .\scripts\dev.ps1 -Sticky        # 编译后打开便签
-.\scripts\dev.ps1 -WhatIf        # 预览编译命令及数据目录
+.\scripts\dev.ps1 -Build -WhatIf # 预览编译命令及数据目录
 .\scripts\dev.ps1 -Build:$false  # 打开 target/debug 下的已有版本
 ```
 
@@ -24,7 +63,7 @@
 | 目录 | 用途 |
 | --- | --- |
 | [scripts/](../scripts/) | 开发启动和源码地图查询 |
-| [package/](../scripts/package/) | Windows、macOS 打包，字体、许可、产物校验和源码归档 |
+| [package/](../scripts/package/) | Windows、macOS、Linux 打包，许可、产物校验和源码归档 |
 | [check/](../scripts/check/) | 语言、文档、图片、许可检查，窗口交互和性能测量 |
 | [lib/](../scripts/lib/) | 脚本共用的工具和平台实现 |
 
@@ -35,7 +74,7 @@
 - Mac 原生构建需要 PowerShell 7.4 及以上、Xcode、命令行工具以及相应架构的 Rust 工具链。部署目标为 macOS 12。
 
 ```powershell
-node scripts/package/font.mjs
+node scripts/check/plugins.mjs
 node scripts/check/locales.mjs
 node scripts/check/docs.mjs
 node scripts/package/notices.mjs --check
@@ -44,14 +83,14 @@ node scripts/package/verify-native.mjs
 node sourcemap/map.mjs check
 ```
 
-字体脚本会把字形头部、标志和坐标按列还原为原始 TrueType 字节，再核对摘要。程序启动时直接写入最终字体缓冲区。`node scripts/package/notices.mjs --check` 按五个目标核对离线声明与根目录 GPLv3 全文。更新依赖、许可、字体或图标后，执行 `node scripts/package/notices.mjs` 重新生成随包的离线声明，再构建程序。用 `node scripts/package/notices.mjs --print` 查看内容。项目许可来自根目录 [LICENSE](../LICENSE)，第三方许可随各自的资源保留。
+`node scripts/package/notices.mjs --check` 按七个目标核对离线声明与根目录 GPLv3 全文。更新依赖、许可或图标后，执行 `node scripts/package/notices.mjs` 重新生成随包的离线声明，再构建程序。用 `node scripts/package/notices.mjs --print` 查看内容。项目许可来自根目录 [LICENSE](../LICENSE)，第三方许可随各自的资源保留。
 
 ## 增加界面语言
 
 1. 在 [languages.tsv](../locales/languages.tsv) 的末尾添加 Rust 枚举名、BCP 47 语言标签和语言自称。以制表符分列，使用 UTF-8。第一列语言保留简体中文，作为界面原文及默认回退。应用先匹配完整标签，再匹配主语言。
 2. 在 [locales](../locales/) 内的各词表追加同名标签列和翻译，顺序与语言表一致。保留 `{0}`、`{1}` 等编号，允许按目标语序调整位置。换行、制表符和反斜杠使用 `\n`、`\t`、`\\`。新文案在所在模块调用 `tr` 或 `tf`，持久显示的错误保存 `Message` 并在绘制时翻译。文件名、正文、用户自定义名称和许可原文按原值传递。
 3. [构建脚本](../src/i18n/build.rs) 在编译时生成程序和精简启动器两份静态表，校验语言顺序、重复词条和占位符。Windows 使用相同词表生成 PE 名称资源，语言标签须能转换到唯一的系统语言 ID。macOS [打包脚本](../scripts/lib/mac-resources.mjs) 生成对应的 `.lproj/InfoPlist.strings` 并纳入签名。应用名、安装向导名与启动阶段的错误放在 [launcher.tsv](../locales/launcher.tsv)。
-4. 运行 `node scripts/check/locales.mjs` 检查漏译、未使用的文案和字体覆盖。核对 GPUI 组件的内置菜单、窄窗口换行和安装向导。调试构建启用 `qa` 后，可设置 `LEAFNOTE_QA_LOCALE=ja-JP` 或 `en-US` 再运行 `--snapshots` 和 `--snap-setup`，在 `target/qa/` 下查看结果。正式构建忽略该变量。
+4. 运行 `node scripts/check/locales.mjs` 检查漏译、未使用的文案和变量占位符。核对 GPUI 组件的内置菜单、窄窗口换行和安装向导。调试构建启用 `qa` 后，可设置 `LEAFNOTE_QA_LOCALE=ja-JP` 或 `en-US` 再运行 `--snapshots` 和 `--snap-setup`，在 `target/qa/` 下查看结果。正式构建忽略该变量。
 
 切换语言不应写入文件关联或登录项。修改应用的文件类型时，同步检查 [扩展名列表](../src/storage/index.rs)、[平台实现](../src/platform/associations/) 和 [macOS 类型声明](../scripts/lib/mac-types.mjs)。
 
@@ -71,7 +110,7 @@ node sourcemap/map.mjs check
 | `arm64` | `aarch64-pc-windows-msvc` | Windows on ARM |
 | `x86` | `i686-pc-windows-msvc` | 32 位 Windows 10 |
 
-Windows 打包启用 `packed-setup`。组装后的完整程序在 `target/<Rust 目标>/package/`。请从 `dist/` 取安装程序和便携 ZIP，编译目录里的中间文件尚未组装。安装向导与主程序共用内嵌字体，便携 ZIP 仅包含程序和数据目录标记。
+Windows 打包启用 `packed-setup`。组装后的完整程序在 `target/<Rust 目标>/package/`。请从 `dist/` 取安装程序和便携 ZIP，编译目录里的中间文件尚未组装。安装向导与主程序使用系统字体，便携 ZIP 仅包含程序和数据目录标记。
 
 **升级验证**　欢迎页先检查默认目录和系统登记，自选路径也要验证安装记录和程序文件。写入前取得安装锁并完整复查，检测超时则不写入。同版本、降级、多份安装、架构不符时均不能覆盖。向导只会在用户确认后关闭已核对路径和启动身份的进程。升级程序先在同卷暂存并校验，切换时保留原文件，提交失败会尝试恢复。测试使用隔离目录，检查更新成功、取消、替换冲突、提交失败和另一份同名程序仍在运行的情况。
 
@@ -111,7 +150,7 @@ Windows 的全量入口会生成五组发行包、源码包与校验和并自动
 ./scripts/package/verify-release.ps1 -CheckManifest
 ```
 
-校验覆盖 Windows PE 架构、安装载荷、便携内容、两个 Mac 架构的 Mach-O 与包结构、签名页摘要、内嵌字体及许可。源码脚本按白名单打包并逐文件复核，生成 `LeafNote-Source.zip` 和 `SHA256SUMS.txt`。发布二进制文件时同步提供对应源码。开发数据、个人笔记、临时截图和本地测量报告不进入源码包。
+校验覆盖 Windows PE 架构、安装载荷、便携内容、两个 Mac 架构的 Mach-O 与包结构、签名页摘要及许可。源码脚本按白名单打包并逐文件复核，生成 `LeafNote-Source.zip` 和 `SHA256SUMS.txt`。发布二进制文件时同步提供对应源码。开发数据、个人笔记、临时截图和本地测量报告不进入源码包。
 
 ## 运行验证
 
@@ -154,3 +193,56 @@ cargo build --locked --features qa --bin leafnote
 [便签交互检查](../scripts/check/smoke-windows.ps1)会等首个隐藏窗口关闭、独立便签显示文档标题后再测自定义边条。请让指针停在测试窗口外，松开鼠标按键。若 4.5 秒内没有收起，[检查脚本](../scripts/lib/sticky-probe.ps1)会报告客户区、工作区和指针相对位置。检查窗口是否已贴边及指针是否停在客户区内，再复核应用行为。
 
 向导交互检查核对左侧图标、名称和右侧三个系统按钮，检查中间区域留空，在确认安装之前取消。[语言验证](../scripts/check/smoke-languages.ps1)依次使用所有界面语言，从命令行打开带中日文、空格和占位符的五类文件，检查多窗口标题和原文摘要，并在切换应用数据位置的样本上验证旧设置和原笔记库保持完整，不修改系统默认程序。默认交互检查不请求前台键盘焦点。资源测量建议在编译、索引和其他高负载任务结束后单独运行，区分启动峰值、空闲工作集、私有内存与压缩包大小。
+
+## Linux
+
+墨页使用 Rust 和 GPUI，支持 X11 和 Wayland 后端。程序和打包脚本使用同一套桌面代码。打包在目标架构的 glibc 系统上执行，生成 `.deb` 和便携 `.tar.xz`。支持的构建目标为 x86_64、aarch64。使用相同架构且能满足包依赖的发行版验证。Windows 和 macOS 的 PowerShell 打包入口单独维护。
+
+开发环境需要当前稳定版 Rust、Node.js、系统编译工具、桌面协议和图形开发库。Debian 环境可按下列清单准备。运行时请安装可用的 Vulkan 驱动、中文字体及桌面文件选择器。插件目录在线刷新使用系统的 `/usr/bin/curl`，离线浏览和本地导入无需联网。
+
+```sh
+sudo apt-get install build-essential pkg-config cmake ninja-build libclang-dev \
+  libfontconfig1-dev libfreetype-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev \
+  libx11-dev libwayland-dev libxrandr-dev libxi-dev libxcursor-dev libxext-dev \
+  libxinerama-dev libxrender-dev libxfixes-dev libudev-dev libvulkan-dev libgtk-3-dev \
+  libdbus-1-dev libssl-dev libsqlite3-dev libegl-dev libxdo-dev libgl1-mesa-dev \
+  libasound2-dev libpulse-dev dpkg-dev xz-utils desktop-file-utils xdg-utils \
+  nodejs curl fonts-noto-cjk
+cargo test --locked --workspace --all-features
+node scripts/package/linux.mjs
+```
+
+[打包脚本](../scripts/package/linux.mjs)会解析动态库依赖并验证输出。安装版由系统包管理器维护，默认数据目录为 `$XDG_DATA_HOME/leafnote`。便携版要连同 `data/portable.flag` 解压至可写目录。
+
+验收时分别检查主窗口最小化、最大化、还原、边缘缩放和托盘。托盘依赖桌面环境提供 StatusNotifierItem 支持。便签贴边、置顶和收起使用 X11 窗口管理接口。全局热键和窗口定位需分别在 X11 与实际 Wayland 合成器验证。不要从 X11 的结果推断 Wayland 权限。
+
+## 鸿蒙电脑
+
+[ArkUI 页面](../harmony/entry/src/main/ets/pages/Index.ets)调用独立的 [Rust 核心](../harmony/core/src/lib.rs)。入口包含笔记列表、Markdown 编辑与预览、任务清单及文件导入导出。与桌面共享[插件清单](../plugins/catalog.tsv)及[校验代码](../src/domain/plugins/registry.rs)。GPUI 窗口与桌面系统集成不进入该 HAP。
+
+准备 HarmonyOS SDK 5.1.0（API 18）、DevEco 构建工具、JDK 17、Node.js 和 Rust。配置 `DEVECO_SDK_HOME`，将 `ohpm`、`hvigorw` 加入 PATH。从仓库根目录执行以下命令。
+
+```sh
+rustup target add aarch64-unknown-linux-ohos
+cargo test --locked --manifest-path harmony/core/Cargo.toml
+export OHOS_NDK_HOME="$DEVECO_SDK_HOME/default/openharmony/native"
+bash harmony/build.sh
+```
+
+[脚本](../harmony/build.sh)将 arm64 静态库和插件目录交给 Hvigor。产物位于 `harmony/entry/build/default/outputs/default/`。配置个人签名前为未签名 HAP。请在 DevEco 中选择自己的调试或发布签名，证书和本机配置留在仓库外。
+
+## 签名备份与恢复
+
+当前项目的签名材料放在 `local/signing/`，不随 Git、源码包和应用分发。备份工具使用 Windows 当前账户保护本地口令，依赖 PowerShell 7.4+ 和 Git for Windows 自带的 GnuPG。请在可信工作副本和私密终端操作。不要对项目执行会删除忽略文件的清理命令。
+
+| 操作 | 在项目根目录运行 |
+| --- | --- |
+| 查看本地目录并初始化访问权限 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -Init` |
+| 首次备份已有签名材料 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -Create` |
+| 检查备份与当前签名身份 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -Check` |
+| 本人查看恢复码 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -ShowRecoveryCode` |
+| 从离线备份恢复 | `pwsh -NoProfile -File scripts/signing/backup.ps1 -Restore` |
+
+1. 先执行检查，将 `local/signing/backup/leafnote-desktop-recovery.zip.gpg` 复制到其他存储介质。每个项目有独立恢复码。关闭录屏和终端转录后，使用查看命令并手动输入 `SHOW`，将恢复码存入独立的密码管理器。不要把码贴到命令参数、聊天、日志或工单中。
+2. 在新机器的可信项目中先运行 `-Init`，把加密包按原文件名放回 `local/signing/backup/`。运行 `-Restore`，按提示输入恢复码，再执行 `-Check` 和发布包验签。已有签名目录不会被覆盖。
+3. 私钥、口令与恢复码遗失可能导致无法发布更新。仅复制受当前 Windows 用户保护的 `.dpapi` 文件无法在另一账户恢复。请定期验证离线副本。

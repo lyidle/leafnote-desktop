@@ -13,10 +13,10 @@ pub(in crate::ui::settings) struct Draft {
     fields: [Entity<InputState>; 3],
     _subscriptions: [Subscription; 3],
     pub(super) seed: Hsb,
-    tune: Tuning,
+    pub(super) tune: Tuning,
     mode: Mode,
     invalid: [bool; 3],
-    pointer: Pointer,
+    pub(super) pointer: Pointer,
     scroll: ScrollHandle,
     preview: Cell<Option<(u32, Tuning, bool, Ink)>>,
 }
@@ -62,7 +62,7 @@ impl Draft {
         Format::ALL[self.tune.format as usize]
     }
 
-    fn ink(&self, dark: bool) -> Ink {
+    pub(super) fn ink(&self, dark: bool) -> Ink {
         let rgb = self.seed.rgb();
         if let Some((seed, tune, mode, ink)) = self.preview.get()
             && (seed, tune, mode) == (rgb, self.tune, dark)
@@ -176,6 +176,7 @@ impl Room {
             }
         };
         let mode = profile.mode;
+        p.picker = None;
         p.draft = Some(Box::new(Draft::new(
             old.unwrap_or_default().into(),
             scheme,
@@ -193,7 +194,10 @@ impl Room {
         if self
             .preferences
             .as_mut()
-            .and_then(|p| p.draft.take())
+            .and_then(|p| {
+                p.picker = None;
+                p.draft.take()
+            })
             .is_none()
         {
             return false;
@@ -212,18 +216,25 @@ impl Room {
         w: &mut Window,
         cx: &mut Cx,
     ) {
-        if let Some(d) = self.draft_mut() {
-            if d.mode != mode {
-                let before = d.ink(d.mode.dark(system_dark(w)));
+        if let Some(p) = &mut self.preferences {
+            p.picker = None;
+            if let Some(d) = &mut p.draft {
+                if d.mode != mode {
+                    let before = d.ink(d.mode.dark(system_dark(w)));
+                    d.mode = mode;
+                    self.begin_reveal(before, w.mouse_position(), w, cx);
+                    cx.notify();
+                }
+                return;
+            }
+            if let Some(d) = &mut p.code_draft {
                 d.mode = mode;
-                self.begin_reveal(before, w.mouse_position(), w, cx);
                 cx.notify();
+                return;
             }
-        } else if self.book.read(cx).config.profiles[target].mode != mode {
+        }
+        if self.book.read(cx).config.profiles[target].mode != mode {
             self.set_mode(target, mode, w, cx);
-            if let Some(p) = &mut self.preferences {
-                p.dark = mode.dark(system_dark(w));
-            }
         }
     }
 
@@ -265,16 +276,21 @@ impl Room {
             cx,
         );
         self.cancel_scheme(w, cx);
-        if let Some(p) = &mut self.preferences {
-            p.dark = mode.dark(system_dark(w));
-            if added {
-                p.show_custom(index);
-            }
+        if added && let Some(p) = &mut self.preferences {
+            p.show_custom(index);
         }
         Ok(())
     }
 
-    pub(super) fn edit_scheme(&self, d: &Draft, target: usize, i: Ink, w: &Window, cx: &Cx) -> Div {
+    pub(super) fn edit_scheme(
+        &self,
+        d: &Draft,
+        p: &Preferences,
+        i: Ink,
+        w: &Window,
+        cx: &Cx,
+    ) -> Div {
+        let target = p.target;
         let compact = w.viewport_size().width < px(1000.) || w.viewport_size().height < px(650.);
         let name = d.previous.clone();
         let reset = if presets::original(&name).is_some() {
@@ -297,11 +313,11 @@ impl Room {
             compact,
         )
         .child(
-            color_button("reset-look", reset, "rotate-ccw", i, false, compact).on_click(
-                cx.listener(move |s, _, w, cx| {
+            tool("reset-look", "rotate-ccw", reset, i)
+                .size(px(if compact { 30. } else { 34. }))
+                .on_click(cx.listener(move |s, _, w, cx| {
                     s.begin_scheme((!name.is_empty()).then_some(name.as_str()), true, w, cx)
-                }),
-            ),
+                })),
         )
         .child(
             color_button("cancel-look", tr("取消"), "", i, false, compact).on_click(cx.listener(
@@ -332,7 +348,7 @@ impl Room {
             .flex_shrink_0()
             .gap(px(if compact { 10. } else { 16. }))
             .child(d.spectrum(i, compact, cx))
-            .child(d.tuning(target, i, compact, cx));
+            .child(d.tuning(p, i, compact, cx));
         let form = col()
             .id("edit-scheme")
             .size_full()

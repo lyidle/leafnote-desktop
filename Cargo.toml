@@ -30,13 +30,14 @@ qa = []
 packed-setup = []
 
 [dependencies]
+global-hotkey = "=0.10.0"
 rfd = { version = "=0.15.4", default-features = false }
 anyhow = "1"
 memchr = "2.8"
-gpui-kit = { version = "=1.0.0", default-features = false, features = ["gpui-pre", "component", "assets", "test-support"] }
+gpui-kit = { version = "=1.0.0", default-features = false, features = ["gpui-pre", "component", "assets", "test-support", "x11"] }
 brotli-decompressor = "6.4"
 directories = "6"
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 rusqlite = { version = "0.37", features = ["bundled"] }
 regex = "1"
@@ -57,8 +58,13 @@ percent-encoding = "2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
-global-hotkey = "=0.10.0"
 tray-icon = { version = "=0.27.0", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"
+rfd = { version = "=0.15.4", default-features = false, features = ["gtk3"] }
+ksni = { version = "0.3", default-features = false, features = ["async-io"] }
+x11rb = { version = "0.13", features = ["shape", "xfixes"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = { version = "0.55", features = ["transactions"] }

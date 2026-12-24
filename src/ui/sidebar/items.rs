@@ -229,8 +229,10 @@ impl Room {
         let book = self.book.read(cx);
         let path = &entry.path;
         let folder = entry.kind == Kind::Folder;
-        let selected = self.sidebar.selected() == Some(path)
-            || self.active.is_some_and(|n| self.tabs[n].path == *path);
+        let selected = self.sidebar.selected().map_or_else(
+            || self.active.is_some_and(|n| self.tabs[n].path == *path),
+            |cursor| cursor == path,
+        );
         let brush = if selected || folder {
             i.highlight()
         } else {
@@ -351,9 +353,8 @@ impl Room {
             .when(!self.sticky && !filtered, |v| {
                 v.child(self.item_actions(k, path, i, cx).top(px(actions_top)))
             })
-            .on_click(cx.listener(move |s, _, w, cx| {
-                s.sidebar.dir.cursor = None;
-                s.open_result(go.clone(), w, cx);
+            .on_click(cx.listener(move |s, e: &ClickEvent, w, cx| {
+                s.click_library_item(&go, e, w, cx);
             }));
         item.on_mouse_down(MouseButton::Right, move |e, w, cx| {
             cx.stop_propagation();

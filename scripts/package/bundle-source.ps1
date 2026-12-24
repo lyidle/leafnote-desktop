@@ -2,11 +2,11 @@
 # Assemble an offline source snapshot without copying the development profile,
 # build output, repository metadata or personal signing material.
 [CmdletBinding()]
-param([switch]$VerifyOnly)
+param([switch]$VerifyOnly, [switch]$SourceOnly)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").ProviderPath
-$dist = (Resolve-Path -LiteralPath "$root/dist").ProviderPath
-$target = (Resolve-Path -LiteralPath "$root/target").ProviderPath
+$target = Join-Path $root "target"
+$dist = if ($SourceOnly) { Join-Path $target "source" } else { Join-Path $root "dist" }
 $release = @(
     'LeafNote-Windows-x64-Setup.exe', 'LeafNote-Windows-x64-Portable.zip',
     'LeafNote-Windows-arm64-Setup.exe', 'LeafNote-Windows-arm64-Portable.zip',
@@ -22,20 +22,25 @@ function Assert-LeafNoteLocalItem([string]$Path,[bool]$Directory) {
         throw "Invalid entry: $Path"
     }
 }
-foreach ($dir in $root, $target, $dist) { Assert-LeafNoteLocalItem $dir $true }
+if ($SourceOnly) { $release = @() }
+foreach ($dir in $root, $target, $dist) {
+    if ($SourceOnly -and !$VerifyOnly -and !(Test-Path -LiteralPath $dir)) { [void][IO.Directory]::CreateDirectory($dir) }
+    Assert-LeafNoteLocalItem $dir $true
+}
 foreach ($name in $release) { Assert-LeafNoteLocalItem (Join-Path $dist $name) $false }
 foreach ($name in $archive, $manifest) {
     $path = Join-Path $dist $name
     if (Test-Path -LiteralPath $path) { Assert-LeafNoteLocalItem $path $false }
 }
 
-$files = @('.gitattributes','.gitignore','.githooks/commit-msg','AGENTS.md','README.md','LICENSE','sourcemap/INDEX.md','sourcemap/map.mjs','build.rs','Cargo.toml','Cargo.lock')
+$files = @('.gitattributes','.gitignore','.githooks/pre-commit','.githooks/commit-msg','AGENTS.md','README.md','LICENSE','sourcemap/INDEX.md','sourcemap/map.mjs','build.rs','Cargo.toml','Cargo.lock')
 $trees = [ordered]@{
-    docs = '^docs/(?:(?:build|performance|nesting|README_EN|README_JA)\.md|(?:badges|cover(?:-en|-ja)?)\.svg|(?:icon|tiles|setup-folders|setup-startup|theme|sticky-dark|sticky-sort|(?:en|ja)(?:-sticky)?)\.png)$'
+    docs = '^docs/(?:(?:build|plugins|performance|nesting|README_EN|README_JA)\.md|(?:badges|cover(?:-en|-ja)?)\.svg|(?:icon|plugins|tiles|setup-folders|setup-startup|theme|sticky-dark|sticky-sort|(?:en|ja)(?:-sticky)?)\.png)$'
+    plugins = '^plugins/catalog\.tsv$'
     locales = '^locales/[a-z_]+\.tsv$'
     src = '^src/(?:[a-z0-9_]+/)*[a-z0-9_]+\.(?:rs|ps1|sql)$'
-    scripts = '^scripts/(?:(?:lib|package|check)/)?[a-z0-9-]+\.(?:mjs|ps1|psm1|rs|json)$'
-    assets = '^assets/(?:LXGWWenKai-Regular\.packed\.br|OFL\.txt|THIRD-PARTY\.txt\.br|LICENSE-LUCIDE|notices/[\w.-]+\.txt)$'
+    scripts = '^scripts/(?:(?:(?:lib|package|check|dev)/)?[a-z0-9-]+\.(?:mjs|ps1|psm1|rs|json|desktop)|signing/(?:linux\.asc|linux\.fingerprint|gpg\.mjs|(?:backup|vault|archive)\.ps1))$'
+    assets = '^assets/(?:THIRD-PARTY\.txt\.br|LICENSE-LUCIDE|notices/[\w.-]+\.txt)$'
 }
 Assert-LeafNoteLocalItem (Join-Path $root 'sourcemap') $true
 Assert-LeafNoteLocalItem (Join-Path $root '.githooks') $true
@@ -50,19 +55,31 @@ foreach ($tree in $trees.Keys) {
         $files += $name
     }
 }
+. "$PSScriptRoot/../lib/harmony-source.ps1"
+foreach ($name in Get-HarmonySourceFiles) {
+    $parent = [IO.Path]::GetDirectoryName((Join-Path $root $name))
+    while ($parent -cne $root) {
+        Assert-LeafNoteLocalItem $parent $true
+        $parent = [IO.Path]::GetDirectoryName($parent)
+    }
+    Assert-LeafNoteLocalItem (Join-Path $root $name) $false
+    $files += $name
+}
 $files = @($files | Sort-Object -Culture en-US)
-foreach ($name in 'LICENSE','AGENTS.md','README.md','sourcemap/INDEX.md','scripts/dev.ps1','sourcemap/map.mjs',
+foreach ($name in 'LICENSE','AGENTS.md','README.md','sourcemap/INDEX.md','scripts/dev.ps1',
+        'scripts/dev.mjs','scripts/dev/actions.mjs','scripts/dev/linux.mjs','scripts/dev/menu.mjs','scripts/dev/run.mjs','scripts/dev/test.mjs','scripts/dev/windows.mjs',
+        'sourcemap/map.mjs',
         'scripts/lib/reset-package.ps1','scripts/package/all.ps1','scripts/package/windows.ps1','scripts/package/macos.ps1',
         'scripts/package/verify-native.mjs','scripts/package/verify-release.ps1','scripts/package/bundle-source.ps1',
-        'scripts/package/font.mjs','scripts/package/notices.mjs','scripts/lib/apple-cross.ps1','scripts/check/docs.mjs',
+        'scripts/package/notices.mjs','scripts/lib/apple-cross.ps1','scripts/check/docs.mjs',
         'scripts/check/measure-hidden.ps1','scripts/lib/window-metrics.ps1','src/ui/qa/idle.rs',
         'scripts/lib/build-uninstall.rs','scripts/lib/uninstall.rs','src/installer/remove_task.ps1',
         'src/installer/mac_entry.rs','src/installer/mac_bundle.rs','scripts/check/mac-uninstall.mjs',
         'src/ui/lifecycle.rs','src/ui/path_field.rs','src/ui/tray.rs','locales/tray.tsv',
         'docs/cover.svg','docs/cover-en.svg','docs/cover-ja.svg','docs/performance.md',
-        'docs/setup-folders.png','docs/setup-startup.png','docs/theme.png',
-        'src/ui/chrome.rs','src/storage/location.rs','src/ui/font/glyphs.rs','scripts/lib/font-pack.mjs',
-        'assets/THIRD-PARTY.txt.br','assets/OFL.txt','assets/LICENSE-LUCIDE','src/platform/notices.rs',
+        'docs/setup-folders.png','docs/setup-startup.png','docs/theme.png','docs/plugins.png',
+        'src/ui/chrome.rs','src/storage/location.rs',
+        'assets/THIRD-PARTY.txt.br','assets/LICENSE-LUCIDE','src/platform/notices.rs',
         'src/domain/color.rs','src/ui/settings/color/library.rs','src/ui/settings/color/editor.rs',
         'src/ui/settings/color/editor/controls.rs','locales/appearance.tsv',
         'docs/README_EN.md','docs/README_JA.md','docs/badges.svg','docs/icon.png','docs/en.png','docs/ja.png',
@@ -88,7 +105,9 @@ foreach ($name in 'LICENSE','AGENTS.md','README.md','sourcemap/INDEX.md','script
         'scripts/check/measure-operations.ps1','src/main.rs','src/ui/docking.rs',
         'src/platform/dock/windows.rs','src/platform/dock/macos.rs','scripts/lib/sticky-probe.ps1',
         'scripts/check/measure-library.ps1','scripts/check/measure-windows.ps1','scripts/check/smoke-windows.ps1',
-        'assets/LXGWWenKai-Regular.packed.br') {
+        'scripts/package/sign-linux.mjs','scripts/signing/linux.asc','scripts/signing/linux.fingerprint',
+        'scripts/signing/backup.ps1','scripts/signing/archive.ps1','scripts/signing/vault.ps1',
+        'scripts/signing/gpg.mjs','scripts/package/linux.mjs','scripts/package/leafnote.desktop','plugins/catalog.tsv','scripts/lib/harmony-source.ps1') {
     if ($name -cnotin $files) { throw "Required source missing: $name" }
 }
 if ($VerifyOnly) {
@@ -105,9 +124,9 @@ if ($VerifyOnly) {
             Assert-LeafNoteLocalItem $source $false
             $level = if ($name -match '\.(?:br|png)$') { [IO.Compression.CompressionLevel]::NoCompression }
                      else { [IO.Compression.CompressionLevel]::SmallestSize }
-            $entry = $zip.CreateEntry("leafnote/$name",$level)
+            $entry = $zip.CreateEntry("leafnote-desktop/$name",$level)
             # Include only the public checker. Enabling it remains local to each clone.
-            if ($name -ceq '.githooks/commit-msg') { $entry.ExternalAttributes = 0x81ed0000 }
+            if ($name -cin '.githooks/pre-commit','.githooks/commit-msg','harmony/build.sh') { $entry.ExternalAttributes = 0x81ed0000 }
             $entry.LastWriteTime = [DateTimeOffset]::new(2000,1,1,0,0,0,[TimeSpan]::Zero)
             $inputFile = [IO.File]::OpenRead($source)
             try {
@@ -122,7 +141,7 @@ $zip = [IO.Compression.ZipFile]::OpenRead($path)
 try {
     if ($files.Count -ne $zip.Entries.Count) { throw 'Archive entry count mismatch' }
     foreach ($name in $files) {
-        $file = $zip.GetEntry("leafnote/$name").Open()
+        $file = $zip.GetEntry("leafnote-desktop/$name").Open()
         try {
             if ((Get-FileHash -InputStream $file).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root $name)).Hash) {
                 throw "Source hash mismatch: $name"

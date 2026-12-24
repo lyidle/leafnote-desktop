@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { items, title } from './actions.mjs'
+import { keys, render } from './menu.mjs'
+import { root } from './run.mjs'
+
+const cli = (...args) => spawnSync(process.execPath, ['scripts/dev.mjs', ...args], {
+    cwd: root, encoding: 'utf8', timeout: 15000, windowsHide: true
+})
+assert.equal(new Set(items.map(i => i.id)).size, items.length)
+assert(items.length <= keys.length)
+const selected = render(title, items, 0, 80)
+assert.equal(selected.filter(x => x.includes('›')).length, 1)
+assert.match(selected.join(' '), /\x1b\[1;36m/)
+assert(!render(title, items, 1, 42, false, 3).join(' ').includes('\x1b['))
+const listed = cli('--list')
+assert.equal(listed.status, 0)
+assert.equal(cli().stdout, listed.stdout)
+for (const item of items) {
+    assert.match(item.id, /^[a-z]+(?:-[a-z]+)*$/)
+    assert.equal(typeof item.execute, 'function')
+    assert(listed.stdout.includes(item.id))
+    const output = cli(item.id, '--plan')
+    assert.equal(output.status, 0, output.stderr)
+    assert(output.stdout.includes(item.title) && output.stdout.includes(item.steps[0]))
+}
+assert.equal(cli('unknown-action').status, 1)
+assert.equal(cli('check', 'check').status, 1)
+
+console.log('Verified', items.length, 'actions · dry run, terminal, invalid arguments and noninteractive default')

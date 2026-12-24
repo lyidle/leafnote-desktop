@@ -48,42 +48,42 @@ pub(super) fn hint(value: Option<bool>) -> &'static str {
     }
 }
 
-// Only emitted once the main window has accepted a real exit. A sticky
-// window must still run its own save/permission checks before closing.
-pub(super) struct CloseSticky;
-impl EventEmitter<CloseSticky> for Session {}
+pub(super) mod exit;
 
 pub(super) fn install(book: Entity<Session>, cx: &mut App) {
-    tray::install(cx, move |action, cx| {
-        let main = book.read(cx).main.clone();
-        if matches!(action, Action::Sticky) {
-            launch(book.clone(), true, vec![], None, cx);
-        } else if let Some((view, window)) = main {
-            let _ = window.update(cx, |_, w, cx| {
+    tray::install(cx, move |action, cx| tray_action(&book, action, cx));
+}
+
+pub(super) fn tray_action(book: &Entity<Session>, action: Action, cx: &mut App) {
+    if decision::raise(cx) {
+        return;
+    }
+    let main = book.read(cx).main.clone();
+    if matches!(action, Action::Exit) {
+        exit::request(book.clone(), None, cx);
+    } else if matches!(action, Action::Sticky) {
+        launch(book.clone(), true, vec![], None, cx);
+    } else if let Some((view, window)) = main {
+        let _ = window.update(cx, |_, w, cx| {
+            let _ = view.update(cx, |s, cx| {
                 tray::show(w, cx);
-                let _ = view.update(cx, |s, cx| {
-                    if w.has_active_dialog(cx) || s.dialog.is_some() || s.activity.is_some() {
-                        return;
+                if matches!(action, Action::Settings)
+                    && !w.has_active_dialog(cx)
+                    && s.dialog.is_none()
+                    && s.activity.is_none()
+                    && s.preferences.is_none()
+                {
+                    if s.gallery.is_some() {
+                        s.end_gallery(w, cx);
                     }
-                    match action {
-                        Action::Exit => s.request_exit(w, cx),
-                        Action::Settings if s.preferences.is_none() => {
-                            if s.gallery.is_some() {
-                                s.end_gallery(w, cx);
-                            }
-                            s.settings_for(0, w, cx);
-                        }
-                        _ => {}
-                    }
-                });
+                    s.settings_for(0, w, cx);
+                }
             });
-        } else if matches!(action, Action::Exit) {
-            book.update(cx, |_, cx| cx.emit(CloseSticky));
-        } else {
-            let settings = matches!(action, Action::Settings).then_some(0);
-            launch(book.clone(), false, vec![], settings, cx);
-        }
-    });
+        });
+    } else {
+        let settings = matches!(action, Action::Settings).then_some(0);
+        launch(book.clone(), false, vec![], settings, cx);
+    }
 }
 
 impl Room {
@@ -103,6 +103,9 @@ impl Room {
         true
     }
     pub(super) fn close_requested(&mut self, w: &mut Window, cx: &mut Cx) {
+        if decision::raise(cx) {
+            return;
+        }
         if w.has_active_dialog(cx) || self.dialog.is_some() || self.pending_close.is_some() {
             return;
         }
@@ -115,65 +118,31 @@ impl Room {
         }
     }
 
-    fn request_exit(&mut self, w: &mut Window, cx: &mut Cx) {
-        self.close_window(w, cx);
-    }
-
     fn prompt_close(&mut self, w: &mut Window, cx: &mut Cx) {
-        use gpui_kit::component::{
-            button::{Button, ButtonCustomVariant, ButtonVariants},
-            dialog::DialogFooter,
-        };
         let owner = cx.weak_entity();
-        let ink = self.ink(w, cx).0;
-        w.open_alert_dialog(cx, move |d, _, cx| {
-            let choose = |tray: bool| {
-                let owner = owner.clone();
-                move |_: &ClickEvent, w: &mut Window, cx: &mut App| {
-                    w.close_dialog(cx);
-                    let _ = owner.update(cx, |s, cx| {
-                        // A settings write failure must not block the normal exit checks.
-                        if s.remember_close(tray, cx) || !tray {
-                            s.finish_window_close(tray, w, cx);
-                        }
-                    });
-                }
-            };
-            d.title(tr("关闭主窗口"))
-                .icon(icon("monitor", 22., ink.accent))
-                .description(
-                    col()
-                        .gap(px(5.))
-                        .child(tr("隐藏后保留打开的笔记和便签"))
-                        .child(tr("选择会自动保存，可在通用设置中更改此选项。")),
-                )
-                .width(px(500.))
-                .footer(
-                    DialogFooter::new()
-                        .child(
-                            Button::new("close-cancel")
-                                .label(tr("取消"))
-                                .on_click(|_, w, cx| w.close_dialog(cx)),
-                        )
-                        .child(
-                            Button::new("close-exit")
-                                .label(tr("直接退出"))
-                                .on_click(choose(false)),
-                        )
-                        .child(
-                            Button::new("close-tray")
-                                .custom(
-                                    ButtonCustomVariant::new(cx)
-                                        .color(rgb(ink.accent).into())
-                                        .foreground(rgb(ink.accent).into())
-                                        .hover(rgb(ink.accent).into())
-                                        .hover_foreground(rgb(ink.inverse()).into())
-                                        .active(rgb(ink.accent).into()),
-                                )
-                                .label(tray_label())
-                                .on_click(choose(true)),
-                        ),
-                )
+        let window = w.window_handle();
+        decision::Question {
+            title: tr("关闭主窗口"),
+            detail: format!(
+                "{}\n{}",
+                tr("隐藏后保留打开的笔记和便签"),
+                tr("选择会自动保存，可在常规设置中更改此选项。")
+            ),
+            accept: tray_label(),
+            alternative: Some(tr("直接退出")),
+        }
+        .open(Some(window), cx, move |answer, cx| {
+            if answer == decision::Answer::Cancel {
+                return;
+            }
+            let tray = answer == decision::Answer::Accept;
+            let _ = window.update(cx, |_, w, cx| {
+                let _ = owner.update(cx, |s, cx| {
+                    if s.remember_close(tray, cx) || !tray {
+                        s.finish_window_close(tray, w, cx);
+                    }
+                });
+            });
         });
     }
 
@@ -184,7 +153,7 @@ impl Room {
                 w.minimize_window();
             }
         } else {
-            self.request_exit(w, cx);
+            self.close_window(w, cx);
         }
     }
 }

@@ -1,0 +1,33 @@
+zh-CN	en	ja
+插件中心	Plugin Center	プラグインセンター
+发现	Discover	見つける
+已安装	Installed	インストール済み
+搜索插件或作者	Search plugins or creators	プラグイン名または作者を検索
+刷新目录	Refresh catalog	一覧を更新
+读取中…	Loading…	読み込み中…
+导入目录	Import catalog	一覧を取り込む
+选择插件目录文件	Choose a plugin catalog	プラグイン一覧ファイルを選択
+尚未订阅插件，前往“发现”试试。	No subscriptions yet. Browse Discover to get started.	「見つける」からプラグインを追加できます。
+没有匹配的插件	No matching plugins	一致するプラグインがありません
+插件目录读取失败，已保留原来的列表。	Could not load this catalog. The current list is unchanged.	一覧を読み込めなかったため、以前の一覧を保持しました。
+插件操作失败，请检查版本、来源和数量。	Check the plugin version, source and installed count.	バージョン、入手元、インストール数を確認してください。
+订阅	Subscribe	登録
+已订阅，请在已安装中启用。	Subscribed. Enable it under Installed.	登録しました。「インストール済み」で有効にできます。
+更新	Update	更新
+卸载	Uninstall	アンインストール
+启用	Enable	有効にする
+停用	Disable	無効にする
+本地	Local	ローカル
+详情	Details	詳細
+更新已安装	Updated	更新しました
+目录已更新	Catalog refreshed	一覧を更新しました
+已读入本地目录	Local catalog loaded	ローカル一覧を読み込みました
+插件已卸载	Plugin uninstalled	プラグインを削除しました
+插件未启用	Plugin disabled	プラグインは無効です
+用模板新建	New from template	テンプレートで新規作成
+模板只会在新建笔记时写入文本。订阅后请到已安装中启用。	Templates add text only to new notes. Enable them under Installed.	テンプレートは新規ノートにのみ書き込みます。登録後に有効にしてください。
+本地目录	Local catalog	ローカル一覧
+社区目录	Community catalog	コミュニティ一覧
+恢复内置目录	Use bundled catalog	内蔵一覧に戻す
+编号相同，来源或作者不同。请先在已安装中核对并卸载原插件。	This ID belongs to a different source or author. Review and remove the original under Installed first.	同じ ID で配布元または作者が異なります。「インストール済み」で確認し、元のプラグインを削除してください。
+查看已安装	View installed	インストール済みを表示

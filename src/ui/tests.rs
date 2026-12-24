@@ -10,6 +10,8 @@ mod bars;
 mod callout;
 mod caret;
 mod color;
+mod exit;
+mod languages;
 mod library;
 mod scroll;
 
@@ -103,6 +105,16 @@ impl Desk {
         self.window.simulate_click(at, Default::default());
         self.draw();
     }
+    fn answer(&mut self, cx: &mut TestAppContext, key: &str) {
+        let prompt = self.window.update(|w, cx| {
+            let dialog = super::decision::current(cx);
+            assert_eq!(super::decision::inline(w, cx), w.window_handle() == dialog);
+            dialog
+        });
+        cx.simulate_keystrokes(prompt, key);
+        cx.run_until_parked();
+        self.draw();
+    }
     fn get<R>(&mut self, f: impl FnOnce(&Room, &App) -> R) -> R {
         self.window.update(|_, cx| f(self.view.read(cx), cx))
     }
@@ -149,9 +161,11 @@ fn closing_asks_once_and_cancel_keeps_the_decision_open(cx: &mut TestAppContext)
     d.act(|s, w, cx| {
         assert_eq!(s.book.read(cx).config.minimize_to_tray, None);
         s.close_requested(w, cx);
-        assert!(w.has_active_dialog(cx));
-        w.close_dialog(cx);
         assert!(!w.has_active_dialog(cx));
+    });
+    d.answer(cx, "escape");
+    d.act(|s, _, cx| {
+        assert!(!super::decision::raise(cx));
         assert_eq!(s.book.read(cx).config.minimize_to_tray, None);
         for choice in [true, false] {
             assert!(s.remember_close(choice, cx));
@@ -308,11 +322,10 @@ fn switches_tabs_without_losing_dirty_text(cx: &mut TestAppContext) {
     d.click("tab-0");
     assert_eq!(d.text(), "第一篇");
     d.click("close-1");
-    assert!(d.get(|s, _| matches!(s.dialog, Some(Dialog::Unsaved(_)))));
-    d.click("cancel");
+    d.answer(cx, "escape");
     assert_eq!(d.get(|s, _| s.tabs.len()), 2);
     d.click("close-1");
-    d.click("confirm");
+    d.answer(cx, "enter");
     assert_eq!(d.get(|s, _| s.tabs.len()), 1);
     assert_eq!(d.text(), "第一篇");
     d.click("sidebar-toggle");
@@ -380,7 +393,9 @@ fn appearance_link_and_custom_insets(cx: &mut TestAppContext) {
     d.click("prefs-Callouts");
     d.bounds("add-callout");
     d.click("prefs-Code");
-    d.click("code-1");
+    d.click("swatch-1");
+    let profiles = d.get(|s, cx| s.book.read(cx).config.profiles.clone());
+    assert!(profiles.iter().all(|p| p.code.active().name == "墨蓝"));
     d.click("prefs-Storage");
     d.click("storage-space");
     d.click("show-cache");
@@ -1040,7 +1055,7 @@ fn same_size_external_edit_survives_save_close_and_cancel(cx: &mut TestAppContex
         doc.dirty && doc.error.is_some() && !doc.saving
     }));
     d.key("ctrl-w");
-    d.click("confirm");
+    d.answer(cx, "enter");
     assert!(d.get(|s, _| s.pending_close.is_none() && s.tabs.len() == 1));
     assert_eq!(d.text(), "新稿");
     assert_eq!(fs::read_to_string(&path).unwrap(), "外部");

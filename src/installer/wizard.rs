@@ -115,7 +115,7 @@ pub fn show(remove: bool) -> Result<()> {
     let opened = std::rc::Rc::new(std::cell::Cell::new(false));
     let ready = opened.clone();
     gpui_kit::application().with_assets(Icons).run(move |cx| {
-        crate::require_startup(font::init(cx));
+        font::init(cx);
         let title = language::title();
         let size = size(px(714.), px(539.));
         let opts = WindowOptions {
@@ -388,6 +388,7 @@ impl Wizard {
             .border_color(rgb(i.border))
             .text_color(rgb(i.text))
             .child(caption.child(strong(language::title(), 16., i.text)))
+            .caption_buttons(i.text)
     }
 
     fn badge(glyph: &str, i: Ink) -> Div {

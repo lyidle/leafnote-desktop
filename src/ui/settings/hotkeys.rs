@@ -187,7 +187,7 @@ impl Room {
             .menu_hint(move |w, cx| component::tooltip::Tooltip::new(tip).build(w, cx))
             .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, false, w, cx)));
         row()
-            .gap(px(6.))
+            .gap(px(8.))
             .w_full()
             .child(
                 label(c.label(), 15., i.text)
@@ -198,17 +198,10 @@ impl Room {
             )
             .child(record)
             .child(
-                action(
-                    format!("test-{c:?}"),
-                    tr("检测"),
-                    "keyboard",
-                    i.highlight(),
-                    i.text,
-                )
-                .when(active && p.testing, |v| v.bg(rgb(i.tint())))
-                .role(Role::Button)
-                .opacity(if key.is_empty() { 0.45 } else { 1. })
-                .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, true, w, cx))),
+                tool(format!("test-{c:?}"), "keyboard", tr("检测"), i)
+                    .when(active && p.testing, |v| v.bg(rgb(i.tint())))
+                    .opacity(if key.is_empty() { 0.45 } else { 1. })
+                    .on_click(cx.listener(move |s, _, w, cx| s.listen_key(c, true, w, cx))),
             )
             .child(
                 tool(format!("clear-{c:?}"), "x", tr("清除"), i)
@@ -249,10 +242,11 @@ impl Room {
         let filter = settings_input(&fields.filter, tr("搜索命令或快捷键"), w, cx);
         let keys = &self.book.read(cx).config.keys;
         let browser = self.book.read(cx).config.browser;
-        let mut modifiers = row().gap(px(3.));
+        let mut modifiers = segments("drag-keys", i);
         for &key in DragModifier::ALL {
-            modifiers = modifiers.child(
-                choice(
+            modifiers = modifiers.item(
+                browser.modifier == key,
+                segment_label(
                     format!("drag-modifier-{key:?}"),
                     key.label(),
                     i,
@@ -313,7 +307,7 @@ impl Room {
             } else {
                 (tr("恢复默认"), "rotate-ccw", i.highlight())
             };
-            action(id, name, glyph, i.sub, hover).on_click(cx.listener(move |s, _, w, cx| {
+            tool_with_hover(id, glyph, name, i, hover).on_click(cx.listener(move |s, _, w, cx| {
                 if let Some(p) = &mut s.preferences {
                     p.record = None;
                     p.testing = false;
@@ -329,7 +323,7 @@ impl Room {
             }))
         };
         let actions = row()
-            .gap(px(4.))
+            .gap(px(8.))
             .child(bulk("clear-keys", true))
             .child(bulk("restore-all", false));
         let mut content = col()

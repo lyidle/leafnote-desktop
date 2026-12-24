@@ -68,6 +68,10 @@ pub struct Session {
     flush: Option<Task<()>>,
 }
 impl Session {
+    fn report(&self, message: String, cx: &mut App) {
+        super::failure::show(super::lifecycle::exit::report_owner(self, cx), message, cx);
+    }
+
     pub fn new(store: Store, mut config: Settings) -> Self {
         let missing = config.directory.as_ref().is_some_and(|p| !p.is_dir());
         if missing {
@@ -108,7 +112,11 @@ impl Session {
         }
     }
     pub fn update_config(&mut self, edit: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        let motion = self.config.motion_mode;
         edit(&mut self.config);
+        if motion != self.config.motion_mode {
+            self.config.motion_mode.apply(cx);
+        }
         self.changed(cx);
     }
     pub fn set_auto_save(&mut self, sticky: bool, on: bool, cx: &mut Context<Self>) {
@@ -135,6 +143,7 @@ impl Session {
             self.cache_generation += 1;
         }
         let changed_mode = self.config.index_mode != next.index_mode;
+        next.motion_mode.apply(cx);
         self.config = next;
         if changed_mode {
             self.apply_index_mode(cx);
@@ -162,7 +171,7 @@ impl Session {
     }
     pub fn persist(&mut self, cx: &mut Context<Self>) {
         if let Err(err) = self.save_pending() {
-            super::failure::show(err.to_string(), cx);
+            self.report(err.to_string(), cx);
         }
     }
     pub fn changed(&mut self, cx: &mut Context<Self>) {
@@ -183,7 +192,7 @@ impl Session {
                 Ok(false) => {}
                 Err(e) => {
                     maintenance::record(&s.store.root, maintenance::Event::Error);
-                    super::failure::show(
+                    s.report(
                         Message::from_error(&e)
                             .context("无法保存设置 · {0}")
                             .to_string(),
@@ -334,7 +343,7 @@ impl Session {
                     }
                     Err(e) => {
                         maintenance::record(&s.store.root, maintenance::Event::ScanFailed);
-                        super::failure::show(crate::i18n::user_error(&e), cx);
+                        s.report(crate::i18n::user_error(&e), cx);
                         cx.notify();
                     }
                 }
@@ -426,7 +435,7 @@ impl Session {
                 if let Err(e) = result {
                     maintenance::record(&s.store.root, maintenance::Event::IndexFailed);
                     let error = Message::from_error(&e).context("无法更新索引 · {0}");
-                    super::failure::show(error.to_string(), cx);
+                    s.report(error.to_string(), cx);
                 }
                 cx.notify();
             });
@@ -461,7 +470,7 @@ impl Session {
                 if let Err(err) = result {
                     maintenance::record(&s.store.root, maintenance::Event::CacheFailed);
                     let error = Message::from_error(&err).context("无法写入索引 · {0}");
-                    super::failure::show(error.to_string(), cx);
+                    s.report(error.to_string(), cx);
                     cx.notify();
                 }
             });
@@ -542,7 +551,7 @@ impl Session {
         Arc::make_mut(&mut self.hints).forget(&paths);
         if let Err(e) = maintenance::clean(&self.store.root, false) {
             maintenance::record(&self.store.root, maintenance::Event::CacheFailed);
-            super::failure::show(crate::i18n::user_error(&e), cx);
+            self.report(crate::i18n::user_error(&e), cx);
         }
         maintenance::record(&self.store.root, maintenance::Event::Removed);
         self.persist(cx);
@@ -645,6 +654,8 @@ impl Note {
     pub fn display_match(&mut self, page: Page, trail: Vec<Start>, cx: &mut Context<Self>) {
         self.pages = None;
         self.data = Some(Buffer::new(page.text, Some(page.slice.start.clone())));
+        self.dirty = false;
+        self.edited_in = [false; 2];
         self.slice = Some(page.slice);
         self.trail = trail;
         self.error = None;
@@ -776,7 +787,11 @@ impl Note {
                             &s.session.read(cx).store.root,
                             maintenance::Event::LoadFailed,
                         );
-                        super::failure::show(crate::i18n::user_error(&e), cx);
+                        super::failure::show(
+                            super::lifecycle::exit::report_owner(s.session.read(cx), cx),
+                            crate::i18n::user_error(&e),
+                            cx,
+                        );
                         s.error = Some(Message::from_error(&e));
                         cx.emit(Change::State);
                     }
@@ -794,11 +809,15 @@ impl Note {
         cx: &mut Context<Self>,
     ) {
         self.pages = None;
-        self.dirty = true;
+        self.dirty = self.data.as_ref().is_some_and(Buffer::modified);
         if let Some((_, cancel)) = &self.session.read(cx).deleting {
             index::cancel(cancel);
         }
-        self.edited_in[usize::from(sticky)] = true;
+        if self.dirty || self.saving {
+            self.edited_in[usize::from(sticky)] = true;
+        } else {
+            self.edited_in = [false; 2];
+        }
         self.schedule(cx);
         cx.emit(Change::Edited(source, range, n));
     }
@@ -842,10 +861,10 @@ impl Note {
         if !self.dirty {
             return;
         }
-        let (Some(data), Some(slice)) = (&self.data, self.slice.clone()) else {
+        let (Some(data), Some(slice)) = (&mut self.data, self.slice.clone()) else {
             return;
         };
-        let (path, text, rev) = (self.path.clone(), data.text.clone(), data.rev);
+        let (path, text) = (self.path.clone(), data.snapshot_for_save());
         let origins = std::mem::take(&mut self.edited_in);
         self.saving = true;
         self.error = None;
@@ -854,15 +873,23 @@ impl Note {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
-                .spawn(async move { file::write(&path, &path, &slice, &text) })
+                .spawn(async move {
+                    file::write(&path, &path, &slice, &text).map(|slice| (slice, text))
+                })
                 .await;
             let _ = this.update(cx, |s, cx| {
                 s.saving = false;
                 let repeat = std::mem::take(&mut s.save_again);
                 match result {
-                    Ok(slice) => {
+                    Ok((slice, written)) => {
                         s.slice = Some(slice);
-                        s.dirty = s.data.as_ref().is_some_and(|v| v.rev != rev);
+                        s.dirty = s.data.as_mut().is_some_and(|data| {
+                            data.saved(written);
+                            data.modified()
+                        });
+                        if !s.dirty {
+                            s.edited_in = [false; 2];
+                        }
                         s.session
                             .update(cx, |book, cx| book.refresh_entry(&s.path, cx));
                         if s.dirty && (repeat || s.pending.is_some()) {
@@ -885,7 +912,11 @@ impl Note {
                             *pending |= writing;
                         }
                         s.pending = None;
-                        super::failure::show(crate::i18n::user_error(&e), cx);
+                        super::failure::show(
+                            super::lifecycle::exit::report_owner(s.session.read(cx), cx),
+                            crate::i18n::user_error(&e),
+                            cx,
+                        );
                         s.error = Some(Message::from_error(&e));
                         cx.emit(Change::State);
                     }

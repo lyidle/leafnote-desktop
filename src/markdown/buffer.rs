@@ -92,6 +92,9 @@ pub struct Buffer {
     pub text: String,
     pub outline: Outline,
     pub rev: u64,
+    // Keep the exact on-disk page only while edits diverge from it. A revision
+    // identifies a layout, not a saved document (undo also advances rev).
+    saved: Option<String>,
     images: std::cell::OnceCell<Vec<super::media::Media>>,
     seed: Option<Start>,
     undo: VecDeque<Delta>,
@@ -105,6 +108,7 @@ impl Buffer {
             text,
             outline,
             rev: 0,
+            saved: None,
             images: Default::default(),
             seed,
             undo: VecDeque::new(),
@@ -148,10 +152,29 @@ impl Buffer {
                 .map_or(0, |(i, _)| i)
         }
     }
+    pub fn modified(&self) -> bool {
+        self.saved.is_some()
+    }
+    pub fn snapshot_for_save(&mut self) -> String {
+        // Subsequent typing must not merge across a manual or automatic save.
+        if let Some(last) = self.undo.back_mut() {
+            last.groupable = false;
+        }
+        self.text.clone()
+    }
+    pub fn saved(&mut self, written: String) {
+        self.saved = (self.text != written).then_some(written);
+    }
     fn replace_inner(&mut self, range: Range<usize>, value: &str) {
+        if self.saved.is_none() {
+            self.saved = Some(self.text.clone());
+        }
         let updated = self.outline.edit_row(&self.text, &range, value);
         self.images.take();
         self.text.replace_range(range, value);
+        if self.saved.as_ref() == Some(&self.text) {
+            self.saved = None;
+        }
         if !updated {
             self.outline = Outline::build(&self.text, self.seed.as_ref());
         }
@@ -231,6 +254,23 @@ impl Buffer {
             Some(sel)
         }
     }
+    /// Offer a single undoable Markdown insertion only at a paragraph
+    /// boundary. A paste into a code block already has its own language.
+    pub fn code_paste(&self, selection: Sel, input: &str) -> Option<(String, Sel)> {
+        let range = selection.range();
+        if !(range.start == 0 || self.text[..range.start].ends_with('\n'))
+            || !(range.end == self.text.len() || self.text[range.end..].starts_with('\n'))
+            || self.outline.at(range.start).code()
+            || self.outline.at(range.end).code()
+            || !super::language::standalone_code(input)
+        {
+            return None;
+        }
+        let body = input.strip_suffix('\n').unwrap_or(input);
+        let cursor = Sel::point(range.start + 4 + body.len());
+        Some((format!("```\n{body}\n```"), cursor))
+    }
+
     /// Select the visible body of a single fenced block before expanding
     /// to the whole buffer. Delimiters and their newlines stay in place
     /// when the selection is replaced. Never escape the loaded page.
@@ -272,7 +312,7 @@ impl Buffer {
         }
         if range.is_empty() && !row.continuation {
             let prefix = &self.text[row.range.start..at];
-            if row.kind == Kind::OpenFence && at == row.range.end {
+            if matches!(row.kind, Kind::OpenFence(_)) && at == row.range.end {
                 let line = prefix.trim_start();
                 let marker = line.chars().next().unwrap_or('`');
                 let closing = line
@@ -361,6 +401,29 @@ mod tests {
         }
         assert_eq!(next(s, 6), 6 + "👩‍💻".len());
         assert_eq!(previous(s, s.len() - 1), s.find('e').unwrap());
+    }
+    #[test]
+    fn save_points_follow_text_across_undo_redo_and_in_flight_saves() {
+        let mut b = Buffer::new(String::new(), None);
+        b.edit(0..0, "a", Sel::point(0), Sel::point(1), true);
+        let writing = b.snapshot_for_save();
+        b.edit(1..1, "b", Sel::point(1), Sel::point(2), true);
+        b.saved(writing);
+        assert!(b.modified());
+        b.undo(false).unwrap();
+        assert_eq!(b.text, "a");
+        assert!(!b.modified());
+        b.undo(false).unwrap();
+        assert!(b.modified());
+        b.undo(true).unwrap();
+        assert!(!b.modified());
+        b.edit(0..1, "字", Sel::point(1), Sel::point(3), false);
+        let writing = b.snapshot_for_save();
+        b.undo(false).unwrap();
+        b.saved(writing);
+        assert!(b.modified());
+        b.edit(0..1, "字", Sel::point(1), Sel::point(3), false);
+        assert!(!b.modified());
     }
     #[test]
     fn continuation_and_compact_undo() {

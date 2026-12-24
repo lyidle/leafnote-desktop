@@ -6,6 +6,31 @@ use gpui_kit::component::{
     tab::{Tab, TabBar},
 };
 
+fn storage_row(glyph: &str, name: &'static str, hint: &'static str, i: Ink) -> Div {
+    row()
+        .w_full()
+        .flex_shrink_0()
+        .gap(px(12.))
+        .py(px(15.))
+        .child(
+            row()
+                .size(px(37.))
+                .flex_shrink_0()
+                .rounded(px(10.))
+                .bg(rgb(i.tint()))
+                .justify_center()
+                .child(icon(glyph, 18., i.highlight())),
+        )
+        .child(
+            col()
+                .min_w_0()
+                .flex_1()
+                .gap(px(5.))
+                .child(strong(name, 14., i.text))
+                .child(label(hint, 12., i.sub).line_height(px(19.))),
+        )
+}
+
 impl Page {
     pub(super) fn part(self) -> Option<Part> {
         match self {
@@ -16,7 +41,7 @@ impl Page {
             Self::Keys => Some(Part::Keys),
             Self::Associations => Some(Part::Links),
             Self::Library => Some(Part::Files),
-            Self::Theme | Self::Storage | Self::About => None,
+            Self::Theme | Self::Storage | Self::Plugins | Self::About => None,
         }
     }
 }
@@ -141,9 +166,11 @@ impl Room {
             let owner = cx.weak_entity();
             let data = std::rc::Rc::new(data);
             w.open_alert_dialog(cx, move |d, _, _| {
+                let d = d.entrance(gpui_kit::component::dialog::DialogEntrance::Fade);
                 let owner = owner.clone();
                 let data = data.clone();
                 d.confirm()
+                    .centered()
                     .title(tr("导入配置"))
                     .description(message.clone())
                     .show_cancel(true)
@@ -206,9 +233,7 @@ impl Room {
             p.draft = None;
             p.key_error = None;
             p.record = None;
-            p.dark = self.book.read(cx).config.profiles[p.target]
-                .mode
-                .dark(system_dark(w));
+            p.code_draft = None;
             if let Some(links) = data.links() {
                 p.pending_links = Some(links.to_vec());
                 if data.part() == Part::Links {
@@ -235,8 +260,10 @@ impl Room {
                 .1;
             w.defer(cx, move |w, cx| {
                 w.open_alert_dialog(cx, move |d, _, _| {
+                    let d = d.entrance(gpui_kit::component::dialog::DialogEntrance::Fade);
                     let weak = weak.clone();
                     d.confirm()
+                        .centered()
                         .title(tr("登录时启动"))
                         .description(tf("也将本机的登录启动方式改为“{0}”？", &[&tr(label)]))
                         .show_cancel(true)
@@ -255,14 +282,16 @@ impl Room {
     pub(super) fn transfer_actions(&self, part: Part, target: usize, i: Ink, cx: &Cx) -> Div {
         let id = part.slug();
         row()
-            .gap(px(10.))
+            .gap(px(8.))
             .flex_shrink_0()
             .child(
-                button(format!("import-{id}"), tr("导入"), "upload", i, false)
+                tool(format!("import-{id}"), "upload", tr("导入"), i)
+                    .size(px(34.))
                     .on_click(cx.listener(move |s, _, w, cx| s.import_config(part, target, w, cx))),
             )
             .child(
-                button(format!("export-{id}"), tr("导出全部"), "download", i, false)
+                tool(format!("export-{id}"), "download", tr("导出全部"), i)
+                    .size(px(34.))
                     .on_click(cx.listener(move |s, _, w, cx| s.export_config(part, target, w, cx))),
             )
     }
@@ -298,24 +327,28 @@ impl Room {
     }
     pub(super) fn transfer_panel(&self, p: &Preferences, i: Ink, cx: &Cx) -> Div {
         let n = p.target;
-        let full = panel(i).child(
-            row()
-                .gap(px(10.))
-                .child(explanation(
-                    tr("全部配置"),
-                    tr("包含主窗口与便签的偏好、路径和关联选项，不含笔记内容、索引或日志。"),
-                    i,
-                ))
-                .child(
-                    button("import-settings", tr("导入配置"), "upload", i, false)
-                        .on_click(cx.listener(|s, _, w, cx| s.import_config(Part::All, 0, w, cx))),
-                )
-                .child(
-                    button("export-settings", tr("导出配置"), "download", i, true)
-                        .on_click(cx.listener(|s, _, w, cx| s.export_config(Part::All, 0, w, cx))),
-                ),
-        );
-        let mut list = panel(i).gap_0();
+        let actions = row()
+            .gap(px(10.))
+            .flex_wrap()
+            .child(
+                button("import-settings", tr("导入配置"), "upload", i, false)
+                    .on_click(cx.listener(|s, _, w, cx| s.import_config(Part::All, 0, w, cx))),
+            )
+            .child(
+                button("export-settings", tr("导出配置"), "download", i, true)
+                    .on_click(cx.listener(|s, _, w, cx| s.export_config(Part::All, 0, w, cx))),
+            );
+        let card = || panel(i).px(px(20.)).py_0().gap_0();
+        let full = card()
+            .pb(px(17.))
+            .child(storage_row(
+                "layers",
+                tr("全部配置"),
+                tr("包含主窗口与便签的偏好、路径和关联选项，不含笔记内容、索引或日志。"),
+                i,
+            ))
+            .child(actions);
+        let mut list = card();
         for (idx, (part, glyph, title, hint)) in [
             (
                 Some(Part::General),
@@ -380,24 +413,10 @@ impl Room {
             }
             let id = part.map_or("colors", Part::slug);
             list = list.child(
-                row()
-                    .gap(px(11.))
-                    .min_h(px(73.))
-                    .py(px(10.))
-                    .w_full()
-                    .flex_shrink_0()
-                    .child(
-                        row()
-                            .size(px(35.))
-                            .justify_center()
-                            .bg(rgb(i.tint()))
-                            .rounded(px(9.))
-                            .child(icon(glyph, 17., i.highlight())),
-                    )
-                    .child(explanation(title, hint, i))
+                storage_row(glyph, title, hint, i)
                     .child(
                         button(format!("load-{id}"), tr("导入"), "upload", i, false)
-                            .w(px(92.))
+                            .w(px(110.))
                             .on_click(cx.listener(move |s, _, w, cx| {
                                 if let Some(part) = part {
                                     s.import_config(part, n, w, cx)
@@ -408,7 +427,7 @@ impl Room {
                     )
                     .child(
                         button(format!("save-{id}"), tr("导出全部"), "download", i, false)
-                            .w(px(123.))
+                            .w(px(137.))
                             .on_click(cx.listener(move |s, _, w, cx| {
                                 if let Some(part) = part {
                                     s.export_config(part, n, w, cx)
@@ -419,24 +438,29 @@ impl Room {
                     ),
             );
         }
-        let mut target = row()
+        let target = row()
             .gap(px(6.))
             .child(strong(tr("分项导入与导出"), 16., i.text))
             .child(grow())
             .child(label(tr("样式目标"), 13., i.sub));
+        let mut targets = segments("archive-target", i);
         for (k, name) in [tr("主窗口"), tr("便签")].into_iter().enumerate() {
-            target = target.child(
-                choice(format!("archive-target-{k}"), name, i, n == k).on_click(cx.listener(
-                    move |s, _, w, cx| {
+            targets = targets.item(
+                n == k,
+                segment_label(format!("archive-target-{k}"), name, i, n == k).on_click(
+                    cx.listener(move |s, _, _, cx| {
                         if let Some(p) = &mut s.preferences {
                             p.target = k;
-                            p.dark = s.book.read(cx).config.profiles[k].mode.dark(system_dark(w));
                             cx.notify();
                         }
-                    },
-                )),
+                    }),
+                ),
             );
         }
-        col().gap(px(14.)).child(full).child(target).child(list)
+        col()
+            .gap(px(14.))
+            .child(full)
+            .child(target.child(targets))
+            .child(list)
     }
 }

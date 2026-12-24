@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.5)
+project(leafnote)
+set(CMAKE_CXX_STANDARD 17)
+add_library(appcore STATIC IMPORTED)
+set_target_properties(appcore PROPERTIES IMPORTED_LOCATION
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/${OHOS_ARCH}/libappcore.a")
+add_library(nativeapp SHARED bridge.cpp)
+target_compile_options(nativeapp PRIVATE -Oz -ffunction-sections -fdata-sections -fvisibility=hidden)
+target_link_options(nativeapp PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL)
+target_link_libraries(nativeapp PUBLIC appcore libace_napi.z.so)

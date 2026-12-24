@@ -1,6 +1,10 @@
 //! Work-area geometry shared by Win32 (physical pixels) and AppKit (points).
 //! Each operation reads the current display. No global mouse hook or idle scan.
 use crate::domain::settings::GripSize;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::{Fold, clip, expand, prepare, sample, snap};
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
@@ -88,7 +92,11 @@ impl Grip {
         parked: bool,
     ) -> gpui_kit::Bounds<gpui_kit::Pixels> {
         use gpui_kit::{Bounds, point, px, size};
-        let units = if cfg!(windows) { scale } else { 1. };
+        let units = if cfg!(any(windows, target_os = "linux")) {
+            scale
+        } else {
+            1.
+        };
         let logical = |n: i32| px(n as f32 / units);
         let origin = if parked && cfg!(target_os = "macos") {
             point(px(0.), px(0.))
@@ -266,7 +274,11 @@ mod tests {
         use gpui_kit::px;
         for scale in [1., 1.25, 1.5, 2.] {
             let mut s = display(-1920, 30);
-            s.scale = if cfg!(windows) { scale } else { 1. };
+            s.scale = if cfg!(any(windows, target_os = "linux")) {
+                scale
+            } else {
+                1.
+            };
             for edge in [Edge::Left, Edge::Right, Edge::Top] {
                 let anchor = Anchor {
                     edge,

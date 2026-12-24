@@ -276,6 +276,27 @@ impl Room {
             self.open_result(entry.path.clone(), w, cx);
         }
     }
+    pub(super) fn click_library_item(
+        &mut self,
+        path: &Path,
+        e: &ClickEvent,
+        w: &mut Window,
+        cx: &mut Cx,
+    ) {
+        let single = self.book.read(cx).config.single_click_open;
+        if e.is_keyboard()
+            || single && e.click_count() == 1
+            || !single && e.click_count() == 2 && self.sidebar.selected().is_some_and(|p| p == path)
+        {
+            self.sidebar.dir.cursor = None;
+            self.open_result(path.to_owned(), w, cx);
+        } else if !single {
+            self.sidebar.pending_open = None;
+            self.sidebar.dir.cursor = Some(path.to_owned());
+            self.focus_list(w, cx);
+            cx.notify();
+        }
+    }
     pub(in crate::ui) fn open_result(&mut self, path: PathBuf, w: &mut Window, cx: &mut Cx) {
         let sidebar = &self.sidebar;
         let book = self.book.read(cx);
@@ -717,9 +738,9 @@ impl Room {
                             .hover(move |v| v.bg(rgb(i.hover())))
                             .child(icon("file-text", 20., i.highlight()))
                             .child(row_content)
-                            .on_click(
-                                cx.listener(move |s, _, w, cx| s.open_result(path.clone(), w, cx)),
-                            );
+                            .on_click(cx.listener(move |s, e: &ClickEvent, w, cx| {
+                                s.click_library_item(&path, e, w, cx)
+                            }));
                         Some(div().pb(px(6.)).child(item))
                     })
                     .collect::<Vec<_>>()

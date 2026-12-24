@@ -191,7 +191,11 @@ fn rect(x: f32, y: f32, wd: f32, h: f32) -> Bounds<Pixels> {
 }
 fn flags(piece: &Piece, plan: &Plan) -> TextRun {
     let f = &piece.face;
-    let mut face = gpui_kit::font(crate::ui::font::FAMILY);
+    let mut face = gpui_kit::font(if plan.monospace || matches!(f.token, Token::Inline) {
+        crate::ui::font::MONO
+    } else {
+        crate::ui::font::FAMILY
+    });
     if f.bold || plan.bold {
         face.weight = FontWeight::BOLD;
     }

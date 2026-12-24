@@ -31,21 +31,16 @@ export function checkSetupPayload(file, app) {
     const setup = readFileSync(file);
     const exe = readFileSync(app);
     const at = mappedFileEnd(setup);
-    assert.equal(setup.toString('ascii', at, at + 12), 'LeafNoteBr02');
+    assert.equal(setup.toString('ascii', at, at + 12), 'LeafNoteBr03');
     const codeSize = mappedFileEnd(exe);
     const packedSize = setup.readUInt32LE(at + 12);
     const total = setup.readUInt32LE(at + 16);
-    const fontSize = setup.readUInt32LE(at + 20);
     assert.equal(total, exe.length);
-    assert.equal(codeSize + fontSize, total);
-    assert.equal(setup.length, at + 56 + packedSize + fontSize, 'Unexpected package length');
-    assert(createHash('sha256').update(exe).digest().equals(setup.subarray(at + 24, at + 56)), 'Setup digest mismatch');
-    const compressed = setup.subarray(at + 56, at + 56 + packedSize);
+    assert.equal(codeSize, total);
+    assert.equal(setup.length, at + 52 + packedSize, 'Unexpected package length');
+    assert(createHash('sha256').update(exe).digest().equals(setup.subarray(at + 20, at + 52)), 'Setup digest mismatch');
+    const compressed = setup.subarray(at + 52, at + 52 + packedSize);
     assert(brotliDecompressSync(compressed, { maxOutputLength: codeSize }).equals(exe.subarray(0, codeSize)), 'Different program');
-    const font = exe.subarray(codeSize);
-    assert.equal(font.toString('ascii', 0, 12), 'LeafNoteFont');
-    assert(font.subarray(12).equals(readFileSync(new URL('../../assets/LXGWWenKai-Regular.packed.br', import.meta.url))));
-    assert(setup.subarray(at + 56 + packedSize).equals(font), 'Different bundled font');
 }
 
 function imports(bytes, arch) {

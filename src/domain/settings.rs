@@ -24,7 +24,9 @@ impl Startup {
         (Self::Standard, "常规"),
         (Self::Early, "高优先级"),
     ];
-    pub const DESCRIPTION: &'static str = if cfg!(windows) {
+    pub const DESCRIPTION: &'static str = if cfg!(target_os = "linux") {
+        "支持提前启动的桌面会优先启动应用，其他桌面按常规方式启动。"
+    } else if cfg!(windows) {
         "高优先级使用当前用户的登录任务，启动两秒后恢复普通优先级。"
     } else {
         "高优先级使用当前用户的交互式 LaunchAgent，下次登录生效。"
@@ -84,9 +86,19 @@ pub struct Place {
     pub sticky: Option<[i32; 4]>,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MotionMode {
+    System,
+    #[default]
+    On,
+    Off,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct Settings {
+    pub plugins: std::sync::Arc<super::plugins::Registry>,
     pub language: crate::i18n::Language,
     pub profiles: [Profile; 2],
     pub sync: bool,
@@ -98,19 +110,27 @@ pub struct Settings {
     pub startup_owner: Option<String>,
     /// None until the main window is closed or the user sets a preference.
     pub minimize_to_tray: Option<bool>,
+    pub single_click_open: bool,
+    pub motion_mode: MotionMode,
     /// Main window and sticky note. Independent of theme and layout linking.
     pub auto_save: [bool; 2],
     pub smart_pairs: bool,
     pub sidebar_width: f32,
     pub sidebar_open: bool,
     pub browser: BrowserOptions,
+    // The local profile stores library state in separate relational tables.
     pub directory: Option<PathBuf>,
+    #[serde(default)]
     pub sort: Sort,
+    #[serde(default)]
     pub descending: bool,
+    #[serde(default)]
     pub manual: Vec<PathBuf>,
+    #[serde(default)]
     pub(crate) orders: Vec<Order>,
     #[serde(skip)]
     pub places: Vec<Place>,
+    #[serde(default)]
     pub recent: Vec<PathBuf>,
     pub allow_remote: bool,
     pub index_mode: IndexMode,
@@ -119,6 +139,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            plugins: Default::default(),
             language: Default::default(),
             profiles: Default::default(),
             sync: true,
@@ -129,6 +150,8 @@ impl Default for Settings {
             startup: Startup::Off,
             startup_owner: None,
             minimize_to_tray: None,
+            single_click_open: false,
+            motion_mode: MotionMode::default(),
             auto_save: [false, true],
             smart_pairs: true,
             sidebar_width: 264.,

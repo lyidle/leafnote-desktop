@@ -71,3 +71,8 @@ SVG 图像不完整	The SVG image is incomplete.	SVG 画像が不完全です。
 替换	Replace	置換
 替换本段	Replace in section	この区間を置換
 全部替换	Replace all	すべて置換
+自动识别	Auto-detect	自動検出
+自动 · {0}	Auto · {0}	自動 · {0}
+纯文本	Plain text	プレーンテキスト
+代码语言	Code language	コードの言語
+没有匹配的语言	No matching languages	一致する言語はありません

@@ -98,6 +98,7 @@ impl Store {
             &Self::portable(cfg.clone(), &self.notes),
             true,
         )?;
+        #[cfg(not(target_os = "linux"))]
         crate::installer::copy_data_owner(&self.root, &target)?;
         let path = self.anchor.join(POINTER);
         if self.root == self.anchor {

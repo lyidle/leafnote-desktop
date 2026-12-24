@@ -127,33 +127,34 @@ impl Room {
             .floor()
             .clamp(12., 14.);
         let inset = ((available - captions * size / 14.) / 6.).floor().min(11.);
-        let mut modes = row()
-            .flex_shrink_0()
-            .gap(px(1.))
-            .rounded(px(9.))
-            .p(px(3.))
-            .bg(rgb(i.bg));
+        let mut modes = segments(("view-mode", default_for.map_or(0, |n| n + 1)), i);
         for (v, text, glyph) in views {
             let on = current == v;
             let id =
                 default_for.map_or_else(|| format!("mode-{v:?}"), |n| format!("initial-{n}-{v:?}"));
-            let mut mode = if inset < 3. {
-                tool(id, glyph, text, i)
+            let mode = if inset < 3. {
+                hit(id, i)
+                    .size(px(30.))
+                    .aria_label(text)
+                    .menu_hint(move |w, cx| component::tooltip::Tooltip::new(text).build(w, cx))
+                    .child(icon(glyph, 16., if on { i.inverse() } else { i.text }))
             } else {
-                pill(id, text, i, on).px(px(inset)).text_size(px(size))
+                segment_label(id, text, i, on)
+                    .px(px(inset))
+                    .text_size(px(size))
             };
-            if on {
-                mode = mode.bg(rgb(i.paper)).shadow_xs();
-            }
-            modes = modes.child(mode.on_click(cx.listener(move |s, _, w, cx| {
-                if let Some(n) = default_for {
-                    s.config(|cfg| cfg.profiles[n].view = v, cx)
-                } else {
-                    s.set_view(v, w, cx)
-                }
-            })));
+            modes = modes.item(
+                on,
+                mode.on_click(cx.listener(move |s, _, w, cx| {
+                    if let Some(n) = default_for {
+                        s.config(|cfg| cfg.profiles[n].view = v, cx)
+                    } else {
+                        s.set_view(v, w, cx)
+                    }
+                })),
+            );
         }
-        modes
+        row().flex_shrink_0().child(modes)
     }
 
     pub(super) fn toolbar(&self, width: f32, i: Ink, cx: &Cx) -> Div {

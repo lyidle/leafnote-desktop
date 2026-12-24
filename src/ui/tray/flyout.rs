@@ -101,6 +101,23 @@ fn anchor(x: i32, y: i32, cx: &App) -> Option<(DisplayId, Point<Pixels>)> {
     Some((id, at))
 }
 
+pub(in crate::ui) fn prompt_display(
+    cx: &App,
+) -> Option<std::rc::Rc<dyn gpui_kit::PlatformDisplay>> {
+    #[cfg(windows)]
+    let (id, _) = {
+        let mut cursor = POINT::default();
+        // SAFETY: the system writes the current screen position into this POINT.
+        if unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut cursor) } == 0 {
+            return None;
+        }
+        anchor(cursor.x, cursor.y, cx)?
+    };
+    #[cfg(target_os = "macos")]
+    let (id, _) = anchor(0, 0, cx)?;
+    cx.displays().into_iter().find(|display| display.id() == id)
+}
+
 fn placement(x: i32, y: i32, need: Size<Pixels>, cx: &App) -> Option<(DisplayId, Bounds<Pixels>)> {
     let (id, at) = anchor(x, y, cx)?;
     let work = cx
@@ -123,11 +140,7 @@ fn options(bounds: Bounds<Pixels>, display_id: Option<DisplayId>) -> WindowOptio
         is_movable: false,
         is_minimizable: false,
         is_resizable: false,
-        window_background: if cfg!(windows) {
-            WindowBackgroundAppearance::Opaque
-        } else {
-            WindowBackgroundAppearance::Transparent
-        },
+        window_background: WindowBackgroundAppearance::Transparent,
         ..Default::default()
     }
 }
@@ -222,6 +235,11 @@ pub(in crate::ui) fn capture(out: std::path::PathBuf, cx: &mut App) -> gpui_kit:
                     w.draw(cx).clear(cx);
                     let frame = w.render_to_image().unwrap();
                     assert!(frame.pixels().any(|pixel| pixel[3] == 255));
+                    for x in [0, frame.width() - 1] {
+                        for y in [0, frame.height() - 1] {
+                            assert_eq!(frame.get_pixel(x, y)[3], 0, "tray corner at {x},{y}");
+                        }
+                    }
                     frame.save(out.join("tray.png")).unwrap();
                     w.remove_window();
                     true

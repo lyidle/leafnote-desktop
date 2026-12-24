@@ -453,6 +453,8 @@ impl Room {
         card = card.child(
             row()
                 .gap(px(8.))
+                .flex_wrap()
+                .justify_end()
                 .child(label(tf("已选择 {0} 篇笔记", &[&selected]), 14., i.sub))
                 .child(grow())
                 .child(

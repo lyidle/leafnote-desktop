@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=LeafNote
+Name[zh_CN]=墨页
+Comment=Markdown editor and sticky notes
+Exec=leafnote %F
+TryExec=leafnote
+Icon=leafnote
+Terminal=false
+StartupWMClass=leafnote
+Categories=Utility;TextEditor;
+MimeType=text/markdown;text/plain;

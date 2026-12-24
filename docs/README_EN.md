@@ -5,11 +5,11 @@
 </p>
 
 <p align="center">
-  A native Markdown editor for Windows and macOS.<br>
+  A native Markdown editor for Windows, macOS and Linux.<br>
   Open any note as a sticky note. Edits appear in both windows as you type.
 </p>
 
-<p align="center"><img src="badges.svg" width="376" alt="Windows · macOS · Rust · GPLv3"></p>
+<p align="center"><img src="badges.svg" width="450" alt="Windows · macOS · Linux · Rust · GPUI · GPLv3"></p>
 
 <p align="center">
   <a href="#languages">Languages</a> ·
@@ -22,6 +22,12 @@
 </p>
 
 ![The LeafNote main window in English, with the notebook sidebar and Markdown editor](en.png)
+
+## Platforms and plugins
+
+The desktop repository includes the Linux package builder and a separate HarmonyOS PC target with ArkUI and a Rust core. See [platform builds](build.md). For Android, iOS and HarmonyOS phones, see [leafnote-mobile](https://github.com/lyidle/leafnote-mobile).
+
+Open the plugin center in Settings to browse, preview and subscribe to note templates. Enable each template in the installed list before use. [Create and submit a template](plugins.md).
 
 ## Languages
 
@@ -47,6 +53,10 @@ Choose **Open folder** to use an existing folder as your notebook. Your files st
 
 In **Live preview**, click a checkbox to complete a task, press **Enter** to continue a list, or double-click `TIP` in a callout to change its type. LeafNote also supports tables, code blocks and nested lists. Rendering is limited for math, flowcharts and arbitrary HTML.
 
+Paste a complete HTML page or other recognizable multiline code on a blank line in **Live preview** to create a fenced block. Use the language selector in its upper-right corner to override automatic detection. One undo removes the paste and its fences. Undoing back to the saved text clears the unsaved indicator.
+
+**Settings → General → Interface animations** applies to the main window and sticky notes. Choose **System**, **On** (default) or **Off**. When you close a note, the save prompt stays in that window. Quitting from the tray or menu bar leaves hidden windows hidden.
+
 Click an image to open the **Gallery** and browse, zoom or rotate images. Remote images are off by default. If you enable **Allow remote images** in **Settings → General**, viewing them sends requests to their hosts.
 
 ## Sticky notes
@@ -57,9 +67,9 @@ Choose **Open current note as a sticky note** to keep a checklist on your deskto
 
 Sticky notes stay on top by default. Click the pin to change this for one note. Drag a note to the left, right or top edge of the screen and move the pointer away to collapse it into a strip. Hover over the strip to expand the note. Drag the note away from the edge to undock it.
 
-Adjust the strip in **Settings → General**. In **Settings → Appearance**, **Link styles** is on by default. It synchronizes colors, text and spacing, callouts and code styles. Turn it off to edit each window style separately. **Copy to sticky note** or **Copy to main window** applies the style once. It leaves notes and opening modes unchanged. Select a preview swatch to fine-tune an individual color. You can also add or remove custom themes under **Code style**.
+Adjust the strip in **Settings → General**. In **Settings → Appearance**, **Link styles** is on by default. It synchronizes colors, text and spacing, callouts and code styles. Turn it off to edit each window style separately. **Copy to sticky note** or **Copy to main window** applies the style once. It leaves notes and opening modes unchanged. Appearance, Callouts and Code style share the System, Light and Dark options. **Sync modes** is on by default, so the main window and sticky notes switch together. In **Code style**, preview changes at the top and adjust block and inline colors below. Cancel keeps your previous colors and mode.
 
-Choose from 17 presets or create a palette from one seed color. Preview both light and dark versions before saving. Use HEX, HSB or RGB to enter the color, then adjust the tone and contrast. Export one palette or the full collection as JSON. LeafNote, Waveleaf and StackPilot can exchange palettes, including adjustments for both light and dark mode.
+Choose from 17 presets or create a palette from one seed color. In Appearance and Code style, click a palette to apply it or use the pencil on the right to edit it. Preview both light and dark versions before saving. Select a swatch to open the color picker. Drag the hue or color control, or enter HEX, HSB or RGB values. The reset button beside the swatches restores automatic colors for the current mode only. Export one palette or the full collection as JSON. LeafNote, Waveleaf and StackPilot can exchange palettes, including adjustments for both light and dark mode.
 
 ![A sticky note in English](en-sticky.png)
 
@@ -94,7 +104,7 @@ Global shortcuts also work in the background. Other commands apply when LeafNote
 
 LeafNote is preparing for its first release. Local builds are in `dist/` alongside `LeafNote-Source.zip` and `SHA256SUMS.txt`. The [build and packaging guide](build.md) is in Chinese.
 
-On Windows, run [`.\scripts\dev.ps1`](../scripts/dev.ps1) at the repository root. The script builds the current source incrementally and opens LeafNote. Add `-Sticky` for a sticky note. Close the development windows before rebuilding. Normal launches keep local settings. Packaging clears `dist/` and `local/dev-data/`, including any notes stored there.
+On Windows, run [`.\scripts\dev.ps1`](../scripts/dev.ps1) at the repository root. Choose `dev` to build and launch LeafNote or `sticky` for a sticky note. Press P to preview an action. Use `windows-qa` or `linux-qa` for isolated checks. Close the development windows before rebuilding. Normal launches keep local settings. Packaging clears `dist/` and `local/dev-data/`, including any notes stored there.
 
 | Platform | Build targets |
 | --- | --- |
@@ -151,4 +161,4 @@ To remove an installed copy, use **Settings → About → Uninstall wizard** or 
 
 LeafNote uses Rust and GPUI for the app, sticky notes, gallery and setup wizard. No WebView or separate database is required. Browse the [source code](../src/) or the [source map](../sourcemap/INDEX.md) (in Chinese).
 
-LeafNote is licensed under [GNU GPL version 3](../LICENSE) (`GPL-3.0-only`). The app and installer use [LXGW WenKai Regular](https://github.com/lxgw/LxgwWenKai) under the [SIL Open Font License](../assets/OFL.txt). Use **Settings → About** to read the GPLv3 and font licenses or export the complete offline notices for the project, fonts, icons and dependencies.
+LeafNote is licensed under [GNU GPL version 3](../LICENSE) (`GPL-3.0-only`). The editor and installer use system fonts. Open **Settings → About** to read or export the offline notices for the project, icons and dependencies.

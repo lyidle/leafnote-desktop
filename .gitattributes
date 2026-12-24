@@ -9,3 +9,8 @@
 *.png binary
 *.ico binary
 *.icns binary
+*.sh text eol=lf
+*.ets text eol=lf
+*.json5 text eol=lf
+/local/** export-ignore
+/.githooks/* text eol=lf

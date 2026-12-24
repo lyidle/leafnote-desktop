@@ -1,7 +1,9 @@
 //! Per-install, per-user login entries. A scheduler change is only made by an
 //! explicit settings or setup action, never by loading preferences.
 use crate::domain::settings::Startup;
-use anyhow::{Result, ensure};
+use anyhow::Result;
+#[cfg(not(target_os = "linux"))]
+use anyhow::ensure;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 pub fn identity(exe: &Path) -> String {
@@ -132,6 +134,16 @@ pub fn normal_priority() {
         SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
     }
 }
+#[cfg(target_os = "linux")]
+pub fn apply(exe: &Path, next: Startup) -> Result<()> {
+    crate::linux::desktop_entry::autostart(
+        exe,
+        &identity(exe),
+        next != Startup::Off,
+        next == Startup::Early,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -3,7 +3,6 @@ use super::{
     presets::{Library, Preset},
 };
 use crate::i18n::tr;
-use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -218,11 +217,14 @@ pub struct Code {
     pub comment: u32,
 }
 impl Code {
-    pub const STYLES: [&str; 4] = ["随明暗", "墨蓝", "森林", "纸白"];
+    pub const STYLES: [&str; 4] = ["默认", "墨蓝", "森林", "纸白"];
     pub fn preset(index: usize, dark: bool) -> Self {
         let [fg, bg, keyword, string, number, comment] = match index {
+            1 if !dark => [0x263858, 0xeef4ff, 0x61439c, 0x13634f, 0x9d411a, 0x556787],
             1 => [0xe1e8fa, 0x1b263b, 0xc5a9ff, 0x8fdfc4, 0xffb38e, 0x94a3bf],
+            2 if !dark => [0x1d473c, 0xedf7f0, 0x864717, 0x226133, 0x215995, 0x4a6a61],
             2 => [0xd3e8db, 0x192e29, 0xf1c798, 0xacf1a3, 0x9ecaf8, 0x8bb5a8],
+            3 if dark => [0xf2e7d8, 0x2b2723, 0xeab1e4, 0x9bd3ab, 0xffb586, 0xb7ab95],
             3 => [0x433c34, 0xf7f4ec, 0x8c4288, 0x266846, 0xb65522, 0x716954],
             _ if dark => [0xdbddef, 0x121520, 0xc4a9ff, 0xa4d8a5, 0xffb088, 0x8d99b3],
             _ => [0x354063, 0xf1f4fb, 0x714cbb, 0x167657, 0xae4817, 0x637292],
@@ -301,6 +303,24 @@ pub struct Syntax {
 }
 
 impl Syntax {
+    /// An empty pair keeps following the window palette. Named presets
+    /// and saved palettes apply both modes together.
+    pub fn preset(index: usize) -> [Self; 2] {
+        if index == 0 {
+            return Default::default();
+        }
+        [false, true].map(|dark| {
+            let code = Code::preset(index, dark);
+            Self {
+                code: Some(code),
+                inline: Some(Paint {
+                    fg: code.keyword,
+                    bg: code.area.bg,
+                }),
+            }
+        })
+    }
+
     pub fn code(&self, i: Ink) -> Code {
         self.code.unwrap_or(i.code)
     }
@@ -333,8 +353,7 @@ pub struct Profile {
     pub view: View,
     pub typography: Typography,
     pub colors: Library,
-    pub syntax: [Syntax; 2],
-    pub code_themes: Vec<CodeTheme>,
+    pub code: super::code_colors::CodeLibrary,
     pub callouts: Vec<Callout>,
 }
 impl Default for Profile {
@@ -344,39 +363,12 @@ impl Default for Profile {
             view: View::Live,
             typography: Typography::default(),
             colors: Library::default(),
-            syntax: Default::default(),
-            code_themes: Vec::new(),
+            code: Default::default(),
             callouts: callouts(),
         }
     }
 }
 impl Profile {
-    pub fn save_code_theme(&mut self, name: &str) -> Result<()> {
-        let name = name.trim();
-        ensure!(
-            CodeTheme::valid_name(name),
-            "{}",
-            tr("请输入 1–32 字的主题名称")
-        );
-        ensure!(
-            !self
-                .code_themes
-                .iter()
-                .any(|t| t.name.eq_ignore_ascii_case(name)),
-            "{}",
-            tr("主题名称已存在")
-        );
-        ensure!(
-            self.code_themes.len() < 100,
-            "{}",
-            tr("最多支持 100 个代码主题")
-        );
-        self.code_themes.push(CodeTheme {
-            name: name.into(),
-            styles: self.syntax.clone(),
-        });
-        Ok(())
-    }
     pub fn add_callout(
         &mut self,
         key: &str,
@@ -411,10 +403,6 @@ impl Profile {
         self.callouts
             .retain(|c| Callout::valid_key(&c.key) && seen.insert(c.key.to_ascii_lowercase()));
         self.callouts.truncate(100);
-        seen.clear();
-        self.code_themes
-            .retain(|t| CodeTheme::valid_name(&t.name) && seen.insert(t.name.to_ascii_lowercase()));
-        self.code_themes.truncate(100);
     }
 }
 
@@ -492,18 +480,21 @@ mod tests {
     #[test]
     fn custom_code_themes_retain_both_variants_and_dont_mutate_the_current_style() {
         let mut p = Profile::default();
-        p.syntax[1].code = Some(Code::preset(1, true));
-        p.syntax[0].inline = Some(Paint {
+        let mut theme = p.code.active();
+        theme.name = "Graphite".into();
+        theme.styles[1].code = Some(Code::preset(1, true));
+        theme.styles[0].inline = Some(Paint {
             fg: 0x000012,
             bg: 0xefeedd,
         });
-        let styles = p.syntax.clone();
-        p.save_code_theme("  Paper ").unwrap();
-        assert!(p.save_code_theme("paper").is_err());
-        assert!(p.save_code_theme("").is_err());
-        p.syntax = Default::default();
-        assert_eq!(p.code_themes.pop().unwrap().styles, styles);
-        assert_ne!(p.syntax, styles);
+        p.code.save("", theme.clone()).unwrap();
+        assert_eq!(p.code.active(), theme);
+        let mut duplicate = theme.clone();
+        duplicate.name = "graphite".into();
+        assert!(p.code.save("", duplicate).is_err());
+        p.code.select(Code::STYLES[0]).unwrap();
+        assert_ne!(p.code.styles(), &theme.styles);
+        assert_eq!(p.code.items().last(), Some(&theme));
     }
     #[test]
     fn linked_and_separate_insets() {

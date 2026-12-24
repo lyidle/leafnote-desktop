@@ -30,7 +30,7 @@ impl From<RECT> for Rect {
     }
 }
 
-pub fn sample(w: &Window) -> Option<Sample> {
+pub fn sample(w: &Window, _: &gpui_kit::App) -> Option<Sample> {
     let h = handle(w)?;
     // The GPUI client excludes DWM's invisible resize margin. Do all hit
     // testing in screen space and include the margin only in the native calls.

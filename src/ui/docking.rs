@@ -107,7 +107,7 @@ impl Room {
                 // A display rearrangement or a Windows move command may move
                 // a clipped window without the pointer ever touching the grip.
                 #[cfg(windows)]
-                if let (Some(anchor), Some(now)) = (s.dock.anchor, dock::sample(w))
+                if let (Some(anchor), Some(now)) = (s.dock.anchor, dock::sample(w, cx))
                     && anchor.frame != now.frame
                 {
                     s.finish_unfold(w, cx);
@@ -165,7 +165,7 @@ impl Room {
         else {
             return;
         };
-        let Some(now) = dock::sample(w) else {
+        let Some(now) = dock::sample(w, cx) else {
             return;
         };
         let Some(next) = free_grip(now, anchor, size, Some(slot), cx) else {
@@ -222,7 +222,7 @@ impl Room {
             self.dock.anchor = None;
             return;
         }
-        let Some(now) = dock::sample(w) else {
+        let Some(now) = dock::sample(w, cx) else {
             return;
         };
         if now.pressed {

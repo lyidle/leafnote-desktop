@@ -8,7 +8,7 @@ import { brotliDecompressSync } from 'node:zlib';
 const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
 const load = file => readFileSync(resolve(root, file), 'utf8').replaceAll('\r\n', '\n');
 const readers = ['README.md', 'docs/README_EN.md', 'docs/README_JA.md'];
-const pages = [...readers, 'AGENTS.md', 'docs/build.md', 'docs/performance.md', 'sourcemap/INDEX.md'];
+const pages = [...readers, 'AGENTS.md', 'docs/build.md', 'docs/performance.md', 'docs/plugins.md', 'sourcemap/INDEX.md'];
 const gpl = load('LICENSE').trim();
 assert(gpl.includes('GNU GENERAL PUBLIC LICENSE') && gpl.includes('Version 3, 29 June 2007'));
 assert(load('Cargo.toml').includes('license = "GPL-3.0-only"'));

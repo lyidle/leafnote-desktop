@@ -60,8 +60,7 @@ fn platform_caption_and_ordered_window_controls(cx: &mut TestAppContext) {
             assert!(divider.right() <= px(width - 102.));
             if !sticky {
                 let line = desk.bounds("sticky-divider");
-                // The prepaint probe measures inside the one-pixel outline.
-                let new = desk.bounds("new-sticky").dilate(px(1.));
+                let new = desk.bounds("new-sticky");
                 assert_eq!(caption.left(), px(10.));
                 assert!(caption.size.width > px(45.));
                 assert_eq!(line.size, size(px(1.), px(16.)));
@@ -72,7 +71,7 @@ fn platform_caption_and_ordered_window_controls(cx: &mut TestAppContext) {
                 desk.click("settings");
                 assert_eq!(desk.bounds("window-caption"), caption);
                 assert_eq!(desk.bounds("sticky-divider"), line);
-                assert_eq!(desk.bounds("new-sticky").dilate(px(1.)), new);
+                assert_eq!(desk.bounds("new-sticky"), new);
                 assert_eq!(desk.bounds("title-language"), lang);
                 assert_eq!(desk.bounds("settings"), settings);
             }
@@ -148,23 +147,31 @@ fn settings_offer_independent_locations_and_rollback_on_cancel(cx: &mut TestAppC
         group,
         &["boot-Off", "boot-Standard", "boot-Early"],
     );
-    assert_eq!(group.size, size(px(230.), px(30.)));
+    let gap = px(1.);
+    let inset = px(3.);
+    assert_eq!(
+        group.size,
+        size(
+            px(50. + 72. + 104.) + gap * 2. + inset * 2.,
+            px(30.) + inset * 2.
+        )
+    );
     desk.window.simulate_resize(size(px(800.), px(544.)));
     desk.draw();
     let narrow = desk.bounds("startup-choices");
     assert_eq!(narrow.size, group.size);
     assert!(narrow.right() < px(800.) && narrow.left() > px(181.));
-    let mut left = narrow.left();
+    let mut left = narrow.left() + inset;
     for (id, width) in [
         ("boot-Off", 50.),
         ("boot-Standard", 72.),
         ("boot-Early", 104.),
     ] {
-        let button = desk.bounds(id).dilate(px(1.));
+        let button = desk.bounds(id);
         assert_eq!(button.left(), left);
-        assert_eq!(button.top(), narrow.top());
+        assert_eq!(button.top(), narrow.top() + inset);
         assert_eq!(button.size, size(px(width), px(30.)));
-        left = button.right() + px(2.);
+        left = button.right() + gap;
     }
     desk.click("prefs-Storage");
     desk.bounds("export-settings");
@@ -354,7 +361,7 @@ fn sticky_actions_match_the_workspace_and_stay_on_one_line(cx: &mut TestAppConte
             ],
         );
         for id in ["sticky-new", "sticky-open"] {
-            assert_eq!(d.bounds(id).dilate(px(1.)).size, size(px(30.), px(30.)));
+            assert_eq!(d.bounds(id).size, size(px(30.), px(30.)));
         }
         assert_eq!(
             d.bounds("mode-Live").size.height,

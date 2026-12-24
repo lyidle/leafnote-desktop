@@ -1,4 +1,5 @@
 pub(crate) mod chrome;
+mod decision;
 mod dialogs;
 mod docking;
 mod editor;
@@ -34,6 +35,7 @@ mod swatch;
 mod tabs;
 #[cfg(test)]
 mod tests;
+#[cfg_attr(target_os = "linux", path = "tray/linux.rs")]
 mod tray;
 mod workspace;
 use crate::{
@@ -71,11 +73,26 @@ type Cx<'a> = Context<'a, Room>;
 pub const NAME: &str = "墨页";
 
 fn validated_field(field: &Entity<InputState>, error: Option<&str>, i: Ink) -> Div {
-    validated_input(popup::field(field), error, "field-error", i)
+    validated_input(
+        crate::i18n::tr("名称"),
+        popup::field(field),
+        error,
+        "field-error",
+        i,
+    )
 }
 
-fn validated_input(input: Input, error: Option<&str>, id: &'static str, i: Ink) -> Div {
-    let marked = row().gap(px(6.)).child(label("*", 15., i.danger()));
+fn validated_input(
+    name: &'static str,
+    input: Input,
+    error: Option<&str>,
+    id: &'static str,
+    i: Ink,
+) -> Div {
+    let marked = row()
+        .gap(px(6.))
+        .child(label("*", 15., i.danger()))
+        .child(label(name, 14., i.text).flex_shrink_0());
     let mut wrap = col().gap(px(4.)).min_w_0().w_full();
     if let Some(note) = error {
         wrap = wrap
@@ -142,6 +159,7 @@ pub fn run(store: Store, cfg: Settings, files: Vec<PathBuf>, sticky: bool, early
     let (tx, rx) = async_channel::bounded(64);
     let urls = tx.clone();
     let reopen = tx.clone();
+    #[cfg(not(target_os = "linux"))]
     let _instance = crate::installer::running::register();
     let app = gpui_kit::application().with_assets(Icons);
     app.on_open_urls(move |list| {
@@ -163,7 +181,8 @@ pub fn run(store: Store, cfg: Settings, files: Vec<PathBuf>, sticky: bool, early
         let _ = reopen.try_send(Event::Open(Request::default()));
     });
     app.run(move |cx| {
-        super::require_startup(font::init(cx));
+        font::init(cx);
+        cfg.motion_mode.apply(cx);
         let book = cx.new(|_| Session::new(store, cfg));
         let closing = book.clone();
         cx.on_app_quit(move |cx| {
@@ -230,6 +249,11 @@ pub(crate) fn activate_on_open() -> bool {
 
 pub(crate) fn window_options() -> WindowOptions {
     let mut opts = TitleBar::window_options();
+    #[cfg(target_os = "linux")]
+    {
+        opts.window_decorations = Some(WindowDecorations::Client);
+        opts.app_id = Some("leafnote".into());
+    }
     opts.focus &= activate_on_open();
     #[cfg(all(feature = "qa", debug_assertions))]
     if std::env::args_os().any(|arg| arg == "--snapshots" || arg == "--snap-setup") {
@@ -328,6 +352,8 @@ fn launch(
     };
     let activate = opts.focus && opts.show;
     let opening = gpui_kit::open_window(opts, cx, move |w, cx| {
+        #[cfg(target_os = "linux")]
+        crate::linux::use_app_title(w, true);
         #[cfg(windows)]
         if !activate_on_open() {
             platform::background_window(w);
@@ -451,9 +477,6 @@ impl Room {
             if let Some(tabs::Closing::Replace(path)) = &mut s.pending_close {
                 manage::relocate(path, old, new);
             }
-            if let Some(Dialog::Unsaved(tabs::Closing::Replace(path))) = &mut s.dialog {
-                manage::relocate(path, old, new);
-            }
             if changed {
                 s.tab_sizes.take();
                 if let Some(k) = s.active {
@@ -471,6 +494,12 @@ impl Room {
             s.purge(&event.0, w, cx);
         })
         .detach();
+        cx.observe_window_activation(w, |_, w, cx| {
+            if w.is_window_active() {
+                motion::sync_system(cx);
+            }
+        })
+        .detach();
         cx.observe_window_appearance(w, |s, w, cx| {
             s.update_theme(w, cx);
             cx.notify()
@@ -480,14 +509,6 @@ impl Room {
         w.on_window_should_close(cx, move |w, cx| {
             weak.update(cx, |s, cx| s.close_requested(w, cx)).is_err()
         });
-        if sticky {
-            cx.subscribe_in(&book, w, |s, _, _: &lifecycle::CloseSticky, w, cx| {
-                if s.dialog.is_none() {
-                    s.close_window(w, cx);
-                }
-            })
-            .detach();
-        }
         let weak = cx.weak_entity();
         let window = w.window_handle().window_id();
         let interceptor = cx.intercept_keystrokes(move |event, w, cx| {
