@@ -1,3 +1,4 @@
+import { createInterface } from 'node:readline/promises'
 import { list, select } from './dev/menu.mjs'
 import { items, title } from './dev/actions.mjs'
 import { root, run, scratch, win } from './dev/run.mjs'
@@ -30,7 +31,11 @@ async function main(args) {
     await action.execute()
 }
 
-main(process.argv.slice(2)).catch(error => {
+main(process.argv.slice(2)).catch(async error => {
     console.error('\n' + error.message)
     process.exitCode = 1
+    if (process.argv.length === 2 && process.stdin.isTTY && process.stdout.isTTY) {
+        const input = createInterface({ input: process.stdin, output: process.stdout })
+        try { await input.question('\n按回车键关闭…') } finally { input.close() }
+    }
 })

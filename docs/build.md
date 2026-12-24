@@ -8,11 +8,12 @@ Windows 下的 `windows-qa`、`windows-release-qa` 和 `check` 在独立的 Win3
 
 独立桌面不启动资源管理器。托盘菜单可以在测试窗口中绘制，系统托盘图标的显示和清理需在有桌面外壳的环境另验。日志可能包含托盘图标清理提示。
 
-在仓库根目录执行 `.\scripts\dev.ps1` 或 `node scripts/dev.mjs`。菜单使用 Node.js 20 及以上，Windows 交互启动和打包建议使用 PowerShell 7.4 及以上。用 ↑ ↓ 或行首快捷键定位，按 Enter 执行，P 预览，Q 或 Esc 退出。没有交互终端时只列命令。
+在仓库根目录执行 `.\scripts\dev.ps1` 或 `node scripts/dev.mjs`。菜单使用 Node.js 20 及以上，在 Windows 中按 1 再按回车启动开发版，日常启动使用系统自带的 Windows PowerShell 5.1。自动验收和打包需要 PowerShell 7.4 及以上。用 ↑ ↓ 或行首快捷键定位，按 Enter 执行，P 预览，Q 或 Esc 退出。交互模式出错会保留提示，按回车关闭。没有交互终端且未指定命令时只列命令。
 
 ```powershell
 .\scripts\dev.ps1 -List
 .\scripts\dev.ps1 -Action dev
+.\scripts\dev.ps1 -Build    # 直接编译并启动，跳过菜单
 .\scripts\dev.ps1 windows-qa -Plan
 node scripts/dev.mjs linux-qa --plan
 node scripts/dev/test.mjs

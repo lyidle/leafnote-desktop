@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { items, title } from './actions.mjs'
 import { keys, render } from './menu.mjs'
-import { root } from './run.mjs'
+import { launchWindowsDev, root } from './run.mjs'
 
 const cli = (...args) => spawnSync(process.execPath, ['scripts/dev.mjs', ...args], {
     cwd: root, encoding: 'utf8', timeout: 15000, windowsHide: true
@@ -25,6 +25,10 @@ for (const item of items) {
     assert(output.stdout.includes(item.title) && output.stdout.includes(item.steps[0]))
 }
 if (process.platform === 'win32') {
+    assert.equal(items[0].id, 'dev')
+    // Exercise the very same shell and -Build arguments as item 1 without opening a window.
+    const plan = launchWindowsDev(['-WhatIf'], { ...process.env, PATH: process.env.SystemRoot + '\\System32' }, 'pipe')
+    assert.match(plan, /cargo build --locked --bin leafnote /)
     assert.match(cli('windows-qa', '--plan').stdout, /独立 Windows 桌面/)
     const probe = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', 'scripts/dev/desktop.ps1', '-Probe'], {
         cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000,

@@ -78,5 +78,10 @@ $start.EnvironmentVariables['LEAFNOTE_DATA'] = $data
 if ($Sticky) { $start.Arguments = '--sticky' }
 if ($PSCmdlet.ShouldProcess("$binary ($data)", "启动墨页 $($start.Arguments)".TrimEnd())) {
     Write-Host "启动墨页  $binary  ($data)"
-    [Diagnostics.Process]::Start($start).Dispose()
+    $process = [Diagnostics.Process]::Start($start)
+    try {
+        if ($process.WaitForExit(2000) -and $process.ExitCode -ne 0) {
+            throw "墨页开发版启动后退出，退出码 $($process.ExitCode)。请检查 $data 下的启动日志。"
+        }
+    } finally { $process.Dispose() }
 }

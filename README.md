@@ -241,11 +241,11 @@ Linux 使用发行版的软件包管理器，或把便携包解压到可写目�
 
 [开发启动](scripts/dev.ps1) · [构建指南](docs/build.md) · [打包入口](scripts/package/all.ps1) · [验包](scripts/package/verify-release.ps1) · [维护规范](AGENTS.md) · [源码地图](sourcemap/INDEX.md)
 
-在项目根目录打开[开发菜单](docs/build.md#开发菜单与隔离验收)。方向键或行首快捷键定位，回车执行，P 预览。需要固定步骤时直接执行命名命令。
+在项目根目录打开[开发菜单](docs/build.md#开发菜单与隔离验收)。Windows 选 **1 · 启动 Windows 开发版** 后按回车，或用 `-Build` 直接启动。菜单支持方向键和行首快捷键，按 P 预览。
 
 ```powershell
 .\scripts\dev.ps1                  # 打开菜单
-.\scripts\dev.ps1 dev              # 增量编译，启动开发版
+.\scripts\dev.ps1 -Build           # 跳过菜单，增量编译并启动开发版
 .\scripts\dev.ps1 windows-qa -Plan # 查看独立界面验收步骤
 node scripts/dev.mjs --list
 ```

@@ -22,10 +22,21 @@ export function environment(names) {
     return env
 }
 
+// Daily builds only require Windows PowerShell 5.1. Resolve the system host
+// directly so a shell opened from Explorer does not need pwsh on PATH.
+export function launchWindowsDev(flags, env, stdio = 'inherit') {
+    const host = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+    return run(host, ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', join(root, 'scripts/dev.ps1'),
+        '-Build', ...flags], { env, stdio })
+}
+
 export function run(command, args, options = {}) {
     const result = spawnSync(command, args, {
         cwd: root, stdio: 'inherit', shell: false, windowsHide: true, encoding: 'utf8', ...options
     })
+    if (result.error?.code === 'ENOENT' && command === 'pwsh') {
+        throw new Error('此命令需要 PowerShell 7.4 及以上版本。请安装后重新打开终端。启动 Windows 开发版可直接选 1。')
+    }
     if (result.error) throw result.error
     if (result.status !== 0) throw new Error(command + ' 运行失败 · ' + (result.signal ?? result.status))
     return result.stdout

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { action, environment, node, root, run, win } from './run.mjs'
+import { action, environment, launchWindowsDev, node, root, run, win } from './run.mjs'
 import { windowsQA, windowsReleaseQA } from './windows.mjs'
 
 export const title = '墨页 · 桌面端'
@@ -13,11 +13,7 @@ function launch(mode) {
     const isolated = mode === 'sandbox'
     if (isolated) env[data] = join(root, 'local/sandbox')
     else env[data] ||= join(root, 'local/dev-data')
-    if (win) {
-        const args = ['-NoProfile', '-File', 'scripts/dev.ps1', '-Build']
-        if (mode === 'sticky') args.push('-Sticky')
-        return run('pwsh', args, { env })
-    }
+    if (win) return launchWindowsDev(mode === 'sticky' ? ['-Sticky'] : [], env)
     const args = ['run', '--locked', '--bin', app, '--']
     if (mode === 'sticky') args.push('--sticky')
     run('cargo', args, { env })
@@ -40,7 +36,7 @@ function signature(op) {
 }
 
 export const items = [
-    action('开发', 'dev', '启动开发版', '沿用开发数据，默认位于 local/dev-data。',
+    action('开发', 'dev', win ? '启动 Windows 开发版' : '启动开发版', '沿用开发数据，默认位于 local/dev-data。',
         ['增量编译 leafnote', '用本次编译的可执行文件启动'], () => launch('dev')),
     action('开发', 'sandbox', '启动数据沙盒', '在当前桌面打开窗口，测试数据固定保存在 local/sandbox。',
         ['忽略外部 ' + data, '编译并启动沙盒'], () => launch('sandbox')),
