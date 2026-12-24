@@ -1,6 +1,6 @@
 import { list, select } from './dev/menu.mjs'
 import { items, title } from './dev/actions.mjs'
-import { root } from './dev/run.mjs'
+import { root, run, scratch, win } from './dev/run.mjs'
 
 async function main(args) {
     process.chdir(root)
@@ -12,10 +12,20 @@ async function main(args) {
     if (!picked) return
     if (!picked.action) throw new Error('没有这个命令。请用 --list 查看。')
     const { action } = picked
-    console.log('\n' + title + '  /  ' + action.title + '\n' + action.detail + '\n')
+    const desktop = win && ['check', 'windows-qa', 'windows-release-qa'].includes(action.id)
+    if (!desktop || !process.env.NATIVE_QA_DESKTOP) console.log('\n' + title + '  /  ' + action.title + '\n' + action.detail + '\n')
     if (picked.plan || args.includes('--plan')) {
+        if (desktop) console.log('  独立 Windows 桌面 · 隔离不可用时停止')
         console.log(action.steps.map((line, i) => '  ' + (i + 1) + '. ' + line).join('\n'))
         return
+    }
+    const runner = ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', 'scripts/dev/desktop.ps1']
+    if (desktop) {
+        if (!process.env.NATIVE_QA_DESKTOP) {
+            return run('pwsh', [...runner, '-Action', action.id, '-Folder', scratch()])
+        }
+        // An environment variable alone never grants permission to run on the input desktop.
+        run('pwsh', [...runner, '-Probe'])
     }
     await action.execute()
 }

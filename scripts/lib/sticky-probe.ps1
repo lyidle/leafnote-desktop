@@ -26,7 +26,6 @@ public static class LeafNoteEdgeProbe {
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Box box);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Box box);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref Pt p);
-    [DllImport("user32.dll")] static extern bool GetCursorPos(out Pt p);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr h,uint flags);
     [DllImport("user32.dll")] static extern bool GetMonitorInfoW(IntPtr m,ref Monitor monitor);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int ht,uint flags);
@@ -36,7 +35,11 @@ public static class LeafNoteEdgeProbe {
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr rgn);
     [DllImport("gdi32.dll")] static extern bool PtInRegion(IntPtr rgn,int x,int y);
     [DllImport("gdi32.dll")] static extern int GetRgnBox(IntPtr rgn,out Box b);
-    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Pt p);
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleBitmap(IntPtr dc,int width,int height);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc,IntPtr obj);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
     [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
     [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
     [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc,int x,int y);
@@ -67,19 +70,34 @@ public static class LeafNoteEdgeProbe {
     static void Pause(Process app,int ms) {
         Require(!app.WaitForExit(ms),"Unexpected exit");
     }
-    // Only sample visible test-owned pixels. With DirectComposition the
-    // composed result, not the window DC, contains the painted surface.
-    static uint Pixel(IntPtr h,int pid,int x,int y) {
+    // Render one frame from the verified test window. This also works when
+    // the desktop is inactive. Never inspect the screen or global cursor.
+    static uint[] Pixels(IntPtr h,int pid,int x,int y,int dx,int dy) {
         Check(h,pid);
-        Pt q=new Pt{X=x,Y=y};
-        Require(ClientToScreen(h,ref q) && WindowFromPoint(q)==h,"Test window is covered");
-        IntPtr dc=GetDC(IntPtr.Zero);
-        Require(dc!=IntPtr.Zero,"Window DC unavailable");
+        Box client=Client(h);
+        Require(x>=dx && y>=dy && x+dx<client.W && y+dy<client.H,"Outside test window");
+        IntPtr source=GetDC(h), dc=IntPtr.Zero, bitmap=IntPtr.Zero, saved=IntPtr.Zero;
+        Require(source!=IntPtr.Zero,"Window DC unavailable");
         try {
-            uint pixel=GetPixel(dc,q.X,q.Y);
-            Require(WindowFromPoint(q)==h && pixel!=0xffffffff,"Test pixel became unavailable");
-            return (pixel&0xff)<<16 | (pixel&0xff00) | (pixel>>16&0xff);
-        } finally { ReleaseDC(IntPtr.Zero,dc); }
+            dc=CreateCompatibleDC(source);
+            bitmap=CreateCompatibleBitmap(source,client.W,client.H);
+            Require(dc!=IntPtr.Zero && bitmap!=IntPtr.Zero,"Cannot allocate frame");
+            saved=SelectObject(dc,bitmap);
+            Require(saved!=IntPtr.Zero && PrintWindow(h,dc,3),"Cannot render test window");
+            Check(h,pid);
+            var samples=new uint[3];
+            for (int i=-1;i<=1;i++) {
+                uint pixel=GetPixel(dc,x+i*dx,y+i*dy);
+                Require(pixel!=0xffffffff,"Test pixel unavailable");
+                samples[1+i]=(pixel&0xff)<<16 | (pixel&0xff00) | (pixel>>16&0xff);
+            }
+            return samples;
+        } finally {
+            if(saved!=IntPtr.Zero) SelectObject(dc,saved);
+            if(bitmap!=IntPtr.Zero) DeleteObject(bitmap);
+            if(dc!=IntPtr.Zero) DeleteDC(dc);
+            ReleaseDC(h,source);
+        }
     }
     static uint Handle(uint paper,uint sub) {
         uint result=0;
@@ -91,7 +109,8 @@ public static class LeafNoteEdgeProbe {
     }
     static string Color(IntPtr h,int pid,Box r,bool horizontal,uint? paper=null,uint? sub=null) {
         int x=r.L+r.W/2,y=r.T+r.H/2,dx=horizontal?r.W/4:0,dy=horizontal?0:r.H/4;
-        uint first=Pixel(h,pid,x-dx,y-dy), middle=Pixel(h,pid,x,y), last=Pixel(h,pid,x+dx,y+dy);
+        uint[] colors=Pixels(h,pid,x,y,dx,dy);
+        uint first=colors[0], middle=colors[1], last=colors[2];
         string actual="#"+first.ToString("X6")+" / #"+middle.ToString("X6");
         Require(first==last,"Inconsistent background "+actual+" and "+last.ToString("X6"));
         Require(paper.HasValue ? first==paper.Value : first==0xffffff || first==0x1d202a,
@@ -185,15 +204,16 @@ public static class LeafNoteEdgeProbe {
         try {
             PrepareFolded(app,sticky);
             CheckGripSize(app,sticky,68,14);
-            Tap(app,main,1090,16);
+            // StandardLayout uses a 1216 x 782 logical client area.
+            Tap(app,main,1084,16);
             Pause(app,420);
-            Tap(app,main,1072,487);
+            Tap(app,main,1062,644);
             CheckGripSize(app,sticky,69,14);
-            Tap(app,main,1072,551);
+            Tap(app,main,1062,708);
             CheckGripSize(app,sticky,69,15);
-            Tap(app,main,1039,607);
+            Tap(app,main,1011,566);
             CheckGripSize(app,sticky,68,14);
-            Tap(app,main,1072,407);
+            Tap(app,main,1060,566);
             Pause(app,390);
             Require(!Folded(app,sticky),"Disabled auto-hide should restore the window");
         } finally { if (prev!=IntPtr.Zero) SetThreadDpiAwarenessContext(prev); }
@@ -202,11 +222,9 @@ public static class LeafNoteEdgeProbe {
         Monitor m=new Monitor{Size=Marshal.SizeOf<Monitor>()};
         Require(GetMonitorInfoW(MonitorFromWindow(h,2),ref m),"Missing work area");
         Box work=m.Work, client=Client(h);
-        Pt p;
-        if(!GetCursorPos(out p)) p = new Pt { X=work.R, Y=work.B };
         int width=Math.Min(client.W,work.W/2-30);
         int height=Math.Min(client.H,work.H-80);
-        int x=p.X<work.L+work.W/2?work.R-width-4:work.L+4;
+        int x=work.L+4;
         Move(h,app.Id,x,work.T+(work.H-height)/2,width,height);
         return work;
     }
@@ -219,10 +237,8 @@ public static class LeafNoteEdgeProbe {
             while(!Folded(app,h) && t.ElapsedMilliseconds<4500) Pause(app,50);
             if(!Folded(app,h)) {
                 Box client=Client(h);
-                string pointer=!GetCursorPos(out Pt p) ? "unavailable" :
-                    p.X>=client.L && p.X<client.R && p.Y>=client.T && p.Y<client.B ? "inside" : "outside";
                 throw new Exception("Did not fold for measurement after "+t.ElapsedMilliseconds+
-                    " ms, client "+client+", work "+work+", pointer "+pointer);
+                    " ms, client "+client+", work "+work);
             }
             Pause(app,700);
         } finally {
@@ -257,7 +273,7 @@ public static class LeafNoteEdgeProbe {
         }
     }
     // Inspect the synthetic SVG at the center of the test document, using
-    // the same visible-owner check as the grip. Restore by hovering and
+    // the same window-owner check as the grip. Restore by hovering and
     // moving this window back into the work area, leaving the cursor alone.
     public static void Picture(Process app,IntPtr h,bool restore,uint expected) {
         Check(h,app.Id);
@@ -278,8 +294,8 @@ public static class LeafNoteEdgeProbe {
             Require(!Folded(app,h),"Image note should be open");
             Box view=Client(h);
             int x=view.W/2,y=view.H/2;
-            for (int k=-2;k<=2;k+=2) {
-                Require(Pixel(h,app.Id,x,y+k)==expected,"Unexpected image color");
+            foreach(uint pixel in Pixels(h,app.Id,x,y,0,2)) {
+                Require(pixel==expected,"Unexpected image color #"+pixel.ToString("X6"));
             }
         } finally {
             if (prev!=IntPtr.Zero) SetThreadDpiAwarenessContext(prev);
@@ -367,13 +383,8 @@ public static class LeafNoteEdgeProbe {
             string previous=null;
             foreach (var edge in new[]{"Left","Top","Right","Bottom"}) {
                 bool top=edge=="Top", side=edge=="Left"||edge=="Right";
-                Pt p;
-                Require(GetCursorPos(out p),"Cursor unavailable");
-                int x=side?(edge=="Left"?work.L+6:work.R-width-6):
-                    (p.X<work.L+work.W/2?work.R-width-28:work.L+28);
-                int y=side?(p.Y<work.T+work.H/2?work.B-height-28:work.T+28):
-                    (top?work.T+6:work.B-height);
-                Require(p.X<x-10 || p.X>x+width+10 || p.Y<y-10 || p.Y>y+height+10,"Pointer inside test area");
+                int x=side?(edge=="Left"?work.L+6:work.R-width-6):work.L+28;
+                int y=side?work.T+28:(top?work.T+6:work.B-height);
                 Move(h,pid,x,y,width,height);
                 Stopwatch timer=Stopwatch.StartNew();
                 int closing=0,opening=0,last=width+height;
@@ -422,7 +433,16 @@ public static class LeafNoteEdgeProbe {
                 }
                 timer.Restart();
                 last=length+depth;
-                while(GetWindowRgn(h,shape)>1 && timer.ElapsedMilliseconds<2200) {
+                // Windows may report no region during a transition between two clips.
+                // Require consecutive samples instead of racing an immediate second read.
+                int expanded=0;
+                while(timer.ElapsedMilliseconds<2200) {
+                    if (GetWindowRgn(h,shape)<=1) {
+                        if (++expanded==2) break;
+                        Pause(app,12);
+                        continue;
+                    }
+                    expanded=0;
                     Require(GetRgnBox(shape,out Box sample)>1,"Missing unfold sample");
                     int span=sample.W+sample.H;
                     // During SetWindowRgn(NULL) Windows can briefly return the
@@ -436,7 +456,7 @@ public static class LeafNoteEdgeProbe {
                     Pause(app,12);
                 }
                 Console.WriteLine(edge+" intermediate frames "+closing+" closing, "+opening+" opening");
-                Require(GetWindowRgn(h,shape)<=1,edge+" did not restore");
+                Require(expanded==2,edge+" did not restore within "+timer.ElapsedMilliseconds+"ms, final clip span "+last);
                 Require(Client(h).Equals(client),"Lost original geometry");
                 Move(h,pid,work.L+(work.W-width)/2,work.T+(work.H-height)/2,width,height);
                 Pause(app,850);

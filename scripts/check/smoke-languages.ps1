@@ -3,6 +3,12 @@
 [CmdletBinding()]
 param([ValidateSet('x64','x86','arm64')][string]$Arch='x64')
 $ErrorActionPreference='Stop'
+if (!$env:NATIVE_QA_DESKTOP) {
+    . "$PSScriptRoot/../dev/direct.ps1"
+    Start-DirectCheck $PSCommandPath $PSBoundParameters
+    return
+}
+& "$PSScriptRoot/../dev/desktop.ps1" -Probe
 . "$PSScriptRoot/../lib/windows-tools.ps1"
 . "$PSScriptRoot/../lib/window.ps1"
 if (!(Test-LeafNoteWindowsHost $Arch)) { throw "Test $Arch on matching hardware" }

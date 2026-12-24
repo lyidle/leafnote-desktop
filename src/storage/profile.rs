@@ -216,6 +216,25 @@ mod tests {
     use super::*;
     use crate::storage::{Store, index::Sort, normal_path};
 
+    /// The Windows checks consume the exact preference row written by this build.
+    #[test]
+    fn native_profile_fixture() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join(database::NAME);
+        save(&file, &Settings::default(), true)?;
+        let stored = load(&file)?.unwrap();
+        assert!(stored.sync && stored.sync_mode && stored.auto_hide);
+        if std::env::var_os("LEAFNOTE_PRINT_TEST_PREFS").is_some() {
+            let db = database::open(&file)?.unwrap();
+            let text: String =
+                db.query_row("SELECT options FROM preferences WHERE id=1", [], |r| {
+                    r.get(0)
+                })?;
+            println!("TEST_PREFS={text}");
+        }
+        Ok(())
+    }
+
     #[test]
     fn database_roundtrip_keeps_distinct_libraries_and_portable_paths() -> Result<()> {
         let dir = tempfile::tempdir()?;

@@ -24,6 +24,15 @@ for (const item of items) {
     assert.equal(output.status, 0, output.stderr)
     assert(output.stdout.includes(item.title) && output.stdout.includes(item.steps[0]))
 }
+if (process.platform === 'win32') {
+    assert.match(cli('windows-qa', '--plan').stdout, /独立 Windows 桌面/)
+    const probe = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', 'scripts/dev/desktop.ps1', '-Probe'], {
+        cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000,
+        env: { ...process.env, NATIVE_QA_DESKTOP: 'NativeQA_' + '0'.repeat(32) }
+    })
+    assert.equal(probe.status, 1, probe.stderr)
+    assert.match(probe.stderr, /QA desktop unavailable/)
+}
 assert.equal(cli('unknown-action').status, 1)
 assert.equal(cli('check', 'check').status, 1)
 

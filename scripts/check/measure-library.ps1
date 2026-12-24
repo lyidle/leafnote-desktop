@@ -10,6 +10,12 @@ param(
     [string]$Baseline
 )
 $ErrorActionPreference = 'Stop'
+if (!$env:NATIVE_QA_DESKTOP) {
+    . "$PSScriptRoot/../dev/direct.ps1"
+    Start-DirectCheck $PSCommandPath $PSBoundParameters
+    return
+}
+& "$PSScriptRoot/../dev/desktop.ps1" -Probe
 . "$PSScriptRoot/../lib/window.ps1"
 . "$PSScriptRoot/../lib/windows-tools.ps1"
 if (!$IsWindows -or !(Test-LeafNoteWindowsHost $Arch)) { throw "Cannot run $Arch on this host" }

@@ -4,6 +4,10 @@
 
 ## 开发菜单与隔离验收
 
+Windows 下的 `windows-qa`、`windows-release-qa` 和 `check` 在独立的 Win32 桌面中执行。每次创建新桌面，校验成功才启动任务，退出后回收本次进程和桌面。不会切换当前输入桌面。需要 PowerShell 7.4+ 和创建桌面的权限，隔离失败时停止。日志写入 `target/qa/check-*/desktop.log`，截图位置见日志。直接运行 `scripts/check/` 下的 Windows 验收脚本也使用独立桌面。手动启动的 `dev` 和 `sandbox` 会在当前桌面显示窗口，后者只隔离数据。
+
+独立桌面不启动资源管理器。托盘菜单可以在测试窗口中绘制，系统托盘图标的显示和清理需在有桌面外壳的环境另验。日志可能包含托盘图标清理提示。
+
 在仓库根目录执行 `.\scripts\dev.ps1` 或 `node scripts/dev.mjs`。菜单使用 Node.js 20 及以上，Windows 交互启动和打包建议使用 PowerShell 7.4 及以上。用 ↑ ↓ 或行首快捷键定位，按 Enter 执行，P 预览，Q 或 Esc 退出。没有交互终端时只列命令。
 
 ```powershell
@@ -17,10 +21,11 @@ node scripts/dev/test.mjs
 | 命令 | 数据与行为 |
 | --- | --- |
 | `dev` | 增量编译，使用 `LEAFNOTE_DATA` 或 `local/dev-data/`。 |
-| `sandbox` | 单独启动，固定使用 `local/sandbox/`，保留复现现场。 |
+| `sandbox` | 当前桌面开窗，固定使用 `local/sandbox/`，保留复现现场。 |
 | `sticky` | 使用开发目录打开便签，等同于直接参数 `-Sticky`。 |
 | `check` | 检查资源和地图，运行格式检查、工作区测试与 Clippy。 |
 | `windows-qa` | 每轮新建 `target/qa/check-…/`。使用 qa 功能编译，检查安装向导和主界面，保留 PNG 截图。 |
+| `windows-release-qa` | 使用本机可信的完整 `dist/` 和对应构建目录，先核对源码与文件摘要，再隔离运行。检查安装包完整性、三种语言、便签编辑与贴边收放，安装向导在实际安装前退出。 x64 主机同时检查 x86。测试数据库由 Rust 单元测试生成当前选项，需要 Rust 工具链和含 node:sqlite 的 Node.js。 |
 | `linux-build` | 在 Linux 上用本机架构生成 DEB 和便携包。 |
 | `linux-qa` | 在 Linux 上比较两个包的可执行文件，再启动独立的 X11 会话，检查菜单文件、窗口操作，保存截图和进程采样。 |
 | `linux-verify` / `linux-sign` | 用公开指纹校验发布文件，或用发布者的本地私钥签名并复验。 |

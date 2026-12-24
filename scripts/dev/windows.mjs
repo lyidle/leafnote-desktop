@@ -22,3 +22,17 @@ export function windowsQA(env) {
     if (count === 0) throw new Error('未生成验收截图，请检查图形会话和编译目标。')
     console.log('已保存', count, '张截图 ·', dir)
 }
+
+export function windowsReleaseQA(env) {
+    if (!win) throw new Error('请在 Windows 和可信任的完整发行目录中运行。')
+    const targets = process.arch === 'x64' ? ['x64', 'x86'] : [process.arch === 'ia32' ? 'x86' : process.arch]
+    run('pwsh', ['-NoProfile', '-File', 'scripts/package/verify-release.ps1', '-CheckManifest'], { env })
+    for (const arch of targets) {
+        for (const [name, ...options] of [
+            ['smoke-windows', '-CheckInstaller', '-CheckSticky'],
+            ['smoke-interactions'], ['smoke-languages'], ['smoke-setup']
+        ]) {
+            run('pwsh', ['-NoProfile', '-File', 'scripts/check/' + name + '.ps1', '-Arch', arch, ...options], { env })
+        }
+    }
+}

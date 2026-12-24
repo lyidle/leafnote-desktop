@@ -6,6 +6,12 @@ param(
     [ValidatePattern('^leafnote(?:-[a-z0-9-]+)?\.exe$')][string]$Binary='leafnote.exe'
 )
 $ErrorActionPreference='Stop'
+if (!$env:NATIVE_QA_DESKTOP) {
+    . "$PSScriptRoot/../dev/direct.ps1"
+    Start-DirectCheck $PSCommandPath $PSBoundParameters
+    return
+}
+& "$PSScriptRoot/../dev/desktop.ps1" -Probe
 if (!$IsWindows) { throw 'Windows process counters required' }
 . "$PSScriptRoot/../lib/window.ps1"
 . "$PSScriptRoot/../lib/window-metrics.ps1"

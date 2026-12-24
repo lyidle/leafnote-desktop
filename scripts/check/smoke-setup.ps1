@@ -3,6 +3,12 @@
 [CmdletBinding()]
 param([ValidateSet('x64','x86','arm64')][string]$Arch='x64',[switch]$Snapshot)
 $ErrorActionPreference='Stop'
+if (!$env:NATIVE_QA_DESKTOP) {
+    . "$PSScriptRoot/../dev/direct.ps1"
+    Start-DirectCheck $PSCommandPath $PSBoundParameters
+    return
+}
+& "$PSScriptRoot/../dev/desktop.ps1" -Probe
 . "$PSScriptRoot/../lib/windows-tools.ps1"
 . "$PSScriptRoot/../lib/window.ps1"
 . "$PSScriptRoot/../lib/sticky-probe.ps1"
@@ -55,11 +61,11 @@ function Assert-LeafNoteSetupCaption {
 function Get-LeafNoteWizardChoice {
     Read-LeafNoteWizard
     # Count the blue area inside each checkbox, excluding text and edges.
-    $bits=foreach ($x in 58,125,238,331,405) {
+    $bits=foreach ($x in 58,125,242,339,415) {
         $fill=0
         foreach ($dx in -5..5) {
             foreach ($dy in -5..5) {
-                $pixel=$frame.GetPixel([int](($x+$dx)*$scale),[int]((302+$dy)*$scale))
+                $pixel=$frame.GetPixel([int](($x+$dx)*$scale),[int]((305+$dy)*$scale))
                 if (($pixel.B-$pixel.R) -gt 40) { $fill++ }
             }
         }
@@ -140,15 +146,15 @@ try {
             [LeafNoteEdgeProbe]::Tap($app,$handle,310,168)
             Assert-LeafNoteStartupChoice $choice
         }
-        [LeafNoteEdgeProbe]::Tap($app,$handle,58,302)
+        [LeafNoteEdgeProbe]::Tap($app,$handle,58,305)
         Assert-LeafNoteWizard '10000'
         [LeafNoteEdgeProbe]::Tap($app,$handle,585,264)
         Assert-LeafNoteWizard '11110'
-        [LeafNoteEdgeProbe]::Tap($app,$handle,405,302)
+        [LeafNoteEdgeProbe]::Tap($app,$handle,415,305)
         Assert-LeafNoteWizard '11111'
         [LeafNoteEdgeProbe]::Tap($app,$handle,585,264)
         Assert-LeafNoteWizard '00001'
-        [LeafNoteEdgeProbe]::Tap($app,$handle,405,302)
+        [LeafNoteEdgeProbe]::Tap($app,$handle,415,305)
         Assert-LeafNoteWizard '00000'
         if ($Snapshot) {
             $out=Join-Path $base ("setup-$Arch-"+[guid]::NewGuid().ToString('N')+'.png')

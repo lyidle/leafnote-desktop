@@ -12,7 +12,7 @@
 
 ## 开发预览与打包
 
-- 在仓库根目录运行 [`.\scripts\dev.ps1`](scripts/dev.ps1)。无参数打开开发菜单，选择 `dev` 编译并启动日常开发版。选择 `sandbox` 启动独立沙盒，`windows-qa` 和 `linux-qa` 运行隔离验收。详见[命令和目录](docs/build.md#开发菜单与隔离验收)。打包完成后，用这个入口复查启动，并用 `-Sticky` 检查便签。
+- 在仓库根目录运行 [`.\scripts\dev.ps1`](scripts/dev.ps1)。无参数打开开发菜单，选择 `dev` 编译并启动日常开发版。手动 `dev` 和 `sandbox` 在当前桌面开窗，沙盒仅隔离数据。Windows 自动验收用 `windows-qa` 和 `windows-release-qa`，在独立桌面执行，隔离失败即停止。Linux 用 `linux-qa` 在虚拟显示器中验收。详见[命令和目录](docs/build.md#开发菜单与隔离验收)。打包完成后，用这个入口复查启动，并用 `-Sticky` 检查便签。
 - `scripts/package/` 下的 `all.ps1`、`windows.ps1` 和 `macos.ps1` 每批打包前清空本仓的 `dist/` 和 `local/dev-data/`，目录内的测试笔记和设置一并清除。多架构用 `all.ps1` 一次构建，成品直接放在 `dist/`。仅归档源码或验包不清理。遇到占用或链接应停止，不跟随配置指向的外部目录，不动安装实例。
 
 ## 代码入口

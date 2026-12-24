@@ -9,6 +9,12 @@ param(
     [ValidateSet('x64','arm64','x86')][string]$Arch = 'x64'
 )
 $ErrorActionPreference = 'Stop'
+if (!$env:NATIVE_QA_DESKTOP) {
+    . "$PSScriptRoot/../dev/direct.ps1"
+    Start-DirectCheck $PSCommandPath $PSBoundParameters
+    return
+}
+& "$PSScriptRoot/../dev/desktop.ps1" -Probe
 . "$PSScriptRoot/../lib/window.ps1"
 . "$PSScriptRoot/../lib/windows-tools.ps1"
 if ($PackageOnly) {
@@ -187,7 +193,7 @@ try {
         [void]$app.WaitForExit(700)
         [LeafNoteEdgeProbe]::Together($app,$sticky[0],$other[0])
         $cfg = node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" read "$dir/leafnote.db" | ConvertFrom-Json
-        if (!$cfg.sync_mode -or $cfg.sync -or !$cfg.auto_hide -or $cfg.profiles.Count -ne 2 -or
+        if (!$cfg.sync_mode -or !$cfg.sync -or !$cfg.auto_hide -or $cfg.profiles.Count -ne 2 -or
             $cfg.profiles[0].mode -ne $cfg.profiles[1].mode -or $cfg.profiles[0].mode -notin 'Light','Dark') {
             throw 'The saved mode and sticky preferences do not match the windows'
         }
@@ -204,10 +210,14 @@ try {
 } finally {
     foreach ($proc in $list) {
         if ($proc.HasExited -or $proc.Path -ne $exe) { continue }
-        foreach ($h in [LeafNoteWindowProbe]::Owned($proc.Id)) {
-            if ([LeafNoteWindowProbe]::Class($h) -in @('Zed::Window','#32770')) { [void][LeafNoteWindowProbe]::Close($h,$proc.Id) }
-        }
-        if (!$proc.WaitForExit(11000)) { Write-Warning "Could not close PID $($proc.Id)" }
+        # A sticky may finish closing on a later turn than its owner. Recheck only this isolated copy.
+        $end = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            foreach ($h in [LeafNoteWindowProbe]::Owned($proc.Id)) {
+                if ([LeafNoteWindowProbe]::Class($h) -in @('Zed::Window','#32770')) { [void][LeafNoteWindowProbe]::Close($h,$proc.Id) }
+            }
+        } until ($proc.WaitForExit(950) -or $end.ElapsedMilliseconds -ge 11000 -or $proc.Path -ne $exe)
+        if (!$proc.HasExited) { throw "Could not close test process $($proc.Id)" }
     }
 }
 if ($app.ExitCode -ne 0) { throw "Unexpected shutdown $($app.ExitCode)" }
@@ -221,6 +231,8 @@ if ($CheckSticky) {
     [void][IO.Directory]::CreateDirectory($profile)
     $settings = Join-Path $profile 'leafnote.db'
     $pref = node --disable-warning=ExperimentalWarning "$PSScriptRoot/../lib/fixture.mjs" read "$dir/leafnote.db" | ConvertFrom-Json -AsHashtable
+    # The custom sticky palette below deliberately opts out of palette linking.
+    $pref.sync = $false
     $pref.profiles[0].mode = 'Dark'
     $pref.profiles[1].mode = 'Dark'
     $accent = 0x73D7AC

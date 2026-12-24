@@ -6,6 +6,12 @@ param(
     [ValidateRange(1,9)][int]$Trials = 5
 )
 $ErrorActionPreference = 'Stop'
+if (!$env:NATIVE_QA_DESKTOP) {
+    . "$PSScriptRoot/../dev/direct.ps1"
+    Start-DirectCheck $PSCommandPath $PSBoundParameters
+    return
+}
+& "$PSScriptRoot/../dev/desktop.ps1" -Probe
 . "$PSScriptRoot/../lib/windows-tools.ps1"
 $root = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").ProviderPath
 $target = Join-Path $root 'target'

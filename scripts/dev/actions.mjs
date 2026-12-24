@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { action, environment, node, root, run, win } from './run.mjs'
-import { windowsQA } from './windows.mjs'
+import { windowsQA, windowsReleaseQA } from './windows.mjs'
 
 export const title = '墨页 · 桌面端'
 const app = 'leafnote'
@@ -42,13 +42,15 @@ function signature(op) {
 export const items = [
     action('开发', 'dev', '启动开发版', '沿用开发数据，默认位于 local/dev-data。',
         ['增量编译 leafnote', '用本次编译的可执行文件启动'], () => launch('dev')),
-    action('开发', 'sandbox', '启动独立沙盒', '固定使用 local/sandbox，可保留复现现场。',
+    action('开发', 'sandbox', '启动数据沙盒', '在当前桌面打开窗口，测试数据固定保存在 local/sandbox。',
         ['忽略外部 ' + data, '编译并启动沙盒'], () => launch('sandbox')),
     action('开发', 'sticky', '打开开发版便签', '沿用开发版数据。', ['增量编译', 'leafnote --sticky'], () => launch('sticky')),
     action('验收', 'check', '检查与测试', '检查项目文件、格式、工作区测试与 Clippy。',
         ['核对源码地图和项目资源', 'cargo fmt --all --check', 'cargo test --locked --workspace --all-features', 'cargo clippy … -D warnings'], check),
-    action('验收', 'windows-qa', 'Windows 界面验收', '新建 target/qa 目录，检查原生窗口并保留截图。',
+    action('验收', 'windows-qa', 'Windows 界面验收', '在独立桌面检查原生窗口，将截图保存在 target/qa。',
         ['编译 qa 功能', '--snap-setup', '--snapshots'], () => windowsQA(config())),
+    action('验收', 'windows-release-qa', 'Windows 发行包验收', '在独立桌面运行。检查安装包完整性和便签读写，安装向导在实际安装前退出。',
+        ['核对本地完整发行包和源码清单', '检查窗口转发、便签编辑、贴边、三种语言和安装向导选项'], () => windowsReleaseQA(config())),
     action('验收', 'linux-qa', 'Linux 窗口验收', '本机 Linux · 核对包内文件，在虚拟 X11 桌面运行。',
         ['比较 .deb 与便携版，检查依赖、菜单文件', 'Xvfb + Openbox 验证启动、最大化、恢复与最小化', '保存截图与空闲进程数据'],
         () => run(node, ['scripts/dev/linux.mjs'], { env: config() })),

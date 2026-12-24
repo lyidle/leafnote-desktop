@@ -14,6 +14,12 @@ param(
     [ValidateRange(1,32)][int]$ImageCount = 6
 )
 $ErrorActionPreference = 'Stop'
+if (!$env:NATIVE_QA_DESKTOP) {
+    . "$PSScriptRoot/../dev/direct.ps1"
+    Start-DirectCheck $PSCommandPath $PSBoundParameters
+    return
+}
+& "$PSScriptRoot/../dev/desktop.ps1" -Probe
 if (!$IsWindows) { throw 'Requires Windows' }
 if ($IncludeFolded -and 'folded' -notin $Cases) { $Cases += 'folded' }
 if ('folded' -in $Cases -or 'pictures' -in $Cases) {
