@@ -181,7 +181,7 @@ pub fn run(store: Store, cfg: Settings, files: Vec<PathBuf>, sticky: bool, early
         let _ = reopen.try_send(Event::Open(Request::default()));
     });
     app.run(move |cx| {
-        font::init(cx);
+        font::init(cx, cfg.typeface);
         cfg.motion_mode.apply(cx);
         let book = cx.new(|_| Session::new(store, cfg));
         let closing = book.clone();

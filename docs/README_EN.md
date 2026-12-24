@@ -161,4 +161,4 @@ To remove an installed copy, use **Settings → About → Uninstall wizard** or 
 
 LeafNote uses Rust and GPUI for the app, sticky notes, gallery and setup wizard. No WebView or separate database is required. Browse the [source code](../src/) or the [source map](../sourcemap/INDEX.md) (in Chinese).
 
-LeafNote is licensed under [GNU GPL version 3](../LICENSE) (`GPL-3.0-only`). The editor and installer use system fonts. Open **Settings → About** to read or export the offline notices for the project, icons and dependencies.
+LeafNote is licensed under [GNU GPL version 3](../LICENSE) (`GPL-3.0-only`). The editor, sticky notes and installer default to LXGW WenKai. Use **Settings → General → Interface font** to select Mochi Mono. Both complete Regular faces are available offline. Open **Settings → About** to read or export the offline notices for the project, icons and dependencies.

@@ -255,7 +255,7 @@ pub(crate) fn startup_choices(
             mode == selected,
             segment_label(format!("{prefix}-{mode:?}"), name, i, mode == selected)
                 .w(px(width))
-                .px(px(1.))
+                .px(px(7.))
                 .text_size(px(13.))
                 .on_click(move |_, w, cx| choose(mode, w, cx)),
         );

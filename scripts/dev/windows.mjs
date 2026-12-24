@@ -28,6 +28,7 @@ export function windowsReleaseQA(env) {
     const targets = process.arch === 'x64' ? ['x64', 'x86'] : [process.arch === 'ia32' ? 'x86' : process.arch]
     run('pwsh', ['-NoProfile', '-File', 'scripts/package/verify-release.ps1', '-CheckManifest'], { env })
     for (const arch of targets) {
+        run('pwsh', ['-NoProfile', '-File', 'scripts/check/captions.ps1', '-Arch', arch], { env })
         for (const [name, ...options] of [
             ['smoke-windows', '-CheckInstaller', '-CheckSticky'],
             ['smoke-interactions'], ['smoke-languages'], ['smoke-setup']

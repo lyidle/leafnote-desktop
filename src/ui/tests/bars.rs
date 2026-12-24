@@ -147,8 +147,8 @@ fn settings_offer_independent_locations_and_rollback_on_cancel(cx: &mut TestAppC
         group,
         &["boot-Off", "boot-Standard", "boot-Early"],
     );
-    let gap = px(1.);
-    let inset = px(3.);
+    let gap = px(2.);
+    let inset = px(5.);
     assert_eq!(
         group.size,
         size(

@@ -145,3 +145,6 @@ GNU GPL 第 3 版 · GPL-3.0-only	GNU GPL version 3 · GPL-3.0-only	GNU GPL バ�
 Linux 按文件类型关联。取消时恢复先前的默认应用。	Linux groups files by MIME type. Clear a selection to restore its previous application.	Linux では MIME タイプ単位で関連付けます。解除すると以前のアプリに戻ります。
 文件关联已更新	File associations updated	ファイルの関連付けを更新しました
 支持提前启动的桌面会优先启动应用，其他桌面按常规方式启动。	Desktops that support early startup launch the app sooner. Other desktops start it normally.	早期起動に対応したデスクトップでは優先的に、それ以外では通常どおり起動します。
+界面字体	Interface font	画面のフォント
+霞鹜文楷	LXGW WenKai	LXGW WenKai
+主窗口和便签共用此字体。	Used by the main window and sticky notes.	メインウィンドウと付箋で共通のフォントです。

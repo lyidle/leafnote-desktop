@@ -28,7 +28,6 @@ pub struct Plan {
     pub ink: Ink,
     pub fg: u32,
     pub code: Code,
-    pub monospace: bool,
     pub inline_colors: Paint,
     pub block_bg: Option<u32>,
     pub(super) bands: Vec<Band>,
@@ -92,10 +91,6 @@ impl Plan {
             ink: i,
             fg: i.text,
             code: syntax.code(i),
-            monospace: matches!(
-                r.kind,
-                Kind::Code(_) | Kind::OpenFence(_) | Kind::CloseFence
-            ),
             inline_colors: syntax.inline(i),
             block_bg: None,
             bands: Vec::new(),

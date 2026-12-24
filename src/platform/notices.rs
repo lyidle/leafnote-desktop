@@ -40,7 +40,9 @@ mod tests {
             include_str!("../../LICENSE").replace("\r\n", "\n").trim()
         );
         let notices = super::unpack().unwrap();
-        assert!(!notices.contains("LXGW"));
+        assert!(notices.contains("LXGW WenKai"));
+        assert!(notices.contains("Mochi Mono"));
+        assert!(notices.contains("SIL OPEN FONT LICENSE"));
         for key in [
             "gpui-kit 1.0.0",
             "Lucide Icons",

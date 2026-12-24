@@ -115,7 +115,7 @@ pub fn show(remove: bool) -> Result<()> {
     let opened = std::rc::Rc::new(std::cell::Cell::new(false));
     let ready = opened.clone();
     gpui_kit::application().with_assets(Icons).run(move |cx| {
-        font::init(cx);
+        font::init(cx, Default::default());
         let title = language::title();
         let size = size(px(714.), px(539.));
         let opts = WindowOptions {
@@ -232,13 +232,14 @@ pub fn show(remove: bool) -> Result<()> {
                                     )
                                 })
                                 .unwrap();
-                            } else if let Some(x) = match name {
-                                "integration" => Some(300.),
-                                "setup-normal" => Some(523.),
-                                "setup-priority" => Some(613.),
+                            } else if name == "integration" {
+                                cx.update(|w, cx| ui::qa::tap(w, cx, 300., 171.)).unwrap();
+                            } else if let Some(id) = match name {
+                                "setup-normal" => Some("setup-Standard"),
+                                "setup-priority" => Some("setup-Early"),
                                 _ => None,
                             } {
-                                cx.update(|w, cx| ui::qa::tap(w, cx, x, 171.)).unwrap();
+                                cx.update(|w, cx| ui::qa::tap_control(id, w, cx)).unwrap();
                             }
                             if matches!(
                                 name,
@@ -943,7 +944,7 @@ impl Render for Wizard {
                 linear_color_stop(rgb(i.tint()), 0.),
                 linear_color_stop(rgb(i.bg), 0.78),
             ))
-            .font_family(font::FAMILY)
+            .font_family(font::family(cx))
             .text_color(rgb(i.text))
             .text_size(px(15.))
             .child(bar)

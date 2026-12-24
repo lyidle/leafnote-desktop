@@ -1,7 +1,7 @@
 # Keep direct smoke/measurement calls on the same isolated path as the menu.
 # Pass only data through the short-lived child environment, never a command line.
 function Get-CheckScript([string]$Name) {
-    if ($Name -cnotmatch '^(?:measure-(?:hidden|library|operations|windows)|smoke(?:-interactions|-languages|-setup|-windows)?|portable)\.ps1$') {
+    if ($Name -cnotmatch '^(?:measure-(?:hidden|library|operations|windows)|smoke(?:-interactions|-languages|-setup|-windows)?|portable|captions)\.ps1$') {
         throw 'Unknown Windows check.'
     }
     $item = Get-Item -LiteralPath "$PSScriptRoot/../check/$Name"

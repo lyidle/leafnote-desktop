@@ -14,3 +14,8 @@
 *.json5 text eol=lf
 /local/** export-ignore
 /.githooks/* text eol=lf
+*.otf binary
+*.ttf binary
+
+# Preserve the upstream license, including the space on line 22.
+assets/OFL-LXGW.txt whitespace=-blank-at-eol

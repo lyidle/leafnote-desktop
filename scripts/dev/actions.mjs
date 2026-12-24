@@ -20,6 +20,7 @@ function launch(mode) {
 }
 
 function check() {
+    run(node, ['scripts/package/fonts.mjs'])
     for (const cmd of ['locales', 'plugins', 'docs']) run(node, ['scripts/check/' + cmd + '.mjs'])
     run(node, ['sourcemap/map.mjs', 'check'])
     run('cargo', ['fmt', '--all', '--check'])

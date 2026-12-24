@@ -57,3 +57,11 @@ adbkey.pub
 private.asc
 password.txt
 recovery.txt
+
+# Generated from the verified full fonts before assembling the HAP.
+/harmony/entry/src/main/resources/rawfile/LXGWWenKai-Regular.br
+/harmony/entry/src/main/resources/rawfile/MochiMono-Regular.br
+/harmony/entry/src/main/resources/rawfile/Brotli-LICENSE.txt
+/harmony/entry/src/main/resources/rawfile/OFL-LXGW.txt
+/harmony/entry/src/main/resources/rawfile/OFL.txt
+/harmony/.native-deps/

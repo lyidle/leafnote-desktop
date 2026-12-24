@@ -7,3 +7,4 @@ pub mod shortcuts;
 
 pub mod plugins;
 pub(crate) mod tones;
+pub(crate) mod typeface;

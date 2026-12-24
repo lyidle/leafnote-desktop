@@ -7,6 +7,7 @@ import { Notebook, Note, NOTE_LIMIT } from '../notes/Notebook'
 @Entry
 @Component
 struct Index {
+  @StorageProp('uiFont') uiFont: string = ''
   private context = this.getUIContext().getHostContext() as common.UIAbilityContext
   private library = new Notebook(this.context.filesDir)
   private rows = new Rows<Note>()
@@ -100,13 +101,13 @@ struct Index {
   card(row: Note) {
     Row({ space: 8 }) {
       Column({ space: 8 }) {
-        Text((row.pinned ? '置顶 · ' : '') + row.title)
+        Text((row.pinned ? '置顶 · ' : '') + row.title).fontFamily(this.uiFont)
           .fontColor($r('app.color.ink')).fontWeight(FontWeight.Medium).fontSize(17)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(row.excerpt || (this.trash ? '点按恢复' : '空白笔记'))
+        Text(row.excerpt || (this.trash ? '点按恢复' : '空白笔记')).fontFamily(this.uiFont)
           .maxLines(this.cards ? 3 : 1).fontSize(14).fontColor($r('app.color.sub'))
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(new Date(row.modified).toLocaleDateString()).fontColor($r('app.color.sub')).fontSize(12)
+        Text(new Date(row.modified).toLocaleDateString()).fontFamily(this.uiFont).fontColor($r('app.color.sub')).fontSize(12)
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       Button('···').fontSize(16).width(42).height(42).backgroundColor(Color.Transparent)
         .fontColor($r('app.color.sub')).accessibilityText('更多操作').bindMenu(this.actions(row))
@@ -131,7 +132,8 @@ struct Index {
         } })
       }.width('100%')
       Row({ space: 12 }) {
-        Search({ value: this.query, placeholder: '搜索标题和摘要' }).layoutWeight(1).height(44)
+        Search({ value: this.query, placeholder: '搜索标题和摘要' })
+          .textFont({ family: this.uiFont }).placeholderFont({ family: this.uiFont }).layoutWeight(1).height(44)
           .onChange((query: string) => {
             this.query = query
             clearTimeout(this.pending)
@@ -141,7 +143,7 @@ struct Index {
           Segmented({ names: ['列表', '卡片'], selected: this.cards ? 1 : 0, change: (index: number) => {
             this.getUIContext().animateTo({ duration: 185 }, () => this.cards = index === 1)
           } })
-        }.width(112)
+        }.width(120)
       }.width('100%')
       if (this.count === 0) {
         EmptyState({ title: this.query ? '没有搜索结果' : this.trash ? '回收站为空' : '写下第一篇笔记',

@@ -303,7 +303,7 @@ impl Render for Room {
             .relative()
             .overflow_hidden()
             .bg(rgb(i.paper))
-            .font_family(font::FAMILY)
+            .font_family(font::family(cx))
             .text_size(px(15.))
             .text_color(rgb(i.text))
             .track_focus(&self.focus)

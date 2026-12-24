@@ -340,6 +340,33 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
             }
             if name == "general" {
                 use crate::domain::settings::MotionMode;
+                use crate::ui::font::{Typeface, family};
+                cx.update(|w, cx| {
+                    assert_eq!(family(cx), "LXGW WenKai");
+                    let before = cx.text_system().resolve_font(&gpui_kit::font(family(cx)));
+                    tap_control("interface-mochi-mono", w, cx);
+                    w.draw(cx).clear(cx);
+                    assert_eq!(family(cx), "Mochi Mono");
+                    assert_ne!(
+                        before,
+                        cx.text_system().resolve_font(&gpui_kit::font(family(cx)))
+                    );
+                    w.render_to_image()
+                        .unwrap()
+                        .save(dest().join("font-mochi.png"))
+                        .unwrap();
+                })
+                .unwrap();
+                this.update(cx, |s, cx| {
+                    assert_eq!(s.book.read(cx).config.typeface, Typeface::MochiMono);
+                })
+                .unwrap();
+                cx.update(|w, cx| {
+                    tap_control("interface-wen-kai", w, cx);
+                    w.draw(cx).clear(cx);
+                    assert_eq!(family(cx), "LXGW WenKai");
+                })
+                .unwrap();
                 for (id, mode) in [
                     ("motion-off", MotionMode::Off),
                     ("motion-system", MotionMode::System),

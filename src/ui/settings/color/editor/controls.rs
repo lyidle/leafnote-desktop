@@ -49,7 +49,7 @@ impl Draft {
                 format == value,
                 option(format!("fmt-{n}"), value.name(), "", i, format == value)
                     .h(px(32.))
-                    .px(px(3.))
+                    .px(px(if compact { 5. } else { 8. }))
                     .on_click(cx.listener(move |s, _, w, cx| {
                         if let Some(d) = s.draft_mut()
                             && d.format() != value
@@ -129,7 +129,7 @@ impl Draft {
                     i,
                     self.tune.tone as usize == n,
                 )
-                .px(px(3.))
+                .px(px(if compact { 5. } else { 8. }))
                 .on_click(cx.listener(move |s, _, w, cx| {
                     if let Some(d) = s.draft_mut()
                         && d.tune.tone != n as u8

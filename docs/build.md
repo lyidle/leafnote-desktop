@@ -37,6 +37,14 @@ node scripts/dev/test.mjs
 
 Linux 界面检查另需 Xvfb、xauth、Openbox、dbus-run-session、xdotool、xprop、ImageMagick、Vulkan 驱动与中文字体。用 `linux-build` 生成的包可直接验收，也可将 `LINUX_DIST` 指到本次的包目录。窗口测试在虚拟显示器内发送输入。WSLg、托盘和系统媒体会话需要单独验证。
 
+## 完整字体与窗口验收
+
+[霞鹜文楷](https://github.com/lxgw/LxgwWenKai/releases/tag/v1.530)与 [Mochi Mono](https://github.com/Euphrosina/mochi-mono) 两个 Regular 原文件合计 33.13 MiB。桌面程序内置约 11.26 MiB 的无损压缩数据。文楷按字形数据的类型重新排列字节，读入时还原原始顺序。Mochi Mono 直接压缩。两者都保留字形、布局表和元数据。每个进程按需注册字体，多窗口复用已加载的字库。切换后两套可能同时驻留至应用退出。
+
+运行 `node scripts/package/fonts.mjs` 可离线验证两个原文件的 SHA-256。复现压缩资源时，将原始的 `LXGWWenKai-Regular.ttf`、`MochiMono-Regular.otf` 放进同一目录，执行 `node scripts/package/fonts.mjs --pack <目录>`。更换字体版本需要同步核对布局、长度和摘要。
+
+`windows-release-qa` 在独立桌面运行 [窗口按钮检查](../scripts/check/captions.ps1)，分别发送客户区和非客户区点击。检查最大化、还原、最小化、关闭确认和 Esc 取消。Linux 在独立 X11 会话中检查同一组窗口动作。macOS 使用系统原生窗口按钮。
+
 ## Linux 签名与校验
 
 校验入口使用仓库中的[发布公钥](../scripts/signing/linux.asc)和[固定指纹](../scripts/signing/linux.fingerprint)。保留文件名、相对路径、同名 `.asc` 签名及产品的 `SHA256SUMS.txt` 清单。 发布指纹为 `E15B 1CFE 5B1D 15F9 8772 8D66 6F1F F164 8B69 6B36`。
@@ -116,7 +124,7 @@ node sourcemap/map.mjs check
 | `arm64` | `aarch64-pc-windows-msvc` | Windows on ARM |
 | `x86` | `i686-pc-windows-msvc` | 32 位 Windows 10 |
 
-Windows 打包启用 `packed-setup`。组装后的完整程序在 `target/<Rust 目标>/package/`。请从 `dist/` 取安装程序和便携 ZIP，编译目录里的中间文件尚未组装。安装向导与主程序使用系统字体，便携 ZIP 仅包含程序和数据目录标记。
+Windows 打包启用 `packed-setup`。组装后的完整程序在 `target/<Rust 目标>/package/`。请从 `dist/` 取安装程序和便携 ZIP，编译目录里的中间文件尚未组装。安装向导与主程序共用内置字库，便携 ZIP 仅包含程序和数据目录标记。
 
 **升级验证**　欢迎页先检查默认目录和系统登记，自选路径也要验证安装记录和程序文件。写入前取得安装锁并完整复查，检测超时则不写入。同版本、降级、多份安装、架构不符时均不能覆盖。向导只会在用户确认后关闭已核对路径和启动身份的进程。升级程序先在同卷暂存并校验，切换时保留原文件，提交失败会尝试恢复。测试使用隔离目录，检查更新成功、取消、替换冲突、提交失败和另一份同名程序仍在运行的情况。
 
@@ -223,6 +231,8 @@ node scripts/package/linux.mjs
 验收时分别检查主窗口最小化、最大化、还原、边缘缩放和托盘。托盘依赖桌面环境提供 StatusNotifierItem 支持。便签贴边、置顶和收起使用 X11 窗口管理接口。全局热键和窗口定位需分别在 X11 与实际 Wayland 合成器验证。不要从 X11 的结果推断 Wayland 权限。
 
 ## 鸿蒙电脑
+
+首次构建还需 `curl` 与 `tar`。[准备脚本](../harmony/prepare-brotli.mjs)下载固定版本的 [Brotli 1.2.0](https://github.com/google/brotli/releases/tag/v1.2.0)，核对 SHA-256 后只编译解码器。离线构建可将 `BROTLI_ARCHIVE` 指向同一份 `v1.2.0` 源码压缩包的绝对路径。HAP 里只存压缩字库。选择字体时，工作线程从资源流还原整份文件，再注册到当前进程并检查实际字形来源。
 
 [ArkUI 页面](../harmony/entry/src/main/ets/pages/Index.ets)调用独立的 [Rust 核心](../harmony/core/src/lib.rs)。入口包含笔记列表、Markdown 编辑与预览、任务清单及文件导入导出。与桌面共享[插件清单](../plugins/catalog.tsv)及[校验代码](../src/domain/plugins/registry.rs)。GPUI 窗口与桌面系统集成不进入该 HAP。
 

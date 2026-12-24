@@ -80,6 +80,8 @@ for(const [key,p] of [...deps].sort(([a],[b])=>a<b?-1:a>b?1:0)){
 }
 const heading=['LeafNote · GPL-3.0-only  [1]','','第三方组件与许可','Rust / Windows x64, ARM64 & x86 + macOS arm64 & x86_64 + Linux arm64 & x86_64','根据锁定的正常依赖汇总，可能包含仅用于构建的宏或被链接器移除的模块。',''];
 const output=[...heading,...groups,'','Lucide Icons',readFileSync(join(root,'assets/LICENSE-LUCIDE'),'utf8').trim(),
+  '', 'LXGW WenKai Regular 1.530 · SIL OFL 1.1',readFileSync(join(root,'assets/OFL-LXGW.txt'),'utf8').trim(),
+  '', 'Mochi Mono Regular 1.000 · SIL OFL 1.1',readFileSync(join(root,'assets/OFL-Mochi.txt'),'utf8').trim(),
   ...[...texts].flatMap(([txt,n])=>['','['+n+']',txt]),''].join('\n').replace(/\r\n/g,'\n');
 assert(!/[A-Za-z]:[\\/]Users[\\/]|registry[\\/]src[\\/]index\.crates/.test(output));
 console.log('components',groups.length,'license texts',texts.size,'bytes',Buffer.byteLength(output),'no root license file',missing.length);

@@ -111,6 +111,8 @@ pub struct Settings {
     /// None until the main window is closed or the user sets a preference.
     pub minimize_to_tray: Option<bool>,
     pub single_click_open: bool,
+    #[serde(default)]
+    pub typeface: super::typeface::Typeface,
     pub motion_mode: MotionMode,
     /// Main window and sticky note. Independent of theme and layout linking.
     pub auto_save: [bool; 2],
@@ -151,6 +153,7 @@ impl Default for Settings {
             startup_owner: None,
             minimize_to_tray: None,
             single_click_open: false,
+            typeface: Default::default(),
             motion_mode: MotionMode::default(),
             auto_save: [false, true],
             smart_pairs: true,

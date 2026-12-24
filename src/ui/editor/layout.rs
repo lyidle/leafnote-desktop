@@ -189,13 +189,9 @@ pub struct Layout {
 fn rect(x: f32, y: f32, wd: f32, h: f32) -> Bounds<Pixels> {
     Bounds::new(point(px(x), px(y)), size(px(wd.max(0.)), px(h.max(0.))))
 }
-fn flags(piece: &Piece, plan: &Plan) -> TextRun {
+fn flags(piece: &Piece, plan: &Plan, family: &'static str) -> TextRun {
     let f = &piece.face;
-    let mut face = gpui_kit::font(if plan.monospace || matches!(f.token, Token::Inline) {
-        crate::ui::font::MONO
-    } else {
-        crate::ui::font::FAMILY
-    });
+    let mut face = gpui_kit::font(family);
     if f.bold || plan.bold {
         face.weight = FontWeight::BOLD;
     }
@@ -229,7 +225,7 @@ fn flags(piece: &Piece, plan: &Plan) -> TextRun {
 }
 
 impl Layout {
-    fn new(p: &Plan, width: Pixels, w: &mut Window) -> Self {
+    fn new(p: &Plan, width: Pixels, w: &mut Window, family: &'static str) -> Self {
         let width = f32::from(width).max(1.);
         let [top, right, bottom, left] = p.insets;
         let mut left = plan::horizontal(left, width);
@@ -284,7 +280,7 @@ impl Layout {
                 let line = w.text_system().shape_line(
                     piece.text.clone().into(),
                     px(p.size),
-                    &[flags(piece, p)],
+                    &[flags(piece, p, family)],
                     None,
                 );
                 let direct = piece.text.len() == piece.range.len();
@@ -414,7 +410,7 @@ impl Layout {
                     &[TextRun {
                         len: "✓".len(),
                         color: rgb(p.ink.inverse()).into(),
-                        font: gpui_kit::font(crate::ui::font::FAMILY),
+                        font: gpui_kit::font(family),
                         background_color: None,
                         underline: None,
                         strikethrough: None,
@@ -608,7 +604,7 @@ impl Element for LineElement {
         let plan = self.plan.clone();
         let mut style = Style::default();
         style.size.width = relative(1.).into();
-        let id = w.request_measured_layout(style, move |known, available, w, _| {
+        let id = w.request_measured_layout(style, move |known, available, w, cx| {
             let width = known.width.unwrap_or_else(|| match available.width {
                 AvailableSpace::Definite(n) => n,
                 _ => w.viewport_size().width,
@@ -619,7 +615,7 @@ impl Element for LineElement {
             {
                 return size(width, l.height);
             }
-            let layout = Rc::new(Layout::new(&plan, width, w));
+            let layout = Rc::new(Layout::new(&plan, width, w, crate::ui::font::family(cx)));
             let measured = size(width, layout.height);
             *cache = Some((width, layout));
             measured
@@ -633,14 +629,19 @@ impl Element for LineElement {
         bounds: Bounds<Pixels>,
         s: &mut Self::RequestLayoutState,
         w: &mut Window,
-        _: &mut App,
+        cx: &mut App,
     ) -> Self::PrepaintState {
         let layout = if let Some((old, l)) = s.borrow().as_ref()
             && (*old - bounds.size.width).abs() < px(1.)
         {
             l.clone()
         } else {
-            Rc::new(Layout::new(&self.plan, bounds.size.width, w))
+            Rc::new(Layout::new(
+                &self.plan,
+                bounds.size.width,
+                w,
+                crate::ui::font::family(cx),
+            ))
         };
         self.map.borrow_mut().insert(
             self.index,

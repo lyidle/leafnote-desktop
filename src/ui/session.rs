@@ -112,8 +112,12 @@ impl Session {
         }
     }
     pub fn update_config(&mut self, edit: impl FnOnce(&mut Settings), cx: &mut Context<Self>) {
+        let face = self.config.typeface;
         let motion = self.config.motion_mode;
         edit(&mut self.config);
+        if face != self.config.typeface {
+            super::font::activate(cx, self.config.typeface);
+        }
         if motion != self.config.motion_mode {
             self.config.motion_mode.apply(cx);
         }
@@ -144,6 +148,7 @@ impl Session {
         }
         let changed_mode = self.config.index_mode != next.index_mode;
         next.motion_mode.apply(cx);
+        super::font::activate(cx, next.typeface);
         self.config = next;
         if changed_mode {
             self.apply_index_mode(cx);

@@ -39,8 +39,8 @@ $trees = [ordered]@{
     plugins = '^plugins/catalog\.tsv$'
     locales = '^locales/[a-z_]+\.tsv$'
     src = '^src/(?:[a-z0-9_]+/)*[a-z0-9_]+\.(?:rs|ps1|sql)$'
-    scripts = '^scripts/(?:(?:(?:lib|package|check|dev)/)?[a-z0-9-]+\.(?:mjs|ps1|psm1|rs|json|desktop)|dev/desktop\.cs|signing/(?:linux\.asc|linux\.fingerprint|gpg\.mjs|(?:backup|vault|archive)\.ps1))$'
-    assets = '^assets/(?:THIRD-PARTY\.txt\.br|LICENSE-LUCIDE|notices/[\w.-]+\.txt)$'
+    scripts = '^scripts/(?:(?:(?:lib|package|check|dev)/)?[a-z0-9-]+\.(?:mjs|ps1|psm1|rs|json|desktop)|dev/(?:desktop|captions)\.cs|signing/(?:linux\.asc|linux\.fingerprint|gpg\.mjs|(?:backup|vault|archive)\.ps1))$'
+    assets = '^assets/(?:LXGWWenKai-Regular\.packed\.br|MochiMono-Regular\.otf\.br|OFL-(?:LXGW|Mochi)\.txt|THIRD-PARTY\.txt\.br|LICENSE-LUCIDE|notices/[\w.-]+\.txt)$'
 }
 Assert-LeafNoteLocalItem (Join-Path $root 'sourcemap') $true
 Assert-LeafNoteLocalItem (Join-Path $root '.githooks') $true
@@ -69,6 +69,7 @@ $files = @($files | Sort-Object -Culture en-US)
 foreach ($name in 'LICENSE','AGENTS.md','README.md','sourcemap/INDEX.md','scripts/dev.ps1',
         'scripts/dev.mjs','scripts/dev/actions.mjs','scripts/dev/linux.mjs','scripts/dev/menu.mjs','scripts/dev/run.mjs','scripts/dev/test.mjs','scripts/dev/windows.mjs',
         'scripts/dev/desktop.ps1','scripts/dev/desktop.cs','scripts/dev/direct.ps1',
+        'scripts/dev/captions.cs','scripts/check/captions.ps1',
         'sourcemap/map.mjs',
         'scripts/lib/reset-package.ps1','scripts/package/all.ps1','scripts/package/windows.ps1','scripts/package/macos.ps1',
         'scripts/package/verify-native.mjs','scripts/package/verify-release.ps1','scripts/package/bundle-source.ps1',
@@ -80,6 +81,8 @@ foreach ($name in 'LICENSE','AGENTS.md','README.md','sourcemap/INDEX.md','script
         'docs/cover.svg','docs/cover-en.svg','docs/cover-ja.svg','docs/performance.md',
         'docs/setup-folders.png','docs/setup-startup.png','docs/theme.png','docs/plugins.png',
         'src/ui/chrome.rs','src/storage/location.rs',
+        'assets/LXGWWenKai-Regular.packed.br','assets/MochiMono-Regular.otf.br','assets/OFL-LXGW.txt','assets/OFL-Mochi.txt',
+        'scripts/lib/font-pack.mjs','scripts/package/fonts.mjs',
         'assets/THIRD-PARTY.txt.br','assets/LICENSE-LUCIDE','src/platform/notices.rs',
         'src/domain/color.rs','src/ui/settings/color/library.rs','src/ui/settings/color/editor.rs',
         'src/ui/settings/color/editor/controls.rs','locales/appearance.tsv',

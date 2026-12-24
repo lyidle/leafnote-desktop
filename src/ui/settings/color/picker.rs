@@ -44,7 +44,7 @@ impl Picker {
         col()
             .gap(px(10.))
             .w_full()
-            .font_family(font::FAMILY)
+            .font_family(font::family(cx))
             .child(self.pointer.spectrum(self.color, None, i, cx))
             .child(self.inputs(i, cx))
             .on_scroll(|_, _, cx| cx.stop_propagation())

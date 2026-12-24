@@ -58,14 +58,17 @@ function Assert-LeafNoteSetupCaption {
     }
     "Verified setup caption, left icon and name, only three system controls"
 }
+# Checkbox centers for the five extensions in the bundled typeface.
+$formatCenters = @(58,125,238,331,405)
+$formatY = 310
 function Get-LeafNoteWizardChoice {
     Read-LeafNoteWizard
     # Count the blue area inside each checkbox, excluding text and edges.
-    $bits=foreach ($x in 58,125,242,339,415) {
+    $bits=foreach ($x in $formatCenters) {
         $fill=0
         foreach ($dx in -5..5) {
             foreach ($dy in -5..5) {
-                $pixel=$frame.GetPixel([int](($x+$dx)*$scale),[int]((305+$dy)*$scale))
+                $pixel=$frame.GetPixel([int](($x+$dx)*$scale),[int](($formatY+$dy)*$scale))
                 if (($pixel.B-$pixel.R) -gt 40) { $fill++ }
             }
         }
@@ -73,15 +76,15 @@ function Get-LeafNoteWizardChoice {
     }
     $bits -join ''
 }
-$startupCenters = @(460,523,613)
+$startupCenters = @(456,520,611)
 function Assert-LeafNoteStartupChoice([int]$Expected) {
     Read-LeafNoteWizard
-    $tint=$first.GetPixel([int]($startupCenters[0]*$scale),[int](161*$scale)).ToArgb()
+    $tint=$first.GetPixel([int]($startupCenters[0]*$scale),[int](163*$scale)).ToArgb()
     $active=@(for ($index=0; $index -lt $startupCenters.Count; $index++) {
         # Sample the fill above the captions, clear of the rounded ends.
         $hits=0
         foreach ($dx in -12..12) {
-            $dot=$frame.GetPixel([int](($startupCenters[$index]+$dx)*$scale),[int](161*$scale)).ToArgb()
+            $dot=$frame.GetPixel([int](($startupCenters[$index]+$dx)*$scale),[int](163*$scale)).ToArgb()
             if ($tint -eq $dot) { $hits++ }
         }
         if ($hits -gt 16) { $index }
@@ -142,19 +145,19 @@ try {
         Assert-LeafNoteStartupChoice 0
         foreach ($choice in 1,2,0) {
             $x=$startupCenters[$choice]
-            [LeafNoteEdgeProbe]::Tap($app,$handle,$x,171)
+            [LeafNoteEdgeProbe]::Tap($app,$handle,$x,173)
             [LeafNoteEdgeProbe]::Tap($app,$handle,310,168)
             Assert-LeafNoteStartupChoice $choice
         }
-        [LeafNoteEdgeProbe]::Tap($app,$handle,58,305)
+        [LeafNoteEdgeProbe]::Tap($app,$handle,$formatCenters[0],$formatY)
         Assert-LeafNoteWizard '10000'
-        [LeafNoteEdgeProbe]::Tap($app,$handle,585,264)
+        [LeafNoteEdgeProbe]::Tap($app,$handle,585,268)
         Assert-LeafNoteWizard '11110'
-        [LeafNoteEdgeProbe]::Tap($app,$handle,415,305)
+        [LeafNoteEdgeProbe]::Tap($app,$handle,$formatCenters[-1],$formatY)
         Assert-LeafNoteWizard '11111'
-        [LeafNoteEdgeProbe]::Tap($app,$handle,585,264)
+        [LeafNoteEdgeProbe]::Tap($app,$handle,585,268)
         Assert-LeafNoteWizard '00001'
-        [LeafNoteEdgeProbe]::Tap($app,$handle,415,305)
+        [LeafNoteEdgeProbe]::Tap($app,$handle,$formatCenters[-1],$formatY)
         Assert-LeafNoteWizard '00000'
         if ($Snapshot) {
             $out=Join-Path $base ("setup-$Arch-"+[guid]::NewGuid().ToString('N')+'.png')

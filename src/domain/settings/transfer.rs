@@ -89,6 +89,7 @@ pub enum Payload {
         grip: GripSize,
         minimize_to_tray: Option<bool>,
         single_click_open: bool,
+        typeface: crate::domain::typeface::Typeface,
         motion_mode: MotionMode,
         smart_pairs: bool,
         allow_remote: bool,
@@ -146,6 +147,7 @@ impl Payload {
                 grip: c.grip,
                 minimize_to_tray: c.minimize_to_tray,
                 single_click_open: c.single_click_open,
+                typeface: c.typeface,
                 motion_mode: c.motion_mode,
                 smart_pairs: c.smart_pairs,
                 allow_remote: c.allow_remote,
@@ -269,6 +271,7 @@ impl Payload {
                 grip,
                 minimize_to_tray,
                 single_click_open,
+                typeface,
                 motion_mode,
                 smart_pairs,
                 allow_remote,
@@ -285,6 +288,7 @@ impl Payload {
                 next.grip = grip;
                 next.minimize_to_tray = minimize_to_tray;
                 next.single_click_open = single_click_open;
+                next.typeface = typeface;
                 next.motion_mode = motion_mode;
                 next.smart_pairs = smart_pairs;
                 next.allow_remote = allow_remote;
@@ -405,6 +409,7 @@ mod tests {
             sync: false,
             allow_remote: true,
             single_click_open: true,
+            typeface: crate::domain::typeface::Typeface::MochiMono,
             motion_mode: MotionMode::Off,
             startup_owner: Some("local owner".into()),
             index_mode: super::super::IndexMode::Off,

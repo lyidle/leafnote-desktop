@@ -72,10 +72,10 @@ fn desktop(i: Ink, dark: bool) -> Div {
 }
 
 impl Render for Edges {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         row()
             .size_full()
-            .font_family(font::FAMILY)
+            .font_family(font::family(cx))
             .child(desktop(self.0[0], false))
             .child(desktop(self.0[1], true))
     }

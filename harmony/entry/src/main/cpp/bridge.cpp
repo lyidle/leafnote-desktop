@@ -5,6 +5,8 @@
 extern "C" char* app_request(const char*, const char*, const char*, int64_t);
 extern "C" void app_release(char*);
 
+napi_value LoadFont(napi_env env, napi_callback_info info);
+
 namespace {
 bool Read(napi_env env, napi_value value, std::string& out, size_t limit) {
     size_t size = 0;
@@ -47,8 +49,11 @@ napi_value Request(napi_env env, napi_callback_info info) {
 }
 
 napi_value Init(napi_env env, napi_value exports) {
-    const napi_property_descriptor method = {"request", nullptr, Request, nullptr, nullptr, nullptr, napi_default, nullptr};
-    napi_define_properties(env, exports, 1, &method);
+    const napi_property_descriptor methods[] = {
+        {"request", nullptr, Request, nullptr, nullptr, nullptr, napi_default, nullptr},
+        {"loadFont", nullptr, LoadFont, nullptr, nullptr, nullptr, napi_default, nullptr}
+    };
+    napi_define_properties(env, exports, 2, methods);
     return exports;
 }
 

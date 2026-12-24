@@ -90,6 +90,22 @@ async function probe(temp, out) {
         console.log('5 秒空闲采样 · 单核', cpu.toFixed(2) + '%')
         run('xdotool', ['windowactivate', '--sync', win], { timeout: 5000 })
         const initial = width()
+        // A first close request shows an inline decision. Check the visible
+        // center, then cancel and make sure normal window controls work again.
+        const center = () => run('import', ['-window', win, '-gravity', 'Center', '-crop', '340x140+0+0',
+            '-resize', '34x14!', '-depth', '8', 'rgb:-'], { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'buffer' })
+        const pixels = center()
+        const difference = () => {
+            const now = center()
+            if (now.length !== 34 * 14 * 3 || pixels.length !== now.length) throw new Error('窗口采样尺寸异常。')
+            return now.reduce((sum, n, j) => sum + Math.abs(n - pixels[j]), 0) / now.length
+        }
+        click(17)
+        await until(() => difference() > 3, '未显示关闭确认')
+        await wait(350)
+        run('import', ['-window', win, join(out, 'close-confirm.png')])
+        run('xdotool', ['key', 'Escape'])
+        await until(() => difference() < 2, '关闭确认未取消')
         click(51)
         await until(() => state().includes('MAXIMIZED_HORZ') && width() > initial, '最大化失败')
         await wait(600)
@@ -103,7 +119,7 @@ async function probe(temp, out) {
         await wait(400)
         click(85)
         await until(() => state().includes('HIDDEN'), '最小化失败')
-        console.log('包内容、启动、最大化、还原、缩放和最小化检查通过。')
+        console.log('包内容、启动、关闭确认与取消、最大化、还原、缩放和最小化检查通过。')
     } finally {
         for (const proc of children.reverse()) if (proc.pid && proc.exitCode === null) proc.kill()
         closeSync(log)

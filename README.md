@@ -30,18 +30,20 @@
 
 ## 平台与版本
 
-**0.1.0**　·　Windows x64 安装包 **5.60 MiB**　·　便携包 **6.71 MiB**
+**0.1.0**　·　Windows x64 安装包 **16.84 MiB**　·　便携包 **17.95 MiB**
 
 | 系统 | 架构与格式 | 本次验证 |
 | --- | --- | --- |
 | Windows 10 22H2、Windows 11 | x64、ARM64，Windows 10 另有 x86。EXE 安装包和便携 ZIP | Windows 11 x64 已验证原生界面。三种架构均已构建并检查包内容。 |
 | macOS 12 及以上 | Apple 芯片 arm64、Intel x86_64。安装向导和便携 ZIP | 已交叉构建，检查 Mach-O、载荷与临时签名。未做 Apple 公证和 Mac 实机验证。 |
-| Linux | amd64，DEB 和便携 tar.xz。此批二进制需要 glibc 2.39 及相应运行库 | Debian 13 已检查安装、覆盖安装、卸载和虚拟 X11 窗口。WSL2 另测 Wayland、XWayland 和托盘菜单。 |
+| Linux | amd64，DEB 和便携 tar.xz。此批二进制需要 glibc 2.39 及相应运行库 | Debian 13 已检查安装、覆盖安装和卸载。在隔离的 X11 和 Wayland（labwc）窗口测试最小化、最大化、还原和关闭。WSL2 另测 XWayland 和托盘菜单。 |
 | 鸿蒙电脑 | HarmonyOS 5.1.0，API 18，arm64-v8a。ArkUI 与 Rust 核心 | 已构建未签名 HAP。真机运行需要本地签名，功能范围见[鸿蒙电脑](docs/build.md#鸿蒙电脑)。 |
 
 Linux 还提供 arm64 本机构建入口，本轮未验证该架构。Windows 包未附 Authenticode 签名。[Linux 签名与校验](docs/build.md#linux-签名与校验) · [开发菜单](docs/build.md#开发菜单与隔离验收) · [插件开发](docs/plugins.md) · [手机版](https://github.com/lyidle/leafnote-mobile)
 
 ## 从一篇笔记开始
+
+在「设置 → 常规设置 → 界面字体」切换**霞鹜文楷**与 **Mochi Mono**。默认使用文楷。主窗口和已打开的便签一起更新。鸿蒙电脑版在「设置 → 应用字体」切换。
 
 1. 选「打开文件夹」，把已有的 Markdown 目录当作笔记库。也可以直接新建笔记，文件保存在本地。
 2. 切到「实时预览」，在排版后的正文里输入。点击任务框打勾，双击 `[!TIP]` 中的 `TIP` 修改提示块类型。
@@ -51,7 +53,7 @@ Linux 还提供 arm64 本机构建入口，本轮未验证该架构。Windows �
 
 「设置 → 常规设置 → 界面动效」默认开启。选「跟随系统」时，墨页会按系统动画偏好显示过渡。选「关闭」时，主窗口和便签都会直接切换。保存成功等短提示显示在当前窗口顶部，稍后自动消失。
 
-Windows、macOS 和 Linux 以 Rust 与 GPUI 绘制原生界面，跟随系统字体。鸿蒙电脑版使用 ArkUI 界面和 Rust 核心。另见[墨页手机端](https://github.com/lyidle/leafnote-mobile)。
+Windows、macOS 和 Linux 以 Rust 与 GPUI 绘制原生界面。鸿蒙电脑版使用 ArkUI 界面和 Rust 核心。另见[墨页手机端](https://github.com/lyidle/leafnote-mobile)。
 
 ## 安装与便携版
 
@@ -284,7 +286,7 @@ node sourcemap/map.mjs check
 
 ### 字体与显示
 
-程序和安装向导使用系统字体。Windows 优先使用 Microsoft YaHei UI 和 Consolas，macOS 使用苹方和 Menlo，Linux 优先使用 Noto Sans CJK SC 和系统等宽字体。Linux 缺少中文字形时可安装发行版提供的 CJK 字体。
+主窗口、便签和安装向导默认使用霞鹜文楷。应用可以切换到 Mochi Mono。两套完整的 Regular 字库均可离线使用。原字体没有覆盖的字符由系统回退字体补充。字体分别遵循 [霞鹜文楷](assets/OFL-LXGW.txt)与 [Mochi Mono](assets/OFL-Mochi.txt) 随附的 SIL Open Font License 1.1。
 
 ### 图标与依赖
 

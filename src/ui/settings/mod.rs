@@ -181,13 +181,16 @@ fn option(
     active: bool,
 ) -> Stateful<Div> {
     let fg = if active { i.inverse() } else { i.text };
-    let hover = if active { fg } else { i.highlight() };
+    let hover = if active || glyph.is_empty() {
+        fg
+    } else {
+        segment_feedback(i).text
+    };
     action_content(id, name, glyph, fg, hover)
-        .hover(move |s| s.text_color(rgb(hover)))
         .min_w_0()
         .flex_1()
         .h(px(30.))
-        .px(px(6.))
+        .px(px(8.))
         .text_size(px(13.))
         .font_weight(FontWeight::MEDIUM)
 }
@@ -351,6 +354,28 @@ impl Room {
                 })),
             );
         }
+        let mut faces = segments("interface-font", i)
+            .aria_label(tr("界面字体"))
+            .w(px(316.));
+        for face in crate::ui::font::Typeface::ALL {
+            let active = cfg.typeface == face;
+            let name = if face == crate::ui::font::Typeface::WenKai {
+                tr("霞鹜文楷")
+            } else {
+                face.family()
+            };
+            faces = faces.item(
+                active,
+                segment_label(format!("interface-{}", face.id()), name, i, active)
+                    .flex_1()
+                    .h(px(36.))
+                    .on_click(cx.listener(move |s, _, _, cx| {
+                        if !active {
+                            s.config(|cfg| cfg.typeface = face, cx);
+                        }
+                    })),
+            );
+        }
         let mut clicks = segments("open-action", i);
         for (id, name, single) in [
             ("open-double", tr("双击"), false),
@@ -407,6 +432,8 @@ impl Room {
                         )
                         .child(clicks),
                     )
+                    .child(rule(i))
+                    .child(line(tr("界面字体"), tr("主窗口和便签共用此字体。"), i).child(faces))
                     .child(rule(i))
                     .child(
                         line(

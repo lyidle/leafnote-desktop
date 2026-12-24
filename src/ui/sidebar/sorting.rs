@@ -147,7 +147,7 @@ impl Room {
     pub(super) fn sorting(&self, i: Ink, width: f32, raised: bool, cx: &Cx) -> Div {
         let current = self.book.read(cx).config.browser.view;
         let compact = !self.sticky && width < COMPACT_WIDTH;
-        let mut views = segments("sidebar-layout", i).p(px(2.));
+        let mut views = segments("sidebar-layout", i);
         for (mode, id, glyph, label) in [
             (LibraryView::Details, "show-details", "list", tr("详细列表")),
             (LibraryView::Tiles, "show-tiles", "layout-grid", tr("平铺")),

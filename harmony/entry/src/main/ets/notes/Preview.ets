@@ -22,6 +22,7 @@ class Block {
 
 @Component
 export struct Preview {
+  @StorageProp('uiFont') uiFont: string = ''
   @Link body: string
   changed: () => void = () => {}
   private lines = new Rows<Block>()
@@ -49,22 +50,25 @@ export struct Preview {
               this.parse()
             }
           })
-        Text(block.text).fontColor($r('app.color.ink')).fontSize(16).layoutWeight(1)
+        Text(block.text).fontFamily(this.uiFont).fontColor($r('app.color.ink')).fontSize(16).layoutWeight(1)
           .decoration({ type: block.checked ? TextDecorationType.LineThrough : TextDecorationType.None })
       }.width('100%')
     } else if (block.kind === 'code') {
       Column({ space: 6 }) {
         if (block.language) {
-          Text(block.language).fontSize(12).fontColor($r('app.color.sub'))
+          Text(block.language).fontFamily(this.uiFont).fontSize(12).fontColor($r('app.color.sub'))
         }
-        Text(block.text).fontFamily('monospace').fontSize(15).fontColor($r('app.color.ink'))
+        Text(block.text).fontFamily(this.uiFont).fontSize(15).fontColor($r('app.color.ink'))
           .copyOption(CopyOptions.InApp)
       }.alignItems(HorizontalAlign.Start).width('100%').padding(12).backgroundColor($r('app.color.paper')).borderRadius(10)
     } else if (block.kind === 'heading') {
-      Text(block.text).fontSize(Math.max(18, 30 - block.level * 3))
+      Text(block.text).fontFamily(this.uiFont).fontSize(Math.max(18, 30 - block.level * 3))
         .fontColor($r('app.color.ink')).fontWeight(FontWeight.Bold)
     } else {
-      Text((block.kind === 'list' ? '•  ' : block.kind === 'quote' ? '│  ' : '') + block.text)
+      Text() {
+        Span(block.kind === 'list' ? '•  ' : block.kind === 'quote' ? '│  ' : '')
+        Span(block.text).fontFamily(this.uiFont)
+      }
         .fontSize(16).lineHeight(25).copyOption(CopyOptions.InApp)
         .fontColor(block.kind === 'quote' ? $r('app.color.sub') : $r('app.color.ink'))
     }

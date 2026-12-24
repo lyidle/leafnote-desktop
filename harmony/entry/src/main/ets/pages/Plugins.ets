@@ -7,6 +7,7 @@ import { Action, EmptyState, Header, Segmented } from '../common/Controls'
 @Entry
 @Component
 struct Plugins {
+  @StorageProp('uiFont') uiFont: string = ''
   private catalog = new Catalog(this.getUIContext().getHostContext() as common.UIAbilityContext)
   @State tab: number = 0
   @State query: string = ''
@@ -92,14 +93,15 @@ struct Plugins {
         this.tab = index
         this.search()
       } })
-      Search({ value: this.query, placeholder: '名称、作者或描述' }).height(44)
+      Search({ value: this.query, placeholder: '名称、作者或描述' })
+        .textFont({ family: this.uiFont }).placeholderFont({ family: this.uiFont }).height(44)
         .onChange((value: string) => {
           this.query = value
           this.search()
         })
       if (this.tab === 0) {
         Row({ space: 8 }) {
-          Text(this.busy ? '正在读取…' : this.source).layoutWeight(1).fontSize(14).fontColor($r('app.color.sub'))
+          Text(this.busy ? '正在读取…' : this.source).fontFamily(this.uiFont).layoutWeight(1).fontSize(14).fontColor($r('app.color.sub'))
           Action({ text: '导入目录', tap: () => this.refresh(true) })
           Action({ text: '内置', tap: () => {
             this.catalog.bundled()

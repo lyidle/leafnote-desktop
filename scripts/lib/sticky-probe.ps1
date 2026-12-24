@@ -72,10 +72,10 @@ public static class LeafNoteEdgeProbe {
     }
     // Render one frame from the verified test window. This also works when
     // the desktop is inactive. Never inspect the screen or global cursor.
-    static uint[] Pixels(IntPtr h,int pid,int x,int y,int dx,int dy) {
+    static uint[] Pixels(IntPtr h,int pid,int x,int y,int dx,int dy,int radius=1) {
         Check(h,pid);
         Box client=Client(h);
-        Require(x>=dx && y>=dy && x+dx<client.W && y+dy<client.H,"Outside test window");
+        Require(x>=radius*dx && y>=radius*dy && x+radius*dx<client.W && y+radius*dy<client.H,"Outside test window");
         IntPtr source=GetDC(h), dc=IntPtr.Zero, bitmap=IntPtr.Zero, saved=IntPtr.Zero;
         Require(source!=IntPtr.Zero,"Window DC unavailable");
         try {
@@ -85,11 +85,11 @@ public static class LeafNoteEdgeProbe {
             saved=SelectObject(dc,bitmap);
             Require(saved!=IntPtr.Zero && PrintWindow(h,dc,3),"Cannot render test window");
             Check(h,pid);
-            var samples=new uint[3];
-            for (int i=-1;i<=1;i++) {
+            var samples=new uint[2*radius+1];
+            for (int i=-radius;i<=radius;i++) {
                 uint pixel=GetPixel(dc,x+i*dx,y+i*dy);
                 Require(pixel!=0xffffffff,"Test pixel unavailable");
-                samples[1+i]=(pixel&0xff)<<16 | (pixel&0xff00) | (pixel>>16&0xff);
+                samples[radius+i]=(pixel&0xff)<<16 | (pixel&0xff00) | (pixel>>16&0xff);
             }
             return samples;
         } finally {
@@ -199,6 +199,41 @@ public static class LeafNoteEdgeProbe {
                 "Live size expected "+thickness+"x"+length+" at "+scale+", measured "+b);
         Console.WriteLine("Live grip "+b.W+"x"+b.H);
     }
+    // The font row changes the initial offset. Locate the last enabled switch
+    // in this seeded profile instead of assuming the user's wheel speed.
+    static int GripControls(Process app,IntPtr main) {
+        double scale=GetDpiForWindow(main)/96.0;
+        int Pixel(double dp)=>(int)Math.Round(dp*scale);
+        for(int attempt=0;attempt<6;attempt++) {
+            int radius=Pixel(200), top=Pixel(510)-radius;
+            uint[] column=Pixels(main,app.Id,Pixel(1050),Pixel(510),0,1,radius);
+            int bottom=-1, center=-1;
+            for(int i=column.Length-1;i>=0;i--) {
+                uint rgb=column[i];
+                int blue=(int)(rgb&255), red=(int)(rgb>>16);
+                if(blue-red>45) {
+                    if(bottom<0) bottom=i;
+                } else if(bottom>=0) {
+                    if(bottom-i>=Pixel(16) && bottom-i<=Pixel(24)) {
+                        center=(int)Math.Round((top+(bottom+i+1)/2.0)/scale);
+                        break;
+                    }
+                    bottom=-1;
+                }
+            }
+            Require(center>=0,"Cannot locate the enabled grip switch");
+            // Both steppers must be completely inside the settings viewport.
+            if(center<=590) return center;
+            var at=new Pt { X=Pixel(740), Y=Pixel(520) };
+            Require(PostMessageW(main,0x200,IntPtr.Zero,Location(app,main,740,520)),"Cannot hover settings");
+            Pause(app,80);
+            Require(ClientToScreen(main,ref at),"Cannot locate the settings view");
+            IntPtr screen=(IntPtr)((at.Y<<16)|(at.X&65535));
+            Require(PostMessageW(main,0x20a,(IntPtr)(-120<<16),screen),"Cannot scroll settings");
+            Pause(app,410);
+        }
+        throw new Exception("The grip controls did not scroll into view");
+    }
     public static void ResizeFolded(Process app,IntPtr main,IntPtr sticky) {
         IntPtr prev=SetThreadDpiAwarenessContext((IntPtr)(-4));
         try {
@@ -207,13 +242,14 @@ public static class LeafNoteEdgeProbe {
             // StandardLayout uses a 1216 x 782 logical client area.
             Tap(app,main,1084,16);
             Pause(app,420);
-            Tap(app,main,1062,644);
+            int row=GripControls(app,main);
+            Tap(app,main,1062,row+78);
             CheckGripSize(app,sticky,69,14);
-            Tap(app,main,1062,708);
+            Tap(app,main,1062,row+142);
             CheckGripSize(app,sticky,69,15);
-            Tap(app,main,1011,566);
+            Tap(app,main,1011,row);
             CheckGripSize(app,sticky,68,14);
-            Tap(app,main,1060,566);
+            Tap(app,main,1060,row);
             Pause(app,390);
             Require(!Folded(app,sticky),"Disabled auto-hide should restore the window");
         } finally { if (prev!=IntPtr.Zero) SetThreadDpiAwarenessContext(prev); }

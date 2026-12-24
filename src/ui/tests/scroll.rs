@@ -100,6 +100,10 @@ fn sticky_grip_controls_are_live_bounded_and_resettable(cx: &mut TestAppContext)
         })
     };
     assert_eq!(size(&mut d), (68, 14));
+    // Scroll to the edge controls, including on shorter displays.
+    press(&mut d, "settings-scroll");
+    drag(&mut d, "settings-scroll", 0.35);
+    release(&mut d, "settings-scroll", 0.35);
     d.click("step-minus-length");
     d.click("step-plus-thickness");
     assert_eq!(size(&mut d), (67, 15));

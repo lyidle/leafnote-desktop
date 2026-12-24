@@ -30,10 +30,12 @@ export function checkEmbeddedAssets(program, { target, metalSource = false }) {
         assert.equal(binary.indexOf(data, at + 1), -1, 'Duplicate resource ' + path);
         return binary.subarray(at, at + data.length);
     };
+    check('assets/LXGWWenKai-Regular.packed.br');
+    check('assets/MochiMono-Regular.otf.br');
     const notices = brotliDecompressSync(check('assets/THIRD-PARTY.txt.br')).toString('utf8');
     const project = readFileSync(new URL('../../LICENSE', import.meta.url), 'utf8').replace(/\r\n/g,'\n').trim();
     assert(notices.includes('\n[1]\n' + project + '\n'), 'Missing LeafNote license');
-    for (const label of ['LeafNote · GPL-3.0-only', 'Lucide Icons', 'gpui-kit 1.0.0']) {
+    for (const label of ['LeafNote · GPL-3.0-only', 'Lucide Icons', 'LXGW WenKai', 'Mochi Mono', 'gpui-kit 1.0.0']) {
         assert(notices.includes(label), 'Missing notice ' + label);
     }
     if (metalSource) {

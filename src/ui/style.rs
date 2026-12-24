@@ -3,7 +3,7 @@ use crate::domain::appearance::{Ink, blend};
 mod number;
 pub(crate) use number::number;
 mod segments;
-pub(crate) use segments::segments;
+pub(crate) use segments::{SEGMENT_GAP, SEGMENT_INSET, segments};
 mod caption;
 pub(crate) mod resize;
 use crate::ui::popup::MenuHint as _;
@@ -158,9 +158,10 @@ pub fn apply(i: Ink, dark: bool, cx: &mut App) {
     }
     cx.set_global(Applied(i, dark));
     cx.set_global(i.menu());
+    let family = font::family(cx);
     Theme::update(cx, |theme| {
-        theme.font_family = font::FAMILY.into();
-        theme.mono_font_family = font::MONO.into();
+        theme.font_family = family.into();
+        theme.mono_font_family = family.into();
         let (paper, bg, fg, sub, border, accent, tint, on) = (
             i.paper,
             i.bg,
@@ -395,6 +396,10 @@ pub fn danger_button(
         false,
     )
 }
+pub(super) fn segment_feedback(i: Ink) -> segments::Feedback {
+    segments::Feedback::new(i.accent, i.text, i.paper)
+}
+
 pub fn segment_label(
     id: impl Into<SharedString>,
     name: &'static str,
@@ -404,12 +409,11 @@ pub fn segment_label(
     let fg = if active { i.inverse() } else { i.text };
     hit(id, i)
         .h(px(30.))
-        .px(px(11.))
+        .px(px(12.))
         .aria_label(name)
         .text_color(rgb(fg))
         .text_size(px(14.))
-        .hover(move |s| s.text_color(rgb(if active { fg } else { i.highlight() })))
-        .child(name)
+        .child(div().min_w_0().truncate().child(name))
 }
 pub fn pill(
     id: impl Into<SharedString>,

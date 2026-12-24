@@ -1,12 +1,12 @@
 import { common, ConfigurationConstant } from '@kit.AbilityKit'
 import { preferences } from '@kit.ArkData'
 
-function store(ctx: common.UIAbilityContext): preferences.Preferences {
+export function interfaceStore(ctx: common.UIAbilityContext): preferences.Preferences {
   return preferences.getPreferencesSync(ctx, { name: 'interface' })
 }
 
 export function appearance(ctx: common.UIAbilityContext): number {
-  return store(ctx).getSync('appearance', 0) as number
+  return interfaceStore(ctx).getSync('appearance', 0) as number
 }
 
 export function restoreAppearance(ctx: common.UIAbilityContext): void {
@@ -17,7 +17,7 @@ export function restoreAppearance(ctx: common.UIAbilityContext): void {
 }
 
 export function saveAppearance(ctx: common.UIAbilityContext, value: number): void {
-  const prefs = store(ctx)
+  const prefs = interfaceStore(ctx)
   prefs.putSync('appearance', value)
   prefs.flush()
   restoreAppearance(ctx)

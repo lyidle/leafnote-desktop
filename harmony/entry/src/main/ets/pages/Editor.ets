@@ -12,6 +12,7 @@ interface Params {
 @Entry
 @Component
 struct Editor {
+  @StorageProp('uiFont') uiFont: string = ''
   private context = this.getUIContext().getHostContext() as common.UIAbilityContext
   private library = new Notebook(this.context.filesDir)
   private noteId: string = ''
@@ -96,8 +97,9 @@ struct Editor {
       }.width('100%')
       Stack() {
         if (this.ready && this.mode === 0) {
-          TextArea({ text: this.body, placeholder: '写点什么…' })
-            .fontSize(17).fontColor($r('app.color.ink')).fontFamily('monospace').height('100%')
+          TextArea({ text: this.body, placeholder: '写点什么…' }).fontFamily(this.uiFont)
+            .placeholderFont({ family: this.uiFont })
+            .fontSize(17).fontColor($r('app.color.ink')).height('100%')
             .backgroundColor($r('app.color.surface')).padding(16)
             .onChange((value: string) => {
               this.body = value
@@ -107,7 +109,7 @@ struct Editor {
           Preview({ body: $body, changed: () => this.changed() }).transition(TransitionEffect.OPACITY)
         }
       }.width('100%').layoutWeight(1).borderRadius(14).backgroundColor($r('app.color.surface')).clip(true)
-      Text(this.status).fontColor($r('app.color.sub')).fontSize(13)
+      Text(this.status).fontFamily(this.uiFont).fontColor($r('app.color.sub')).fontSize(13)
     }.width('100%').height('100%').padding(24).backgroundColor($r('app.color.paper'))
   }
 }

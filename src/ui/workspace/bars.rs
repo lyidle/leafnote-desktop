@@ -119,20 +119,20 @@ impl Room {
     ) -> Div {
         let views = View::ALL.map(|(v, text, glyph)| (v, tr(text), glyph));
         let captions: f32 = views.iter().map(|(_, text, _)| caption_width(text)).sum();
-        // Reserve two 1 px gaps, 3 px outer padding and room for pixel
-        // rounding. Keep at least 3 px per side and 12 px text before
+        // Reserve the track, gaps and room for pixel rounding.
+        // Keep at least 4 px per side and 12 px text before
         // falling back to icons with localized tooltips.
-        let available = width - 8. - 6.;
-        let size = (14. * (available - 6. * 3.) / captions)
+        let available = width - 2. * (SEGMENT_INSET + SEGMENT_GAP) - 6.;
+        let size = (14. * (available - 6. * 4.) / captions)
             .floor()
             .clamp(12., 14.);
-        let inset = ((available - captions * size / 14.) / 6.).floor().min(11.);
+        let inset = ((available - captions * size / 14.) / 6.).floor().min(12.);
         let mut modes = segments(("view-mode", default_for.map_or(0, |n| n + 1)), i);
         for (v, text, glyph) in views {
             let on = current == v;
             let id =
                 default_for.map_or_else(|| format!("mode-{v:?}"), |n| format!("initial-{n}-{v:?}"));
-            let mode = if inset < 3. {
+            let mode = if inset < 4. {
                 hit(id, i)
                     .size(px(30.))
                     .aria_label(text)
