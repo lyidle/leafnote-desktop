@@ -4,6 +4,7 @@ mod about;
 mod associations;
 mod color;
 mod hotkeys;
+mod layout;
 mod library;
 mod navigation;
 mod plugins;
@@ -19,6 +20,7 @@ use crate::domain::{
 };
 use crate::i18n::{tf, tr};
 use gpui_kit::prelude::FluentBuilder;
+use layout::{lane, strip};
 use std::{cell::OnceCell, collections::HashMap};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -579,10 +581,6 @@ impl Room {
         }
         let mut content = col()
             .opacity(opacity)
-            .mx_auto()
-            .w_full()
-            .max_w(px(if p.page == Page::Storage { 1024. } else { 886. }))
-            .px(px(26.))
             .py(px(24.))
             .gap(px(17.))
             .min_w_0()
@@ -590,14 +588,18 @@ impl Room {
             .h_full()
             .flex_1()
             .when(!matches!(p.page, Page::Theme | Page::Code), |content| {
-                content.child(heading)
+                content.child(lane(p.page).child(heading))
             });
         if p.page.targeted() && !matches!(p.page, Page::Theme | Page::Code) {
-            content =
-                content.child(self.target_header(&p, w.viewport_size().width < px(1000.), i, cx));
+            content = content.child(strip(self.target_header(
+                &p,
+                w.viewport_size().width < px(1000.),
+                i,
+                cx,
+            )));
         }
         if p.page == Page::Storage {
-            content = content.child(self.storage_tabs(&p, cx));
+            content = content.child(lane(p.page).child(self.storage_tabs(&p, cx)));
         }
         let body = match p.page {
             Page::Basics => self.basics(i, w, cx),
@@ -629,7 +631,7 @@ impl Room {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(scroll)
-            .child(body.w_full().pr(px(RAIL + 7.)).pb(px(4.)).flex_shrink_0());
+            .child(lane(page).pb(px(4.)).child(body.w_full()));
         row().min_h_0().flex_1().bg(rgb(i.bg)).child(side).child(
             content.child(with_bar(
                 col()
@@ -681,11 +683,11 @@ fn pinned_heading(
         div()
             .absolute()
             .left_0()
-            .right(px(RAIL))
+            .right_0()
             .top((bottom - offset - h).min(px(0.)))
             .h(h)
             .bg(rgb(i.bg))
             .block_mouse_except_scroll()
-            .child(group_heading(name, count, i))
+            .child(strip(group_heading(name, count, i)))
     })
 }

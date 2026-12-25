@@ -10,10 +10,17 @@ export function appearance(ctx: common.UIAbilityContext): number {
 }
 
 export function restoreAppearance(ctx: common.UIAbilityContext): void {
+  AppStorage.setOrCreate('reduceMotion', interfaceStore(ctx).getSync('reduceMotion', false) as boolean)
   const value = appearance(ctx)
   const modes = [ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET, ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT,
     ConfigurationConstant.ColorMode.COLOR_MODE_DARK]
   ctx.getApplicationContext().setColorMode(modes[value])
+}
+
+export async function saveOption(ctx: common.UIAbilityContext, key: string, value: boolean | number): Promise<void> {
+  const prefs = interfaceStore(ctx)
+  prefs.putSync(key, value)
+  await prefs.flush()
 }
 
 export function saveAppearance(ctx: common.UIAbilityContext, value: number): void {

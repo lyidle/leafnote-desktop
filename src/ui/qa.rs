@@ -332,6 +332,18 @@ pub(super) fn capture(room: &mut Room, w: &mut Window, cx: &mut Cx) {
                         .save(dest().join(file))
                         .unwrap();
                     w.simulate_mouse_move(point(px(12.), px(10.)), cx);
+                    if !sticky {
+                        tap_control("batch-start", w, cx);
+                        w.draw(cx).clear(cx);
+                        tap_control("batch-all", w, cx);
+                        w.draw(cx).clear(cx);
+                        w.render_to_image()
+                            .unwrap()
+                            .save(dest().join("library-batch.png"))
+                            .unwrap();
+                        tap_control("batch-end", w, cx);
+                        w.draw(cx).clear(cx);
+                    }
                 })
                 .unwrap();
                 this.update(cx, |s, cx| s.sort_by(sort.0, sort.1, cx))

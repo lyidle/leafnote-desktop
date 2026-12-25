@@ -1,5 +1,9 @@
 use super::font;
 use crate::domain::appearance::{Ink, blend};
+mod scroll;
+#[cfg(test)]
+pub(crate) use scroll::{MIN_THUMB, SCROLL_EDGE};
+pub(crate) use scroll::{RAIL, scroll_pane, with_bar};
 mod number;
 pub(crate) use number::number;
 mod segments;
@@ -476,61 +480,4 @@ pub fn panel(i: Ink) -> Div {
         .border_color(rgb(i.border))
         .rounded(px(12.))
         .flex_shrink_0()
-}
-
-pub const RAIL: f32 = 13.;
-pub const MIN_THUMB: f32 = 34.;
-
-/// The kit hides this rail when all items fit. Leave a wider hit target than
-/// the resting thumb, and use the palette of this particular window.
-pub fn with_bar<E: InteractiveElement + ParentElement>(
-    parent: E,
-    id: &'static str,
-    handle: &(impl component::scroll::ScrollbarHandle + Clone),
-    i: Ink,
-) -> E {
-    use component::scroll::{Scrollbar, ScrollbarAxis, ScrollbarMode};
-    let bar = Scrollbar::vertical(handle)
-        .id("vertical")
-        .mode(ScrollbarMode::Always)
-        .viewport_from_layout()
-        .max_fps(60)
-        .styles(|styles| {
-            styles
-                .track(|s| {
-                    s.width(px(RAIL))
-                        .bg(transparent_black())
-                        .border_color(transparent_black())
-                })
-                .track_hover(|s| {
-                    s.width(px(RAIL))
-                        .bg(rgb(i.sub).opacity(0.08).into())
-                        .border_color(transparent_black())
-                })
-                .track_active(|s| {
-                    s.width(px(RAIL))
-                        .bg(rgb(i.accent).opacity(0.09).into())
-                        .border_color(transparent_black())
-                })
-                .thumb(|s| {
-                    s.width(px(7.))
-                        .inset(px(2.))
-                        .radius(px(4.))
-                        .min_length(px(MIN_THUMB))
-                        .bg(rgb(blend(i.paper, i.sub, 55)))
-                })
-                .thumb_hover(|s| s.width(px(9.)).inset(px(2.)).radius(px(5.)).bg(rgb(i.sub)))
-                .thumb_active(|s| {
-                    s.width(px(9.))
-                        .inset(px(2.))
-                        .radius(px(5.))
-                        .bg(rgb(i.accent))
-                })
-        });
-    Scrollbar::bind_scroll_parent(
-        parent,
-        std::rc::Rc::new(handle.clone()),
-        ScrollbarAxis::Vertical,
-    )
-    .child(div().control_id(id).absolute().inset_0().child(bar))
 }

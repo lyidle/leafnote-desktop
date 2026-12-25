@@ -283,6 +283,9 @@ impl Room {
         w: &mut Window,
         cx: &mut Cx,
     ) {
+        if self.mark_note(path, e, w, cx) {
+            return;
+        }
         let single = self.book.read(cx).config.single_click_open;
         if e.is_keyboard()
             || single && e.click_count() == 1
@@ -468,6 +471,7 @@ impl Room {
             self.sidebar.reset_results();
             return;
         }
+        self.sidebar.end_batch();
         if self
             .sidebar
             .pending_open

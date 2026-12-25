@@ -41,6 +41,7 @@ impl Room {
         path: PathBuf,
         tab: Option<usize>,
         can_reorder: bool,
+        pinned: Option<bool>,
     ) -> Vec<popup::Item> {
         let item =
             |id: &'static str, icon: &'static str, name: &'static str, action: Rc<ItemAction>| {
@@ -62,6 +63,18 @@ impl Room {
             ));
         }
         if note {
+            if let Some(pinned) = pinned.filter(|_| index::markdown(&path)) {
+                rows.push(item(
+                    "path-pin",
+                    "pin",
+                    if pinned {
+                        tr("取消笔记置顶")
+                    } else {
+                        tr("置顶笔记")
+                    },
+                    Rc::new(move |s, p, _, cx| s.set_note_pin(&p, !pinned, cx)),
+                ));
+            }
             rows.push(item(
                 "path-sticky",
                 "sticky-note",
@@ -149,18 +162,26 @@ impl Room {
         rows
     }
     pub(super) fn request_removal(&mut self, path: PathBuf, w: &mut Window, cx: &mut Cx) {
+        self.request_removals(vec![path], w, cx);
+    }
+    pub(super) fn request_removals(&mut self, paths: Vec<PathBuf>, w: &mut Window, cx: &mut Cx) {
+        if paths.is_empty() || self.activity.is_some() || self.dialog.is_some() {
+            return;
+        }
         let book = self.book.read(cx);
-        if let Err(e) = book.store.protect_anchor(&path) {
-            self.failure(crate::i18n::user_error(&e), cx);
-            return;
-        }
-        if book.protected(&path, cx) {
-            self.msg(tr("请先保存或关闭正在编辑的笔记"), cx);
-            return;
-        }
-        if !path.starts_with(&book.folder) {
-            self.msg(tr("请先将文件所在目录打开为笔记库"), cx);
-            return;
+        for path in &paths {
+            if let Err(e) = book.store.protect_anchor(path) {
+                self.failure(crate::i18n::user_error(&e), cx);
+                return;
+            }
+            if book.protected(path, cx) {
+                self.msg(tr("请先保存或关闭正在编辑的笔记"), cx);
+                return;
+            }
+            if !path.starts_with(&book.folder) {
+                self.msg(tr("请先将文件所在目录打开为笔记库"), cx);
+                return;
+            }
         }
         let root = book.folder.clone();
         let protected = book.store.root.clone();
@@ -169,7 +190,7 @@ impl Room {
         cx.spawn_in(w, async move |this, cx| {
             let r = cx
                 .background_executor()
-                .spawn(async move { Deletion::inspect(&root, &path, &protected) })
+                .spawn(async move { Deletion::inspect_selection(&root, &paths, &protected) })
                 .await;
             let _ = this.update_in(cx, |s, w, cx| {
                 s.activity = None;
@@ -190,8 +211,10 @@ impl Room {
         let b = self.book.read(cx);
         if b.folder != plan.root
             || b.store.root != plan.protected
-            || b.store.protect_anchor(&plan.target).is_err()
-            || b.protected(&plan.target, cx)
+            || plan
+                .targets()
+                .iter()
+                .any(|p| b.store.protect_anchor(p).is_err() || b.protected(p, cx))
             || b.deleting.is_some()
             || b.copying
         {
@@ -201,7 +224,7 @@ impl Room {
         b.preserve_open_media(&mut plan, cx);
         let cancel = index::Cancel::default();
         self.book.update(cx, |s, cx| {
-            s.deleting = Some((plan.target.clone(), cancel.clone()));
+            s.deleting = Some((plan.targets().to_vec(), cancel.clone()));
             cx.notify();
         });
         self.activity = Some(tr("正在清理…").into());
@@ -228,6 +251,9 @@ impl Room {
                         book.refresh_if_listed(cx);
                     }
                 });
+                if r.is_ok() {
+                    s.sidebar.end_batch();
+                }
                 s.result(r, tr("已永久删除并清理关联数据"), cx);
                 cx.notify();
             });

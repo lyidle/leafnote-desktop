@@ -180,7 +180,11 @@ impl Room {
                     .h(px(layout.height as f32))
                     .id(("file-slot", k))
                     .child(card);
-                cell = cell.child(self.draggable(slot, original, k, layout, i, cx));
+                cell = if self.sidebar.batch_active() {
+                    cell.child(slot)
+                } else {
+                    cell.child(self.draggable(slot, original, k, layout, i, cx))
+                };
             }
             strip = strip.child(cell);
         }
@@ -229,18 +233,31 @@ impl Room {
         let book = self.book.read(cx);
         let path = &entry.path;
         let folder = entry.kind == Kind::Folder;
-        let selected = self.sidebar.selected().map_or_else(
-            || self.active.is_some_and(|n| self.tabs[n].path == *path),
-            |cursor| cursor == path,
-        );
-        let brush = if selected || folder {
+        let selected = if let Some(marked) = &self.sidebar.dir.marked {
+            marked.contains(path)
+        } else {
+            self.sidebar.selected().map_or_else(
+                || self.active.is_some_and(|n| self.tabs[n].path == *path),
+                |cursor| cursor == path,
+            )
+        };
+        let pinned = !folder && book.config.pinned_notes.contains(path);
+        let brush = if selected || folder || pinned {
             i.highlight()
         } else {
             i.sub
         };
         let filtered = self.sidebar.result.is_some();
         let glyph = match entry.kind {
+            Kind::Note if self.sidebar.batch_active() => {
+                if selected {
+                    "check"
+                } else {
+                    "square"
+                }
+            }
             Kind::Folder => "folder",
+            Kind::Note if pinned => "pin",
             Kind::Note => "file-text",
         };
         let label_text: SharedString = entry.name().into_owned().into();
@@ -251,11 +268,14 @@ impl Room {
         )
         .truncate()
         .min_w_0();
-        let detail = details(
+        let mut detail = details(
             entry,
             filtered.then_some(book.folder.as_path()),
             layout.tiles,
         );
+        if self.sticky && pinned {
+            detail = format!("{} · {detail}", tr("已置顶"));
+        }
         let id = k.map_or_else(|| "drag-file-content".to_owned(), |k| format!("file-{k}"));
         let mut target = hit(id, i)
             .hover(move |s| {
@@ -331,7 +351,7 @@ impl Room {
                     col()
                         .min_w_0()
                         .flex_1()
-                        .when(k.is_some(), |v| {
+                        .when(k.is_some() && !self.sidebar.batch_active(), |v| {
                             v.group_hover("library-item", |v| v.pr(px(50.)))
                         })
                         .child(name)
@@ -346,21 +366,34 @@ impl Room {
         let Some(k) = k else {
             return target.into_any_element();
         };
+        if folder && self.sidebar.batch_active() {
+            return target.opacity(0.48).into_any_element();
+        }
         let go = path.clone();
         let menu_path = path.clone();
         let weak = cx.weak_entity();
         let item = target
-            .when(!self.sticky && !filtered, |v| {
-                v.child(self.item_actions(k, path, i, cx).top(px(actions_top)))
-            })
+            .when(
+                !self.sticky && !filtered && !self.sidebar.batch_active(),
+                |v| v.child(self.item_actions(k, path, i, cx).top(px(actions_top))),
+            )
             .on_click(cx.listener(move |s, e: &ClickEvent, w, cx| {
                 s.click_library_item(&go, e, w, cx);
             }));
+        if self.sidebar.batch_active() {
+            return item.into_any_element();
+        }
         item.on_mouse_down(MouseButton::Right, move |e, w, cx| {
             cx.stop_propagation();
             popup::open(
                 e.position,
-                Self::path_menu(weak.clone(), menu_path.clone(), None, !filtered),
+                Self::path_menu(
+                    weak.clone(),
+                    menu_path.clone(),
+                    None,
+                    !filtered,
+                    Some(pinned),
+                ),
                 i.menu(),
                 w,
                 cx,

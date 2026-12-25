@@ -354,15 +354,15 @@ impl Room {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&d.scroll)
-            .child(body);
+            .child(strip(body));
         col()
             .size_full()
             .min_w_0()
             .min_h_0()
             .gap(px(if compact { 9. } else { 14. }))
-            .child(header)
+            .child(strip(header))
             .child(with_bar(
-                grow().relative().overflow_hidden().pr(px(RAIL)).child(form),
+                grow().relative().overflow_hidden().child(form),
                 "scheme-editor-scroll",
                 &d.scroll,
                 i,

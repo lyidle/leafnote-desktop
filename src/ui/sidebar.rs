@@ -1,7 +1,10 @@
 //! The main window and the temporary sticky picker share the same sidebar.
+mod batch;
 mod directory;
 mod drag;
 mod items;
+mod organize;
+mod pins;
 mod search;
 mod sorting;
 pub(super) use search::Jump;

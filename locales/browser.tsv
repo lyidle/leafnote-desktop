@@ -142,3 +142,12 @@ Markdown · 纯文本	Markdown · Plain text	Markdown · プレーンテキス�
 已选择 {0} 篇笔记	{0} notes selected	{0} 件のノートを選択中
 开始导入	Import	インポート
 正在搜索正文，点击只查文件名	Searching note text. Click to search names only.	本文を検索中。クリックしてファイル名だけを検索します。
+批量整理	Organize notes	まとめて整理
+已选 {0}	{0} selected	{0} 件選択中
+取消全选	Deselect all	すべての選択を解除
+移动到文件夹	Move to folder	フォルダーに移動
+请选择笔记	Select notes first	ノートを選択してください
+将永久删除 {0} 篇笔记（{1}），保留图片。此操作无法撤销。	Permanently delete {0} notes ({1}) and keep the images? This cannot be undone.	ノート {0} 件（{1}）を完全に削除します。画像は残ります。元に戻せません。
+正在移动笔记…	Moving notes…	ノートを移動中…
+已移动 {0} 篇笔记	Moved {0} notes	ノート {0} 件を移動しました
+已移动 {0} 篇，其余未移动。{1}	Moved {0} notes. The remaining notes were not moved. {1}	{0} 件を移動しました。残りは移動していません。{1}

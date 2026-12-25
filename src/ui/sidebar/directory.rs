@@ -9,6 +9,7 @@ pub(super) struct Directory {
     pub cwd: Option<PathBuf>,
     pub items: Vec<Entry>,
     pub cursor: Option<PathBuf>,
+    pub marked: Option<std::collections::BTreeSet<PathBuf>>,
     pub pending: bool,
     pub job: Option<Task<()>>,
     cancel: index::Cancel,
@@ -39,7 +40,13 @@ impl Sidebar {
         self.result.as_ref().map_or(self.dir.items.len(), Vec::len)
     }
     pub(super) fn sort_local(&mut self, cfg: &Settings) {
-        index::sort(&mut self.dir.items, cfg.sort, cfg.descending, &cfg.manual);
+        index::sort(
+            &mut self.dir.items,
+            cfg.sort,
+            cfg.descending,
+            &cfg.manual,
+            &cfg.pinned_notes,
+        );
     }
 
     pub(in crate::ui) fn list_focused(&self, w: &Window) -> bool {
@@ -111,6 +118,7 @@ impl Room {
         let dir = &mut self.sidebar.dir;
         if dir.cwd.as_ref() != Some(&cwd) {
             dir.items.clear();
+            dir.marked = None;
             dir.cursor = None;
             dir.cwd = Some(cwd.clone());
             self.sidebar.scroll.scroll_to_item(0, ScrollStrategy::Top);
@@ -155,10 +163,12 @@ impl Room {
                         {
                             dir.cursor = None;
                         }
+                        s.sidebar.retain_visible();
                         s.sidebar.sort_local(&s.book.read(cx).config);
                     }
                     Err(e) => {
                         dir.items.clear();
+                        dir.marked = None;
                         dir.cursor = None;
                         s.failure(
                             tf("无法读取目录 · {0}", &[&crate::i18n::user_error(&e)]),
@@ -220,6 +230,11 @@ impl Room {
             return;
         };
         if from == target || target >= dir.items.len() {
+            return;
+        }
+        // A reorder cannot silently unpin a note or move a regular one above a pin.
+        let pins = &self.book.read(cx).config.pinned_notes;
+        if pins.contains(&dir.items[from].path) != pins.contains(&dir.items[target].path) {
             return;
         }
         let mut order = dir.items.iter().map(|e| e.path.clone()).collect::<Vec<_>>();

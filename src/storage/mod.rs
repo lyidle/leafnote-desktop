@@ -290,12 +290,14 @@ mod tests {
         let external = new_note(&home, false)?;
         cfg.recent = vec![local, external.clone()];
         cfg.manual = cfg.recent.clone();
+        cfg.pinned_notes = cfg.recent.clone();
         store.save(&cfg)?;
         drop(store);
         fs::rename(home.join("source"), home.join("moved"))?;
         let (store, cfg) = Store::open(home.join("moved"))?;
         assert_eq!(cfg.recent, vec![store.notes.join("未命名.md"), external]);
         assert_eq!(cfg.manual, cfg.recent);
+        assert_eq!(cfg.pinned_notes, cfg.recent);
         Ok(())
     }
     #[test]

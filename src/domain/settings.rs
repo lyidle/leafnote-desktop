@@ -134,6 +134,9 @@ pub struct Settings {
     pub places: Vec<Place>,
     #[serde(default)]
     pub recent: Vec<PathBuf>,
+    /// Local file identities, independent of the floating-window pin.
+    #[serde(default)]
+    pub pinned_notes: Vec<PathBuf>,
     pub allow_remote: bool,
     pub index_mode: IndexMode,
     pub search: crate::storage::index::Search,
@@ -167,6 +170,7 @@ impl Default for Settings {
             orders: vec![],
             places: vec![],
             recent: vec![],
+            pinned_notes: vec![],
             allow_remote: false,
             index_mode: IndexMode::default(),
             search: Default::default(),
@@ -214,6 +218,7 @@ impl Settings {
         self.manual
             .iter_mut()
             .chain(&mut self.recent)
+            .chain(&mut self.pinned_notes)
             .chain(self.places.iter_mut().map(|place| &mut place.path))
             .chain(self.orders.iter_mut().flat_map(|o| &mut o.manual))
     }
@@ -227,6 +232,7 @@ impl Settings {
     }
     pub fn forget_files(&mut self, gone: &std::collections::HashSet<&PathBuf>) {
         self.recent.retain(|p| !gone.contains(p));
+        self.pinned_notes.retain(|p| !gone.contains(p));
         self.places.retain(|p| !gone.contains(&p.path));
         self.manual.retain(|p| !gone.contains(p));
         self.orders.retain_mut(|order| {

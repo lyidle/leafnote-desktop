@@ -405,3 +405,28 @@ fn rich_document_round_trip_and_long_scrub(cx: &mut TestAppContext) {
         tasks.len() * 2
     );
 }
+
+#[gpui_kit::test]
+fn settings_rail_stays_at_the_window_edge_across_pages_and_widths(cx: &mut TestAppContext) {
+    for width in [920., 1280., 1880.] {
+        let mut desk = Desk::sized(cx, false, width, 730.);
+        desk.click("settings");
+        for (tab, id) in [
+            ("prefs-Basics", "settings-scroll"),
+            ("prefs-Keys", "keys-scroll"),
+            ("prefs-Theme", "colors-scroll"),
+            ("prefs-Code", "colors-scroll"),
+            ("prefs-Storage", "settings-scroll"),
+            ("prefs-Plugins", "settings-scroll"),
+        ] {
+            desk.click(tab);
+            let bounds = desk.bounds(id);
+            let edge = px(width - crate::ui::style::SCROLL_EDGE);
+            assert!(
+                (bounds.right() - edge).abs() <= px(1.),
+                "{tab}: {bounds:?} expected {edge:?}"
+            );
+            assert!(bounds.size.height > px(80.));
+        }
+    }
+}

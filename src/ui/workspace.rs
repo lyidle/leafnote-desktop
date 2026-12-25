@@ -10,6 +10,10 @@ impl Room {
         let tab = &self.tabs[k];
         let active = self.active == Some(k);
         let path = tab.path.clone();
+        let book = self.book.read(cx);
+        let pin = path
+            .starts_with(&book.folder)
+            .then(|| book.config.pinned_notes.contains(&path));
         let title = path.display().to_string();
         let weak = cx.weak_entity();
         let mut d = hit(format!("tab-{k}"), i)
@@ -53,7 +57,7 @@ impl Room {
                 cx.stop_propagation();
                 popup::open(
                     e.position,
-                    Self::path_menu(weak.clone(), path.clone(), Some(k), false),
+                    Self::path_menu(weak.clone(), path.clone(), Some(k), false, pin),
                     i.menu(),
                     w,
                     cx,

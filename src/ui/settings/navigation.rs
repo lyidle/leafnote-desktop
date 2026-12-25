@@ -20,9 +20,8 @@ pub(super) fn sidebar(current: Page, i: Ink, w: &Window, cx: &mut Cx) -> (Div, &
     let mut list = col()
         .id("settings-nav")
         .gap(px(5.))
-        .min_h_0()
-        .flex_1()
-        .overflow_y_scroll();
+        .size_full()
+        .pr(px(RAIL));
     let mut title = "";
     for (page, name, glyph) in PAGES {
         let name = tr(name);
@@ -79,6 +78,10 @@ pub(super) fn sidebar(current: Page, i: Ink, w: &Window, cx: &mut Cx) -> (Div, &
                 .flex_shrink_0()
                 .bg(rgb(i.border)),
         )
-        .child(list);
+        .child(
+            scroll_pane("settings-nav-bar", i, list)
+                .flex_1()
+                .mr(-px(12.)),
+        );
     (side, title)
 }

@@ -2,6 +2,7 @@
 export struct Segmented {
   names: string[] = []
   @Prop selected: number = 0
+  @StorageProp('reduceMotion') reduce: boolean = false
   change: (index: number) => void = () => {}
   @StorageProp('uiFont') uiFont: string = ''
   @State vertical: boolean = false
@@ -35,7 +36,7 @@ export struct Segmented {
         .backgroundColor($r('app.color.primary')).borderRadius(10)
         .visibility(this.selected < 0 ? Visibility.Hidden : Visibility.Visible)
         .translate({ x: this.vertical ? 0 : (100 * this.selected) + '%', y: this.vertical ? 42 * this.selected : 0 })
-        .animation({ duration: 190, curve: Curve.EaseOut })
+        .animation({ duration: this.reduce ? 0 : 190, curve: Curve.EaseOut })
       Flex({ direction: this.vertical ? FlexDirection.Column : FlexDirection.Row }) {
         ForEach(this.names, (name: string, index: number) => {
           Button({ type: ButtonType.Normal, stateEffect: false }) {
@@ -48,8 +49,8 @@ export struct Segmented {
           .height(42).width(this.vertical ? '100%' : (100 / this.names.length) + '%')
           .padding({ left: 6, right: 6, top: 4, bottom: 4 }).borderRadius(10)
           .hoverEffect(HoverEffect.None).backgroundColor(this.fill(index))
-          .scale({ x: this.pressed === index ? 0.96 : 1, y: this.pressed === index ? 0.94 : 1 })
-          .animation({ duration: 100, curve: Curve.EaseOut })
+          .scale({ x: !this.reduce && this.pressed === index ? 0.96 : 1, y: !this.reduce && this.pressed === index ? 0.94 : 1 })
+          .animation({ duration: this.reduce ? 0 : 100, curve: Curve.EaseOut })
           .accessibilityText(name).accessibilitySelected(index === this.selected)
           .onHover((inside: boolean) => {
             if (inside || this.hovered === index) {

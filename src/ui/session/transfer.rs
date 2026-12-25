@@ -20,6 +20,13 @@ impl Session {
     ) -> Result<()> {
         self.ready_to_transfer()?;
         let plan = Transfer::inspect(&self.folder, path, parent, &self.store.root, false)?;
+        self.move_prepared(&plan, cx)
+    }
+    pub(in crate::ui) fn move_prepared(
+        &mut self,
+        plan: &Transfer,
+        cx: &mut Context<Self>,
+    ) -> Result<()> {
         self.relocate_open(
             plan.source(),
             plan.destination().to_owned(),

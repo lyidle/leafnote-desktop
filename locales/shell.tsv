@@ -123,3 +123,6 @@ zh-CN	en	ja
 无法创建应用窗口	Couldn’t open the app window.	アプリのウィンドウを開けませんでした。
 插入图片链接，原文件保留在原处	Link to images without moving the original files	元のファイルを移動せずに画像リンクを挿入
 这里的便签较多，沿屏幕边缘挪动一点再试	There’s no space here. Move the sticky note along the screen edge and try again.	ここには付箋を置く空きがありません。画面の端に沿って少しずらし、もう一度お試しください。
+置顶笔记	Pin note	ノートを固定
+取消笔记置顶	Unpin note	ノートの固定を解除
+已置顶	Pinned	固定済み

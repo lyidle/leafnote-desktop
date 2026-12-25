@@ -179,6 +179,10 @@ impl Room {
             } else if self.preferences.is_some() {
                 self.preferences = None;
                 self.focus_document(w, cx);
+            } else if self.sidebar.batch_active() {
+                self.sidebar.end_batch();
+                self.focus_list(w, cx);
+                cx.notify();
             } else if self.sidebar.full_search() || (self.sidebar.has_results() && (search || list))
             {
                 self.end_search(w, cx);
@@ -348,6 +352,8 @@ impl Room {
                     self.select_item(if c == ListLeft { -1 } else { 1 }, w, cx);
                 }
             }
+            DeleteItem if self.sidebar.batch_active() => self.delete_marked(w, cx),
+            OpenItem if self.sidebar.batch_active() => {}
             OpenItem | DeleteItem => {
                 if let Some(path) = self.sidebar.selected().cloned() {
                     if c == OpenItem {

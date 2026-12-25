@@ -191,6 +191,31 @@ impl Room {
                 tr("放弃并载入"),
                 true,
             ),
+            Dialog::Delete(plan) if plan.targets().len() > 1 => {
+                let preview = plan
+                    .targets()
+                    .iter()
+                    .take(6)
+                    .filter_map(|p| p.file_name())
+                    .map(|n| n.to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let more = if plan.targets().len() > 6 {
+                    "\n…"
+                } else {
+                    ""
+                };
+                let warning = tf(
+                    "将永久删除 {0} 篇笔记（{1}），保留图片。此操作无法撤销。",
+                    &[&plan.count(), &index::size_label(plan.bytes())],
+                );
+                (
+                    tr("永久删除？"),
+                    format!("{warning}\n\n{preview}{more}"),
+                    tr("永久删除"),
+                    true,
+                )
+            }
             Dialog::Delete(plan) => {
                 let kind = if plan.folder() {
                     tr("文件夹及全部内容")
@@ -203,10 +228,9 @@ impl Room {
                         "将删除{0}「{1}」，共 {2} 个文件（{3}）。此操作无法撤销。",
                         &[
                             &kind,
-                            &plan
-                                .target
+                            &plan.targets()[0]
                                 .strip_prefix(&plan.root)
-                                .unwrap_or(&plan.target)
+                                .unwrap_or(&plan.targets()[0])
                                 .display(),
                             &plan.count(),
                             &index::size_label(plan.bytes()),

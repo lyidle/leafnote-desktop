@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { items, title } from './actions.mjs'
 import { keys, render } from './menu.mjs'
 import { launchWindowsDev, root } from './run.mjs'
+
+// Only reviewed source files are packaged. A new screen must travel with its imports.
+const ark = 'harmony/entry/src/main/ets/'
+const list = readFileSync(join(root, 'scripts/lib/harmony-source.ps1'), 'utf8')
+const packaged = Array.from(list.matchAll(/'(harmony\/entry\/src\/main\/ets\/[^']+\.ets)'/g), m => m[1])
+const screens = readdirSync(join(root, ark), { recursive: true })
+    .filter(name => name.endsWith('.ets')).map(name => ark + name.replaceAll('\\', '/'))
+assert.deepEqual(packaged.sort(), screens.sort(), 'Check the ArkTS allowlist in scripts/lib/harmony-source.ps1')
 
 const cli = (...args) => spawnSync(process.execPath, ['scripts/dev.mjs', ...args], {
     cwd: root, encoding: 'utf8', timeout: 15000, windowsHide: true

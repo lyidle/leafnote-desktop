@@ -36,24 +36,26 @@ struct License {
 
   build() {
     Column({ space: 12 }) {
-      Header({ title: '源代码与许可' })
-      Text('https://github.com/lyidle/leafnote-desktop').fontFamily(this.uiFont).fontSize(14).fontColor($r('app.color.primary'))
-        .copyOption(CopyOptions.LocalDevice)
-      Segmented({
-        names: ['GNU GPL v3', '第三方声明', '字体许可'], selected: this.selected,
-        change: (value: number) => {
-          this.scroll.scrollToIndex(0)
-          this.load(value)
-        }
-      })
+      Column({ space: 12 }) {
+        Header({ title: '源代码与许可' })
+        Text('https://github.com/lyidle/leafnote-desktop').fontFamily(this.uiFont).fontSize(14).fontColor($r('app.color.primary'))
+          .copyOption(CopyOptions.LocalDevice)
+        Segmented({
+          names: ['GNU GPL v3', '第三方声明', '字体许可'], selected: this.selected,
+          change: (value: number) => {
+            this.scroll.scrollToIndex(0)
+            this.load(value)
+          }
+        })
+      }.width('100%').constraintSize({ maxWidth: 820 }).padding({ left: 16, right: 16 })
       List({ space: 10, scroller: this.scroll }) {
         ForEach(this.contents, (part: string) => {
           ListItem() {
             Text(part).fontFamily(this.uiFont).fontSize(14).fontColor($r('app.color.ink')).copyOption(CopyOptions.LocalDevice)
-          }
+              .width('100%').constraintSize({ maxWidth: 820 }).padding({ left: 16, right: 16 })
+          }.width('100%').align(Alignment.Top)
         }, (part: string, index: number) => this.selected.toString() + '-' + index.toString())
-      }.layoutWeight(1).width('100%')
-    }.padding(16).width('100%').height('100%')
-      .constraintSize({ maxWidth: 820 }).backgroundColor($r('app.color.paper'))
+      }.layoutWeight(1).width('100%').scrollBar(BarState.Auto)
+    }.width('100%').height('100%').padding({ top: 16, bottom: 16 }).backgroundColor($r('app.color.paper'))
   }
 }

@@ -257,12 +257,7 @@ impl Room {
             .size_full();
             with_bar(
                 self.directory_drop(
-                    grow()
-                        .relative()
-                        .overflow_hidden()
-                        .mr(px(5.))
-                        .pr(px(RAIL))
-                        .child(list),
+                    grow().relative().overflow_hidden().pr(px(RAIL)).child(list),
                     cx,
                 ),
                 "sidebar-scroll",
@@ -299,8 +294,20 @@ impl Room {
                     .on_click(cx.listener(|s, _, w, cx| s.pick_external(w, cx))),
             )
         } else {
-            foot.child(self.command_button("sidebar-sticky", "sticky-note", Cmd::NewSticky, i, cx))
-                .child(self.command_button("sidebar-settings", "settings", Cmd::Settings, i, cx))
+            foot.when(self.sidebar.result.is_none(), |f| {
+                f.child(
+                    tool("batch-start", "list-checks", tr("批量整理"), i)
+                        .on_click(cx.listener(|s, _, w, cx| s.start_batch(w, cx))),
+                )
+            })
+            .child(self.command_button("sidebar-sticky", "sticky-note", Cmd::NewSticky, i, cx))
+            .child(self.command_button(
+                "sidebar-settings",
+                "settings",
+                Cmd::Settings,
+                i,
+                cx,
+            ))
         };
         let interior = col()
             .control_id("library-pane")
@@ -311,7 +318,11 @@ impl Room {
             .child(title)
             .child(filters)
             .child(body)
-            .child(foot);
+            .child(if self.sidebar.batch_active() {
+                self.batch_actions(i, cx)
+            } else {
+                foot
+            });
         if sticky {
             return bar.child(interior);
         }

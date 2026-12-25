@@ -35,7 +35,7 @@ foreach ($name in $archive, $manifest) {
 
 $files = @('.gitattributes','.gitignore','.githooks/pre-commit','.githooks/commit-msg','AGENTS.md','README.md','LICENSE','sourcemap/INDEX.md','sourcemap/map.mjs','build.rs','Cargo.toml','Cargo.lock')
 $trees = [ordered]@{
-    docs = '^docs/(?:(?:build|plugins|performance|nesting|README_EN|README_JA)\.md|(?:badges|cover(?:-en|-ja)?)\.svg|(?:icon|plugins|tiles|setup-folders|setup-startup|theme|sticky-dark|sticky-sort|(?:en|ja)(?:-sticky)?)\.png)$'
+    docs = '^docs/(?:(?:build|plugins|performance|nesting|README_EN|README_JA)\.md|(?:badges|cover(?:-en|-ja)?)\.svg|(?:icon|plugins|tiles|setup-folders|setup-startup|theme|sticky-dark|sticky-sort|general-scroll|library-batch|(?:en|ja)(?:-sticky)?)\.png)$'
     plugins = '^plugins/catalog\.tsv$'
     locales = '^locales/[a-z_]+\.tsv$'
     src = '^src/(?:[a-z0-9_]+/)*[a-z0-9_]+\.(?:rs|ps1|sql)$'
@@ -91,6 +91,7 @@ foreach ($name in 'LICENSE','AGENTS.md','README.md','sourcemap/INDEX.md','script
         'locales/languages.tsv','locales/launcher.tsv','src/i18n/build.rs','src/i18n/mod.rs','src/i18n/common.rs',
         'src/i18n/launcher.rs','src/i18n/message.rs','scripts/check/locales.mjs','scripts/lib/catalog.mjs',
         'docs/build.md','docs/nesting.md','docs/tiles.png','docs/sticky-sort.png','docs/sticky-dark.png',
+        'docs/general-scroll.png','docs/library-batch.png',
         'src/ui/sidebar.rs','src/ui/sidebar/directory.rs',
         'src/ui/sidebar/drag.rs','src/ui/sidebar/items.rs','src/ui/sidebar/sorting.rs','src/ui/sidebar/view.rs',
         'src/ui/session/library.rs','src/ui/session/transfer.rs','src/ui/settings/library.rs','src/ui/settings/about.rs',

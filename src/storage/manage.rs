@@ -109,7 +109,7 @@ fn info(path: &Path) -> Result<FileInfo> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Deletion {
     pub root: PathBuf,
-    pub target: PathBuf,
+    targets: Vec<PathBuf>,
     pub protected: PathBuf,
     items: Vec<FileInfo>,
     images: Vec<FileInfo>,
@@ -119,6 +119,37 @@ pub struct Deletion {
 impl Deletion {
     pub fn inspect(root: &Path, target: &Path, protected: &Path) -> Result<Self> {
         Self::inspect_with(root, target, protected, true)
+    }
+    /// A multi-selection only ever contains sibling Markdown files. Do not
+    /// infer ownership of attachments across multiple notes. Inspect the
+    /// entire selection again before deleting even the first file.
+    pub fn inspect_selection(root: &Path, targets: &[PathBuf], protected: &Path) -> Result<Self> {
+        let Some((first, rest)) = targets.split_first() else {
+            anyhow::bail!(Message::new("请选择笔记"));
+        };
+        if rest.is_empty() {
+            return Self::inspect(root, first, protected);
+        }
+        let mut seen = std::collections::HashSet::new();
+        ensure!(
+            targets.iter().all(|p| p.parent() == first.parent()
+                && seen.insert(p)
+                && index::markdown(p)
+                && p.is_file()),
+            Message::new("目录已更改或有笔记正在编辑，请刷新后重试")
+        );
+        let mut plan = Self::inspect_with(root, first, protected, false)?;
+        ensure!(!plan.folder(), Message::new("文件路径已重定向"));
+        for path in rest {
+            let item = Self::inspect_with(root, path, protected, false)?;
+            ensure!(!item.folder(), Message::new("文件路径已重定向"));
+            plan.items.extend(item.items);
+            plan.targets.extend(item.targets);
+        }
+        Ok(plan)
+    }
+    pub fn targets(&self) -> &[PathBuf] {
+        &self.targets
     }
     fn inspect_with(
         root: &Path,
@@ -169,7 +200,7 @@ impl Deletion {
         let images = images.unwrap_or_default();
         Ok(Self {
             root,
-            target: real,
+            targets: vec![real],
             protected,
             items,
             remove_images: !images.is_empty(),
@@ -211,7 +242,12 @@ impl Deletion {
     }
     pub fn apply_checked(&self, cancel: &index::Cancel) -> Result<()> {
         let check = self.remove_images && !self.images.is_empty();
-        let current = Self::inspect_with(&self.root, &self.target, &self.protected, check)?;
+        let batch = self.targets.len() > 1;
+        let current = if batch {
+            Self::inspect_selection(&self.root, &self.targets, &self.protected)?
+        } else {
+            Self::inspect_with(&self.root, &self.targets[0], &self.protected, check)?
+        };
         ensure!(
             current.items == self.items
                 && (!check
@@ -223,7 +259,7 @@ impl Deletion {
             Message::new("确认后目录内容发生变化，已取消，请刷新后重试")
         );
         for item in self.selected() {
-            if check && index::cancelled(cancel) {
+            if (check || batch) && index::cancelled(cancel) {
                 anyhow::bail!(Message::new("文件已更改，清理中止"));
             }
             ensure!(

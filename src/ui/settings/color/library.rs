@@ -309,7 +309,7 @@ impl Room {
                             .border_x_1()
                             .border_color(rgb(i.border))
                             .justify_center();
-                        Some(match entries.get(index)? {
+                        Some(strip(match entries.get(index)? {
                             Entry::Heading(name, count) => col()
                                 .h(px(54.))
                                 .w_full()
@@ -340,7 +340,7 @@ impl Room {
                                     },
                                 )),
                             ),
-                        })
+                        }))
                     })
                     .collect::<Vec<_>>()
             })
@@ -351,7 +351,6 @@ impl Room {
             grow()
                 .relative()
                 .overflow_hidden()
-                .pr(px(RAIL))
                 .child(list)
                 .children(sticky),
             "colors-scroll",
@@ -399,9 +398,14 @@ impl Room {
             .min_w_0()
             .min_h_0()
             .gap(px(if compact { 9. } else { 13. }))
-            .child(head)
-            .child(self.target_header(p, compact, i, cx))
-            .child(p.color_tabs(&scheme_label(profile.colors.active_name()), compact, i, cx))
+            .child(strip(head))
+            .child(strip(self.target_header(p, compact, i, cx)))
+            .child(strip(p.color_tabs(
+                &scheme_label(profile.colors.active_name()),
+                compact,
+                i,
+                cx,
+            )))
             .child(self.color_list(p, i, cx))
     }
 }

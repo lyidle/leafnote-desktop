@@ -326,9 +326,7 @@ impl Room {
             .gap(px(8.))
             .child(bulk("clear-keys", true))
             .child(bulk("restore-all", false));
-        let mut content = col()
-            .min_h_0()
-            .flex_1()
+        let mut content = lane(Page::Keys)
             .gap(px(10.))
             .child(scopes.suffix(actions))
             .child(filter.cleanable(true));
@@ -415,7 +413,7 @@ impl Room {
                     .filter_map(|k| {
                         let active = s.preferences.as_ref()?;
                         let line = row().h(px(49.)).w_full().px(px(12.));
-                        Some(match rows.get(k)? {
+                        Some(strip(match rows.get(k)? {
                             Entry::Group(name, count) => col()
                                 .h(px(49.))
                                 .w_full()
@@ -429,23 +427,27 @@ impl Room {
                                     d.rounded_b(px(13.)).border_b_1()
                                 })
                                 .child(s.binding(*c, active, keys, i, compact, cx)),
-                        })
+                        }))
                     })
                     .collect::<Vec<_>>()
             })
         })
         .track_scroll(&fields.scroll)
         .size_full();
-        content.child(with_bar(
-            grow()
-                .relative()
-                .overflow_hidden()
-                .pr(px(RAIL))
-                .child(list)
-                .children(sticky),
-            "keys-scroll",
-            &fields.scroll,
-            i,
-        ))
+        col()
+            .min_h_0()
+            .flex_1()
+            .gap(px(10.))
+            .child(content)
+            .child(with_bar(
+                grow()
+                    .relative()
+                    .overflow_hidden()
+                    .child(list)
+                    .children(sticky),
+                "keys-scroll",
+                &fields.scroll,
+                i,
+            ))
     }
 }

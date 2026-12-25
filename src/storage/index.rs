@@ -156,7 +156,14 @@ pub fn scan(root: &Path, token: &Cancel) -> Result<Vec<Entry>> {
     Ok(out)
 }
 
-pub fn sort(entries: &mut [Entry], sort: Sort, descending: bool, custom: &[PathBuf]) {
+pub fn sort(
+    entries: &mut [Entry],
+    sort: Sort,
+    descending: bool,
+    custom: &[PathBuf],
+    pinned: &[PathBuf],
+) {
+    let pins: std::collections::HashSet<_> = pinned.iter().collect();
     let manual = if sort == Sort::Manual { custom } else { &[] };
     let positions: HashMap<_, _> = manual
         .iter()
@@ -164,7 +171,13 @@ pub fn sort(entries: &mut [Entry], sort: Sort, descending: bool, custom: &[PathB
         .map(|(index, p)| (p, index))
         .collect();
     entries.sort_unstable_by(|a, b| {
-        // Only manual order can interleave folders and notes.
+        if !pins.is_empty() {
+            let group = pins.contains(&b.path).cmp(&pins.contains(&a.path));
+            if !group.is_eq() {
+                return group;
+            }
+        }
+        // Respect the selected sort direction independently in each group.
         if sort != Sort::Manual && a.kind != b.kind {
             return a.kind.cmp(&b.kind);
         }
@@ -268,13 +281,13 @@ mod tests {
         let token = Cancel::default();
         let mut files = scan(dir, &token)?;
         assert_eq!(files.len(), 3);
-        sort(&mut files, Sort::Name, false, &[]);
+        sort(&mut files, Sort::Name, false, &[], &[]);
         assert_eq!(files[0].name(), "a.MD");
-        sort(&mut files, Sort::Kind, false, &[]);
+        sort(&mut files, Sort::Kind, false, &[], &[]);
         assert_eq!(files[0].name(), "c.markdown");
-        sort(&mut files, Sort::Size, false, &[]);
+        sort(&mut files, Sort::Size, false, &[], &[]);
         assert_eq!(files[0].name(), "b.mdown");
-        sort(&mut files, Sort::Manual, true, &[dir.join("a.MD")]);
+        sort(&mut files, Sort::Manual, true, &[dir.join("a.MD")], &[]);
         assert_eq!(
             search(&files, "交界词", false, &token, &Default::default()),
             Vec::<usize>::new()

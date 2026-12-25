@@ -2,7 +2,9 @@
 //! fresh temporary profile, including any delete and rename candidates.
 use super::*;
 use gpui_kit::MouseButton;
+mod batch;
 mod dragging;
+mod pins;
 impl Desk {
     fn double_click(&mut self, id: &'static str) {
         self.click(id);
@@ -273,7 +275,7 @@ fn sidebar_navigation_keys_and_per_folder_manual_order(cx: &mut TestAppContext) 
     } else {
         "delete"
     });
-    assert!(d.get(|s, _| matches!(&s.dialog,Some(Dialog::Delete(p)) if p.target == selected)));
+    assert!(d.get(|s, _| matches!(&s.dialog,Some(Dialog::Delete(p)) if p.targets() == std::slice::from_ref(&selected))));
     d.click("cancel");
     assert!(selected.is_file());
 }

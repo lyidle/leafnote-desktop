@@ -11,10 +11,7 @@ use crate::{
         style::*,
     },
 };
-use gpui_kit::{
-    component::{TitleBar, scroll::ScrollableElement},
-    *,
-};
+use gpui_kit::{component::TitleBar, *};
 use std::{path::Path, process::Command};
 
 #[derive(Copy, Clone, PartialEq)]
@@ -950,19 +947,19 @@ impl Render for Wizard {
             .child(bar)
             .child(hero)
             .child(
-                col()
-                    .id("wizard-body")
-                    .opacity(opacity)
-                    .min_h_0()
-                    .flex_1()
-                    .overflow_y_scrollbar()
-                    .child(
+                scroll_pane(
+                    "wizard-scrollbar",
+                    i,
+                    col().id("wizard-body").size_full().child(
                         col()
                             .px(px(32.))
                             .pb(px(12.))
                             .flex_shrink_0()
                             .child(self.content(i, w, cx)),
                     ),
+                )
+                .opacity(opacity)
+                .flex_1(),
             );
         if let Some(err) = &self.error {
             layout = layout.child(label(err.clone(), 14., i.danger()).px(px(32.)).py(px(8.)));

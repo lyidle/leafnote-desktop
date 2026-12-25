@@ -272,7 +272,7 @@ impl Editor {
                 .read(cx)
                 .deleting
                 .as_ref()
-                .is_some_and(|(p, _)| doc.path.starts_with(p))
+                .is_some_and(|(paths, _)| paths.iter().any(|p| doc.path.starts_with(p)))
             && !doc.loading
             && doc.data.is_some()
             && doc.composing.is_none_or(|id| id == cx.entity_id())

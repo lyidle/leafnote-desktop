@@ -49,7 +49,7 @@ pub struct Session {
     pub listed: bool,
     sidebars: HashMap<EntityId, bool>,
     pub scanning: bool,
-    pub deleting: Option<(PathBuf, Cancel)>,
+    pub deleting: Option<(Vec<PathBuf>, Cancel)>,
     pub copying: bool,
     pub stickies: Vec<(WeakEntity<Room>, AnyWindowHandle)>,
     pub main: Option<(WeakEntity<Room>, AnyWindowHandle)>,
@@ -141,7 +141,8 @@ impl Session {
     pub(in crate::ui) fn installed(&mut self, next: Settings, cx: &mut Context<Self>) {
         let reorder = self.config.sort != next.sort
             || self.config.descending != next.descending
-            || self.config.manual != next.manual;
+            || self.config.manual != next.manual
+            || self.config.pinned_notes != next.pinned_notes;
         let auto = self.config.auto_save != next.auto_save;
         if self.config.allow_remote != next.allow_remote {
             self.cache_generation += 1;
@@ -496,6 +497,7 @@ impl Session {
             self.config.sort,
             self.config.descending,
             &self.config.manual,
+            &self.config.pinned_notes,
         );
         self.serial += 1;
         cx.notify();
@@ -536,7 +538,7 @@ impl Session {
             if plan.attachments() == 0 {
                 break;
             }
-            if !path.starts_with(&plan.target)
+            if !plan.targets().iter().any(|target| path.starts_with(target))
                 && let Some(doc) = weak.upgrade()
                 && (doc.read(cx).dirty || !path.starts_with(&plan.root))
                 && let Some(b) = &doc.read(cx).data

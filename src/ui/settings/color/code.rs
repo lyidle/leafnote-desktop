@@ -251,9 +251,9 @@ impl Room {
             .min_w_0()
             .min_h_0()
             .gap(px(if compact { 9. } else { 13. }))
-            .child(head)
-            .child(self.target_header(p, compact, i, cx))
-            .child(p.color_tabs(active.caption(), compact, i, cx))
+            .child(strip(head))
+            .child(strip(self.target_header(p, compact, i, cx)))
+            .child(strip(p.color_tabs(active.caption(), compact, i, cx)))
             .child(self.color_list(p, i, cx))
     }
 
@@ -453,7 +453,6 @@ impl Room {
             ]));
         let cards = col()
             .w_full()
-            .pr(px(RAIL))
             .gap(gap)
             .flex_shrink_0()
             .child(heading)
@@ -464,14 +463,14 @@ impl Room {
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&d.scroll)
-            .child(cards);
+            .child(strip(cards));
         col()
             .size_full()
             .min_w_0()
             .min_h_0()
             .gap(gap)
-            .child(header)
-            .child(self.mode_card(p, compact, i, cx))
+            .child(strip(header))
+            .child(strip(self.mode_card(p, compact, i, cx)))
             .child(with_bar(
                 grow().relative().overflow_hidden().child(body),
                 "edit-code-bar",

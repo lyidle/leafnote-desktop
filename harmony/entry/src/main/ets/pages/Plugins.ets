@@ -88,29 +88,31 @@ struct Plugins {
 
   build() {
     Column({ space: 12 }) {
-      Header({ title: '插件中心', action: '刷新', tap: () => this.refresh(false) })
-      Segmented({ names: ['发现', '已安装'], selected: this.tab, change: (index: number) => {
-        this.tab = index
-        this.search()
-      } })
-      Search({ value: this.query, placeholder: '名称、作者或描述' })
-        .textFont({ family: this.uiFont }).placeholderFont({ family: this.uiFont }).height(44)
-        .onChange((value: string) => {
-          this.query = value
+      Column({ space: 12 }) {
+        Header({ title: '插件中心', action: '刷新', tap: () => this.refresh(false) })
+        Segmented({ names: ['发现', '已安装'], selected: this.tab, change: (index: number) => {
+          this.tab = index
           this.search()
-        })
-      if (this.tab === 0) {
-        Row({ space: 8 }) {
-          Text(this.busy ? '正在读取…' : this.source).fontFamily(this.uiFont).layoutWeight(1).fontSize(14).fontColor($r('app.color.sub'))
-          Action({ text: '导入目录', tap: () => this.refresh(true) })
-          Action({ text: '内置', tap: () => {
-            this.catalog.bundled()
-            this.revision++
-            this.source = '内置目录'
+        } })
+        Search({ value: this.query, placeholder: '名称、作者或描述' })
+          .textFont({ family: this.uiFont }).placeholderFont({ family: this.uiFont }).height(44)
+          .onChange((value: string) => {
+            this.query = value
             this.search()
-          } })
-        }.width('100%').enabled(!this.busy)
-      }
+          })
+        if (this.tab === 0) {
+          Row({ space: 8 }) {
+            Text(this.busy ? '正在读取…' : this.source).fontFamily(this.uiFont).layoutWeight(1).fontSize(14).fontColor($r('app.color.sub'))
+            Action({ text: '导入目录', tap: () => this.refresh(true) })
+            Action({ text: '内置', tap: () => {
+              this.catalog.bundled()
+              this.revision++
+              this.source = '内置目录'
+              this.search()
+            } })
+          }.width('100%').enabled(!this.busy)
+        }
+      }.width('100%').constraintSize({ maxWidth: 820 }).padding({ left: 16, right: 16 })
       if (this.items.length === 0) {
         EmptyState({ title: this.query ? '未找到插件' : '尚未安装插件', hint: '在“发现”中查看和订阅。' })
       } else {
@@ -118,10 +120,11 @@ struct Plugins {
           ForEach(this.items, (item: Plugin) => {
             ListItem() {
               PluginCard({ item: item, manage: this.tab === 1, change: (op: string) => this.change(op, item) })
-            }
+                .width('100%').constraintSize({ maxWidth: 820 }).padding({ left: 16, right: 16 })
+            }.width('100%').align(Alignment.Top)
           }, (item: Plugin) => this.revision + ':' + this.tab + ':' + item.id)
-        }.width('100%').layoutWeight(1).enabled(this.ready && !this.busy)
+        }.width('100%').layoutWeight(1).scrollBar(BarState.Auto).enabled(this.ready && !this.busy)
       }
-    }.padding(16).width('100%').height('100%').constraintSize({ maxWidth: 820 }).backgroundColor($r('app.color.paper'))
+    }.padding({ top: 16, bottom: 16 }).width('100%').height('100%').backgroundColor($r('app.color.paper'))
   }
 }

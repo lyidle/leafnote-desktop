@@ -138,10 +138,12 @@ Under **Local storage**, select a folder for **Current notebook** and apply the 
 
 **Long notes** load in sections of about 96 KiB. Save before switching sections. LeafNote preserves the rest of the file and its line endings. Character counts, **Select all** and **Undo** apply only to the current section.
 
+Right-click a note and choose **Pin note** to keep it at the top. Choose **Organize notes** at the bottom of the sidebar to [move or delete several notes](library-batch.png). Ctrl-click (⌘-click on Mac) to select individual notes or Shift-click to select a range. Select all applies only to notes in the current folder. Press Esc to leave selection mode.
+
 > [!WARNING]
 > **Deletion is permanent and bypasses the Recycle Bin or Trash.** Deleting a folder removes everything inside, including non-note files.
 >
-> Review the images used only by the selected note. Turn off the switch to keep them. Pasted images are saved in the adjacent `assets` folder. LeafNote keeps images referenced by other notes in the notebook or by open documents. It cannot detect links in closed files outside the notebook. Back up shared images first.
+> When you delete multiple notes, check the count and file names before confirming. Their images will be kept. When deleting one note, review the images used only by that note. Turn off the switch to keep them. Pasted images are saved in the adjacent `assets` folder. LeafNote keeps images referenced by other notes in the notebook or by open documents. It cannot detect links in closed files outside the notebook. Back up shared images first.
 
 ### Back up or move your notes
 

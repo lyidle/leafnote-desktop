@@ -36,6 +36,9 @@
 
 | 功能 | 入口 → 实现 | 代表测试 |
 | --- | --- | --- |
+| 置顶与路径变更 | [`set_note_pin`](../src/ui/sidebar/pins.rs) | [置顶、重命名与删除](../src/ui/tests/library/pins.rs "list_pin_survives_resort_and_rename_and_is_forgotten_only_after_delete") |
+| 多选、移动与永久删除 | [`mark_note`](../src/ui/sidebar/batch.rs) → [`move_marked`](../src/ui/sidebar/organize.rs)／[`inspect_selection`](../src/storage/manage.rs) | [核对选择范围与附件](../src/ui/tests/library/batch.rs "batch_keeps_images_and_protects_cancelled_or_changed_notes") |
+| 滚动条与内容宽度 | [`with_bar`](../src/ui/style/scroll.rs) → [`lane`](../src/ui/settings/layout.rs) | [不同宽度下的滚动条位置](../src/ui/tests/scroll.rs "settings_rail_stays_at_the_window_edge_across_pages_and_widths") |
 | 侧栏目录、便签选取文件 | [`sidebar_view`](../src/ui/sidebar/view.rs) → [`read_folder`](../src/ui/sidebar/directory.rs) → [`children`](../src/storage/manage.rs) | [选取后返回原编辑器](../src/ui/tests/library.rs "sticky_picker_takes_whole_page_and_returns_to_same_editor") |
 | 左侧目录与搜索的单击、双击打开 | [`basics`](../src/ui/settings/mod.rs) → [`click_library_item`](../src/ui/sidebar/search.rs) | [文件夹、笔记和回车操作](../src/ui/tests/library.rs "library_opens_with_double_click_or_enter_and_honours_the_single_click_setting") |
 | 自定义换位动画 | [`sidebar_row`](../src/ui/sidebar/items.rs) → [`offset`](../src/ui/flip.rs) | [拖动中反向换位](../src/ui/tests/library/dragging.rs "manual_sidebar_offsets_move_on_screen_and_reverse_without_a_jump") |

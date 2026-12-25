@@ -132,6 +132,7 @@ impl Payload {
                 let mut config = Box::new(c.clone());
                 config.startup_owner = None;
                 config.recent.clear();
+                config.pinned_notes.clear();
                 Self::All {
                     config,
                     links,
@@ -260,6 +261,7 @@ impl Payload {
                 next = (**config).clone();
                 next.startup_owner = None;
                 next.recent.clone_from(&current.recent);
+                next.pinned_notes.clone_from(&current.pinned_notes);
                 next.places.clone_from(&current.places);
             }
             &Self::General {
