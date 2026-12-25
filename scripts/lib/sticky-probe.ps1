@@ -174,7 +174,10 @@ public static class LeafNoteEdgeProbe {
         finally { if (prev!=IntPtr.Zero) SetThreadDpiAwarenessContext(prev); }
     }
     static void DragThumb(Process app,IntPtr h) {
-        IntPtr start=Location(app,h,1210,148);
+        // Match the editor test: the track ends 5 logical pixels inside the pane.
+        double width=Client(h).W/(GetDpiForWindow(h)/96.0);
+        double thumbX=width-5-6;
+        IntPtr start=Location(app,h,thumbX,148);
         Require(PostMessageW(h,0x200,IntPtr.Zero,start),"Cannot find thumb");
         Pause(app,180);
         Require(PostMessageW(h,0x201,(IntPtr)1,start),"Cannot grab thumb");
@@ -182,7 +185,7 @@ public static class LeafNoteEdgeProbe {
         try {
             foreach(int y in new[]{237,311,659,515}) {
                 Pause(app,70);
-                at=Location(app,h,1210,y);
+                at=Location(app,h,thumbX,y);
                 Require(PostMessageW(h,0x200,(IntPtr)1,at),"Cannot drag");
             }
             Pause(app,550);
@@ -199,6 +202,9 @@ public static class LeafNoteEdgeProbe {
                 "Live size expected "+thickness+"x"+length+" at "+scale+", measured "+b);
         Console.WriteLine("Live grip "+b.W+"x"+b.H);
     }
+    // StandardLayout uses a 1216px client, a 180px sidebar and a centered 886px lane.
+    // Subtract lane and card padding once. The track belongs to the pane.
+    const int ControlsRight = (1216+180+886)/2-26-18;
     // The font row changes the initial offset. Locate the last enabled switch
     // in this seeded profile instead of assuming the user's wheel speed.
     static int GripControls(Process app,IntPtr main) {
@@ -206,7 +212,7 @@ public static class LeafNoteEdgeProbe {
         int Pixel(double dp)=>(int)Math.Round(dp*scale);
         for(int attempt=0;attempt<6;attempt++) {
             int radius=Pixel(200), top=Pixel(510)-radius;
-            uint[] column=Pixels(main,app.Id,Pixel(1050),Pixel(510),0,1,radius);
+            uint[] column=Pixels(main,app.Id,Pixel(ControlsRight-26),Pixel(510),0,1,radius);
             int bottom=-1, center=-1;
             for(int i=column.Length-1;i>=0;i--) {
                 uint rgb=column[i];
@@ -243,13 +249,13 @@ public static class LeafNoteEdgeProbe {
             Tap(app,main,1084,16);
             Pause(app,420);
             int row=GripControls(app,main);
-            Tap(app,main,1062,row+78);
+            Tap(app,main,ControlsRight-16,row+78);
             CheckGripSize(app,sticky,69,14);
-            Tap(app,main,1062,row+142);
+            Tap(app,main,ControlsRight-16,row+142);
             CheckGripSize(app,sticky,69,15);
-            Tap(app,main,1011,row);
+            Tap(app,main,ControlsRight-66,row);
             CheckGripSize(app,sticky,68,14);
-            Tap(app,main,1060,row);
+            Tap(app,main,ControlsRight-18,row);
             Pause(app,390);
             Require(!Folded(app,sticky),"Disabled auto-hide should restore the window");
         } finally { if (prev!=IntPtr.Zero) SetThreadDpiAwarenessContext(prev); }
